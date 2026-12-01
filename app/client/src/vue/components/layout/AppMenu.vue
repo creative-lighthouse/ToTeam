@@ -115,11 +115,11 @@
                 </li>
 
                 <li v-if="authStore.hasTotem('map')">
-                    <router-link data-secondary-item to="/map" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Map' }" @click="closeAllMenus">
+                    <router-link data-secondary-item to="/map" class="nav_link" :class="{ 'nav_link--active': ['Map', 'MapDetail', 'Board', 'MapLayerEdit'].includes($route.name) }" @click="closeAllMenus">
                         <div class="nav_icon">
                             <img :src="kartenTotem" alt="" class="nav_image">
                         </div>
-                        <p class="nav_title">Lagepläne <span class="nav_alpha">Alpha</span></p>
+                        <p class="nav_title">Pläne &amp; Boards <span class="nav_alpha">Alpha</span></p>
                     </router-link>
                 </li>
 

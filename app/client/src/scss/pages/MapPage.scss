@@ -18,6 +18,14 @@
             margin-bottom: 20px;
         }
 
+        .map-entry_type-icon {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            vertical-align: -3px;
+            margin-right: 5px;
+        }
+
         .map-list {
             display: grid;
             gap: 20px;

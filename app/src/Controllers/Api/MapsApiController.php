@@ -36,6 +36,8 @@ class MapsApiController extends ApiController
         'index',
         'view',
         'managedorgs',
+        'createboard',
+        'saveboard',
         'createmap',
         'updatemap',
         'deletemap',
@@ -74,6 +76,14 @@ class MapsApiController extends ApiController
                     break;
                 }
             }
+            if (!$canManageAny) {
+                foreach (OrgEvent::get()->filter('OrganizationID', $organizationIDs ?: [0]) as $event) {
+                    if ($this->canManageEventPlans($event, $member)) {
+                        $canManageAny = true;
+                        break;
+                    }
+                }
+            }
 
             if (empty($organizationIDs)) {
                 return $this->jsonResponse(['maps' => [], 'eventPlans' => [], 'canManageAny' => $canManageAny]);
@@ -90,6 +100,7 @@ class MapsApiController extends ApiController
                 $mapsData[] = [
                     'id'                  => $map->ID,
                     'title'               => $map->Title,
+                    'type'                => $map->Type === 'board' ? 'board' : 'map',
                     'shortText'           => $map->ShortText,
                     'thumbnailUrl'        => $map->BackgroundImage()->exists()
                         ? $map->BackgroundImage()->FillMax(400, 300)->getURL()
@@ -155,10 +166,12 @@ class MapsApiController extends ApiController
                     'Title'      => $event->Title,
                     'URLSegment' => $event->URLSegment,
                 ];
-                $data['eventPlans'] = array_map(
-                    fn (Map $plan) => ['ID' => $plan->ID, 'Title' => $plan->Title],
-                    $event->SitePlans()->sort('Title', 'ASC')->toArray()
-                );
+                $data['eventPlans'] = [];
+                foreach ($event->SitePlans()->sort('Title', 'ASC') as $plan) {
+                    if ($plan->Type !== 'board') {
+                        $data['eventPlans'][] = ['ID' => $plan->ID, 'Title' => $plan->Title];
+                    }
+                }
                 $data['items'] = $this->eventItems($event);
             }
 
@@ -207,6 +220,7 @@ class MapsApiController extends ApiController
             $entries[] = [
                 'mapId'        => $map->ID,
                 'title'        => $map->Title,
+                'type'         => $map->Type === 'board' ? 'board' : 'map',
                 'thumbnailUrl' => $map->BackgroundImage()->exists()
                     ? $map->BackgroundImage()->FillMax(400, 300)->getURL()
                     : null,
@@ -280,6 +294,7 @@ class MapsApiController extends ApiController
 
         return [
             'id'                    => $map->ID,
+            'type'                  => $map->Type === 'board' ? 'board' : 'map',
             'organizationId'        => $map->ParentID,
             'title'                 => $map->Title,
             'shortText'             => $map->ShortText,
@@ -291,6 +306,7 @@ class MapsApiController extends ApiController
             'coordinatesLowerLeft'  => $map->CoordinatesLowerLeft,
             'coordinatesLowerRight' => $map->CoordinatesLowerRight,
             'layers'                => $layersData,
+            'boardItems'            => $map->Type === 'board' ? (json_decode((string) $map->BoardContent, true) ?: []) : [],
         ];
     }
 
@@ -316,10 +332,139 @@ class MapsApiController extends ApiController
                 $data[] = ['id' => $org->ID, 'title' => $org->Title, 'logoUrl' => $org->RenderLogo(40)];
             }
 
-            return $this->jsonResponse(['organizations' => $data]);
+            $events = [];
+            foreach (OrgEvent::get()->filter('OrganizationID', $member->getOrganizationIDs() ?: [0])->sort('Title', 'ASC') as $event) {
+                if (!$this->canManageEventPlans($event, $member)) {
+                    continue;
+                }
+                $org = $event->Organization();
+                $events[] = [
+                    'id' => $event->ID,
+                    'title' => $event->Title,
+                    'organizationTitle' => $org->exists() ? $org->Title : '',
+                ];
+            }
+
+            return $this->jsonResponse(['organizations' => $data, 'events' => $events]);
         } catch (\Exception $e) {
             return $this->errorResponse('Fehler: ' . $e->getMessage(), 500);
         }
+    }
+
+    /** POST /api/v1/maps/createboard {title, organizationId? | eventId?} */
+    public function createboard(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $data = $this->getJsonBody();
+        $title = trim((string) ($data['title'] ?? ''));
+        if ($title === '' || mb_strlen($title) > 255) {
+            return $this->errorResponse('Bitte gib einen gültigen Titel ein.', 400);
+        }
+
+        $eventID = (int) ($data['eventId'] ?? 0);
+        $orgID = (int) ($data['organizationId'] ?? 0);
+        if (($eventID > 0) === ($orgID > 0)) {
+            return $this->errorResponse('Wähle genau eine Organisation oder ein Event.', 400);
+        }
+
+        if ($eventID > 0) {
+            $event = OrgEvent::get()->byID($eventID);
+            if (!$event || !$event->isInternalFor($member)) {
+                return $this->errorResponse('Event nicht gefunden', 404);
+            }
+            if (!$this->canManageEventPlans($event, $member)) {
+                return $this->errorResponse('Keine Berechtigung', 403);
+            }
+            $orgID = (int) $event->OrganizationID;
+        } else {
+            $org = Organization::get()->byID($orgID);
+            if (!$org || !in_array($orgID, array_map('intval', $member->getOrganizationIDs()), true)) {
+                return $this->errorResponse('Organisation nicht gefunden', 404);
+            }
+            if (!$member->hasOrgPermission($org, OrgPermissions::MAPS_MANAGE_MAPS)) {
+                return $this->errorResponse('Keine Berechtigung', 403);
+            }
+        }
+
+        $board = Map::create([
+            'Title' => $title,
+            'Type' => 'board',
+            'BoardContent' => '[]',
+            'ParentID' => $orgID,
+            'EventID' => $eventID ?: 0,
+            'AuthorID' => $member->ID,
+            'Active' => true,
+        ]);
+        $board->write();
+
+        return $this->successResponse(['boardId' => $board->ID], 'Board erstellt');
+    }
+
+    /** POST /api/v1/maps/saveboard/$ID {title, items} */
+    public function saveboard(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $board = Map::get()->byID((int) $request->param('ID'));
+        if (!$board || !$board->exists() || $board->Type !== 'board') {
+            return $this->errorResponse('Board nicht gefunden', 404);
+        }
+        if (!$this->canManageMap($board, $member)) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+
+        $data = $this->getJsonBody();
+        $title = trim((string) ($data['title'] ?? $board->Title));
+        $items = $data['items'] ?? null;
+        if ($title === '' || mb_strlen($title) > 255 || !is_array($items) || count($items) > 500) {
+            return $this->errorResponse('Ungültiger Board-Inhalt.', 400);
+        }
+
+        $cleanItems = [];
+        $itemIDs = [];
+        foreach ($items as $item) {
+            if (!is_array($item) || !isset($item['id'], $item['text'])) {
+                return $this->errorResponse('Ungültige Textfläche.', 400);
+            }
+            $id = mb_substr((string) $item['id'], 0, 80);
+            $text = (string) $item['text'];
+            if ($id === '' || isset($itemIDs[$id]) || mb_strlen($text) > 10000) {
+                return $this->errorResponse('Ungültige oder zu lange Textfläche.', 400);
+            }
+            $itemIDs[$id] = true;
+            $cleanItems[] = [
+                'id' => $id,
+                'text' => $text,
+                'x' => max(-100000, min(100000, (float) ($item['x'] ?? 0))),
+                'y' => max(-100000, min(100000, (float) ($item['y'] ?? 0))),
+                'width' => max(120, min(2000, (float) ($item['width'] ?? 240))),
+                'height' => max(80, min(2000, (float) ($item['height'] ?? 160))),
+            ];
+        }
+
+        $content = json_encode($cleanItems, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($content === false || strlen($content) > 1000000) {
+            return $this->errorResponse('Der Board-Inhalt ist zu groß.', 400);
+        }
+
+        $board->Title = $title;
+        $board->BoardContent = $content;
+        $board->write();
+
+        return $this->successResponse([], 'Board gespeichert');
     }
 
     public function deletemap(HTTPRequest $request): HTTPResponse
@@ -909,6 +1054,9 @@ class MapsApiController extends ApiController
 
         $plans = [];
         foreach ($event->SitePlans()->sort('Title', 'ASC') as $map) {
+            if ($map->Type === 'board') {
+                continue;
+            }
             $plans[] = [
                 'ID'           => $map->ID,
                 'Title'        => $map->Title,
@@ -925,6 +1073,9 @@ class MapsApiController extends ApiController
             $maps = Map::get()->filter(['ParentID' => $member->getOrganizationIDs() ?: [0], 'Active' => true])
                 ->sort('Title', 'ASC');
             foreach ($maps as $map) {
+                if ($map->Type === 'board') {
+                    continue;
+                }
                 $mapEvent = $map->EventID ? $map->Event() : null;
                 $sources[] = [
                     'ID'                => $map->ID,
@@ -990,7 +1141,7 @@ class MapsApiController extends ApiController
         $sourceID = (int) ($body['SourceMapID'] ?? 0);
         if ($sourceID) {
             $source = Map::get()->filter(['ID' => $sourceID, 'ParentID' => $member->getOrganizationIDs() ?: [0]])->first();
-            if (!$source) {
+            if (!$source || $source->Type === 'board') {
                 return $this->errorResponse('Vorlage nicht gefunden', 404);
             }
             $map = $source->copyForEvent($event, $title, $member->ID);
@@ -1043,7 +1194,8 @@ class MapsApiController extends ApiController
         if (array_key_exists('MapID', $body)) {
             $mapID = (int) $body['MapID'];
             if ($mapID) {
-                if (!$event->SitePlans()->byID($mapID)) {
+                $map = $event->SitePlans()->byID($mapID);
+                if (!$map || $map->Type === 'board') {
                     return $this->errorResponse('Lageplan gehört nicht zu diesem Event', 400);
                 }
                 $position = $this->normalizePosition((string) ($body['Position'] ?? ''));

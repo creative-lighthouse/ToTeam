@@ -16,6 +16,8 @@ use App\Notifications\PushNotificationService;
  * Class \App\Maps\Map
  *
  * @property ?string $Title
+ * @property ?string $Type
+ * @property ?string $BoardContent
  * @property ?string $ShortText
  * @property ?string $CoordinatesUpperLeft
  * @property ?string $CoordinatesUpperRight
@@ -41,6 +43,8 @@ class Map extends DataObject implements PermissionProvider
 {
     private static $db = [
         "Title" => "Varchar(255)",
+        "Type" => "Varchar(20)",
+        "BoardContent" => "Text",
         "ShortText" => "Text",
         "CoordinatesUpperLeft" => "Varchar(100)",
         "CoordinatesUpperRight" => "Varchar(100)",
@@ -70,6 +74,8 @@ class Map extends DataObject implements PermissionProvider
 
     private static $defaults = [
         "Active" => true,
+        "Type" => "map",
+        "BoardContent" => "[]",
     ];
 
     private static $owns = [
@@ -79,6 +85,8 @@ class Map extends DataObject implements PermissionProvider
 
     private static $field_labels = [
         "Title" => "Titel",
+        "Type" => "Typ",
+        "BoardContent" => "Board-Inhalt",
         "ShortText" => "Kurztext",
         "CoordinatesUpperLeft" => "Koordinaten obere linke Ecke",
         "CoordinatesLowerRight" => "Koordinaten untere rechte Ecke",
@@ -126,7 +134,7 @@ class Map extends DataObject implements PermissionProvider
         $isNew = isset($changedFields['ID']) && empty($changedFields['ID']['before']);
 
         // Lagepläne eines Events sind interne Planung — kein Hinweis an alle Mitglieder
-        if ($isNew && !$this->EventID) {
+        if ($isNew && !$this->EventID && $this->Type !== 'board') {
             PushNotificationService::notifyNewMap($this);
         }
     }

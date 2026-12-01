@@ -120,6 +120,13 @@ Backend tests only (no frontend tests). They are `SapphireTest`s that run agains
 
 **Data flow:** Vue component → Pinia action → `utils/api.js` helper → fetch with session cookie → `Api*Controller` (extends `ApiController`) → JSON response → Pinia store → reactive component update
 
+### Whiteboards
+
+Whiteboards share the "Pläne & Boards" area with maps. `Map.Type = board` and
+`Map.BoardContent` store organization- or event-owned boards as JSON text areas.
+`views/Board.vue` provides pan/scroll navigation, zoom, draggable/resizable text
+areas and autosave. The map API applies the existing map/event management rights.
+
 ### Event-Karte & Job-Queue
 
 The event page (`views/EventDetail.vue` → `components/events/OrgEventMap.vue`) shows a MapLibre map from **self-hosted** vector tiles — no third-party requests from the browser (GDPR), so no consent dialog.
