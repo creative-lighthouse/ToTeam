@@ -65,9 +65,17 @@
         <section v-if="account.Permissions.canApprove && account.PendingEntries?.length" class="money-section">
           <h3 class="hl3 money-section_title">Offene Freigaben ({{ account.PendingEntries.length }})</h3>
           <div class="money-entry-list">
-            <div v-for="entry in account.PendingEntries" :key="entry.ID" class="money-entry money-entry--pending">
+            <div
+              v-for="entry in account.PendingEntries"
+              :key="entry.ID"
+              class="money-entry money-entry--pending"
+              role="button"
+              tabindex="0"
+              @click="openEntryDetail(entry)"
+              @keydown.enter.space.self.prevent="openEntryDetail(entry)"
+            >
               <MoneyEntryRow :entry="entry" :can-settle="account.Permissions.canApprove" @settle="openSettleModal" />
-              <div class="money-entry_approve-actions">
+              <div class="money-entry_approve-actions" @click.stop>
                 <AppButton variant="secondary" :disabled="approving === entry.ID" @click="approve(entry.ID, false)">Ablehnen</AppButton>
                 <AppButton variant="primary" :disabled="approving === entry.ID" @click="approve(entry.ID, true)">Genehmigen</AppButton>
               </div>
