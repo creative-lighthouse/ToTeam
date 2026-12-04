@@ -1,0 +1,209 @@
+@use "../../base/variables" as *;
+
+// Schwebende Leiste über dem ausgewählten Element. Position kommt aus Board.vue
+// (Bildschirmkoordinaten), deshalb hier kein top/left.
+.board-item-toolbar {
+    position: absolute;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.board-item-toolbar_bar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border-radius: var(--BorderRadiusMedium);
+    background: var(--ColorWhite);
+    box-shadow: var(--BoxShadowMenu);
+}
+
+.board-item-toolbar_button {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--BorderRadiusSmall);
+    background: transparent;
+    color: var(--ColorDarkGray);
+    cursor: pointer;
+
+    svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    @include hover {
+        background: var(--ColorVeryLightGray);
+    }
+
+    &.is-active {
+        background: var(--ColorPrimaryLight);
+        color: var(--ColorPrimaryDark);
+    }
+}
+
+.board-item-toolbar_button--danger {
+    color: var(--ColorStatusBad);
+
+    @include hover {
+        background: var(--ColorStatusBadAccent);
+    }
+}
+
+.board-item-toolbar_divider {
+    width: 1px;
+    height: 20px;
+    margin: 0 2px;
+    background: var(--ColorLightGray);
+}
+
+.board-item-toolbar_color {
+    width: 26px;
+    height: 26px;
+    margin: 2px;
+    padding: 0;
+    border: 1px solid var(--BoardSwatchBorder);
+    border-radius: 50%;
+    background: var(--BoardSwatchBg);
+    cursor: pointer;
+
+    &.is-active {
+        box-shadow: 0 0 0 2px var(--ColorPrimary);
+    }
+}
+
+@each $key, $name in $board-colors {
+    .board-item-toolbar_color--#{$key} {
+        --BoardSwatchBg: var(--Board#{$name});
+        --BoardSwatchBorder: var(--Board#{$name}Border);
+    }
+}
+
+.board-item-toolbar_panel {
+    padding: 8px;
+    border-radius: var(--BorderRadiusMedium);
+    background: var(--ColorWhite);
+    box-shadow: var(--BoxShadowMenu);
+}
+
+.board-item-toolbar_swatches {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+}
+
+.board-item-toolbar_swatch {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--BoardSwatchBorder);
+    border-radius: 50%;
+    background: var(--BoardSwatchBg);
+    cursor: pointer;
+
+    &.is-current {
+        box-shadow: 0 0 0 2px var(--ColorPrimary);
+    }
+}
+
+.board-item-toolbar_measure {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+
+    input[type="range"] {
+        display: block;
+        width: 150px;
+        accent-color: var(--ColorPrimary);
+    }
+
+    output {
+        min-width: 44px;
+        color: var(--ColorGray);
+        font-size: 12px;
+        text-align: right;
+    }
+}
+
+.board-item-toolbar_border {
+    display: grid;
+    gap: 8px;
+}
+
+.board-item-toolbar_styles {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+}
+
+.board-item-toolbar_styles--two {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.board-item-toolbar_styles--four {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.board-item-toolbar_style {
+    display: grid;
+    place-items: center;
+    padding: 6px 4px;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: var(--BorderRadiusSmall);
+    background: var(--ColorWhite);
+    color: var(--ColorDarkGray);
+    cursor: pointer;
+
+    svg {
+        width: 100%;
+        max-width: 60px;
+        height: 14px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: butt;
+        stroke-linejoin: round;
+    }
+
+    // Pfeilspitzen sind Flächen, keine Linien
+    .board-item-toolbar_tip {
+        fill: currentColor;
+        stroke: none;
+    }
+
+    @include hover {
+        background: var(--ColorVeryLightGray);
+    }
+
+    &.is-current {
+        border-color: var(--ColorPrimary);
+        background: var(--ColorPrimaryLight);
+        color: var(--ColorPrimaryDark);
+    }
+}
+
+.board-item-toolbar_reset {
+    padding: 4px;
+    border: 0;
+    border-radius: var(--BorderRadiusSmall);
+    background: transparent;
+    color: var(--ColorPrimary);
+    font-size: 12px;
+    cursor: pointer;
+
+    @include hover {
+        background: var(--ColorVeryLightGray);
+    }
+}

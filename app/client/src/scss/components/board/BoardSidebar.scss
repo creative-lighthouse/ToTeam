@@ -1,0 +1,129 @@
+@use "../../base/variables" as *;
+
+// Elemente-Leiste am linken Rand der Zeichenfläche — nur auf dem Desktop; auf
+// kleinen Geräten legt der "+ Karte"-Knopf in der Kopfleiste Elemente an.
+.board-sidebar {
+    position: absolute;
+    z-index: 3;
+    top: 60px;
+    bottom: 0;
+    left: 0;
+    width: 136px;
+    overflow-y: auto;
+    // Unten läuft das schwebende Menüband über die Leiste — so bleibt der
+    // letzte Eintrag beim Scrollen erreichbar
+    padding: 10px 8px 96px;
+    background: var(--ColorWhite);
+    border-right: 1px solid var(--ColorLightGray);
+
+    @include media(max-desktop) {
+        display: none;
+    }
+}
+
+.board-sidebar_hint {
+    margin: 0 0 8px;
+    color: var(--ColorGray);
+    font-size: 11px;
+    text-align: center;
+}
+
+.board-sidebar_entry {
+    display: grid;
+    width: 100%;
+    justify-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+    padding: 10px 6px;
+    border: 1px solid transparent;
+    border-radius: var(--BorderRadiusMedium);
+    background: transparent;
+    color: var(--ColorDarkGray);
+    cursor: grab;
+    touch-action: none;
+
+    @include hover {
+        border-color: var(--ColorLightGray);
+        background: var(--ColorVeryLightGray);
+    }
+
+    &:active {
+        cursor: grabbing;
+    }
+}
+
+.board-sidebar_label {
+    font-size: 12px;
+}
+
+.board-sidebar_ghost {
+    position: fixed;
+    z-index: 1200;
+    transform: translate(-50%, -50%);
+    opacity: 0.85;
+    pointer-events: none;
+}
+
+// ── Vorschau der Elementtypen ──────────────────────────────────────────────
+// Gleiche Töne wie die echten Elemente, damit die Leiste zeigt, was entsteht.
+
+.board-type-preview {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    box-sizing: border-box;
+    width: 56px;
+    height: 40px;
+    padding: 6px;
+    border: 1px solid var(--BoardDefaultBorder);
+    background: var(--BoardDefault);
+
+    i {
+        display: block;
+        height: 3px;
+        border-radius: 2px;
+        background: var(--ColorLightGray);
+
+        &:last-child {
+            width: 60%;
+        }
+    }
+}
+
+.board-type-preview--text {
+    border-radius: 6px;
+    box-shadow: var(--BoxShadowLight);
+}
+
+.board-type-preview--sticky {
+    width: 40px;
+    border: 0;
+    border-radius: 2px;
+    background: var(--BoardYellow);
+    box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.14);
+
+    i {
+        background: var(--BoardYellowBorder);
+    }
+}
+
+.board-type-preview--rect {
+    border: 2px solid var(--BoardBlueBorder);
+    border-radius: 4px;
+    background: var(--BoardBlue);
+}
+
+.board-type-preview--ellipse {
+    width: 40px;
+    border: 2px solid var(--BoardGreenBorder);
+    border-radius: 50%;
+    background: var(--BoardGreen);
+}
+
+.board-type-preview--diamond {
+    width: 48px;
+    border: 0;
+    background: var(--BoardOrangeBorder);
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}

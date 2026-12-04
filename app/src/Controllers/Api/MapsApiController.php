@@ -2,6 +2,7 @@
 
 namespace App\Controllers\Api;
 
+use App\Maps\BoardPresence;
 use App\Maps\Map;
 use App\Maps\MapTilesSettings;
 use App\Maps\MapLayer;
@@ -19,6 +20,7 @@ use SilverStripe\Assets\Upload;
 use SilverStripe\Assets\Upload_Validator;
 use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Control\HTTPResponse;
+use SilverStripe\ORM\FieldType\DBDatetime;
 use SilverStripe\Security\Member;
 
 /**
@@ -38,6 +40,7 @@ class MapsApiController extends ApiController
         'managedorgs',
         'createboard',
         'saveboard',
+        'boardsync',
         'createmap',
         'updatemap',
         'deletemap',
@@ -292,6 +295,10 @@ class MapsApiController extends ApiController
             ];
         }
 
+        $boardContent = $map->Type === 'board'
+            ? $this->decodeBoardContent($map)
+            : ['items' => [], 'connections' => []];
+
         return [
             'id'                    => $map->ID,
             'type'                  => $map->Type === 'board' ? 'board' : 'map',
@@ -306,7 +313,9 @@ class MapsApiController extends ApiController
             'coordinatesLowerLeft'  => $map->CoordinatesLowerLeft,
             'coordinatesLowerRight' => $map->CoordinatesLowerRight,
             'layers'                => $layersData,
-            'boardItems'            => $map->Type === 'board' ? (json_decode((string) $map->BoardContent, true) ?: []) : [],
+            'boardItems'            => $boardContent['items'],
+            'boardConnections'      => $boardContent['connections'],
+            'boardVersion'          => (int) $map->BoardVersion,
         ];
     }
 
@@ -349,6 +358,54 @@ class MapsApiController extends ApiController
         } catch (\Exception $e) {
             return $this->errorResponse('Fehler: ' . $e->getMessage(), 500);
         }
+    }
+
+    /**
+     * Erlaubte Formen und Farben der Board-Elemente — die Gegenstücke stehen in
+     * app/client/src/vue/utils/boardItems.js (BOARD_ITEM_TYPES / BOARD_COLORS).
+     */
+    private const BOARD_ITEM_TYPES = ['text', 'sticky', 'rect', 'ellipse', 'diamond'];
+
+    private const BOARD_ITEM_COLORS = [
+        'default', 'gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink',
+    ];
+
+    private const BOARD_BORDER_STYLES = ['solid', 'dashed', 'longdashed'];
+
+    private const BOARD_ALIGN_X = ['left', 'center', 'right'];
+
+    private const BOARD_ALIGN_Y = ['top', 'middle', 'bottom'];
+
+    private const BOARD_CONNECTION_SIDES = ['n', 'e', 's', 'w'];
+
+    private const BOARD_CONNECTION_SHAPES = ['elbow', 'curved'];
+
+    private const BOARD_MIN_SIZE = 40;
+    private const BOARD_MAX_SIZE = 2000;
+    private const BOARD_MAX_RADIUS = 48;
+    private const BOARD_MAX_BORDER_WIDTH = 12;
+    private const BOARD_MAX_CONNECTIONS = 1000;
+
+    /**
+     * Board-Inhalt entpacken. Ältere Boards speichern nur eine Liste von
+     * Elementen, neuere ein Objekt mit `items` und `connections`.
+     *
+     * @return array{items: array<int, mixed>, connections: array<int, mixed>}
+     */
+    private function decodeBoardContent(Map $map): array
+    {
+        $decoded = json_decode((string) $map->BoardContent, true);
+        if (!is_array($decoded)) {
+            return ['items' => [], 'connections' => []];
+        }
+        if (array_is_list($decoded)) {
+            return ['items' => $decoded, 'connections' => []];
+        }
+
+        return [
+            'items' => is_array($decoded['items'] ?? null) ? $decoded['items'] : [],
+            'connections' => is_array($decoded['connections'] ?? null) ? $decoded['connections'] : [],
+        ];
     }
 
     /** POST /api/v1/maps/createboard {title, organizationId? | eventId?} */
@@ -429,7 +486,11 @@ class MapsApiController extends ApiController
         $data = $this->getJsonBody();
         $title = trim((string) ($data['title'] ?? $board->Title));
         $items = $data['items'] ?? null;
-        if ($title === '' || mb_strlen($title) > 255 || !is_array($items) || count($items) > 500) {
+        $connections = $data['connections'] ?? [];
+        $titleIsValid = $title !== '' && mb_strlen($title) <= 255;
+        $itemsAreValid = is_array($items) && count($items) <= 500;
+        $connectionsAreValid = is_array($connections) && count($connections) <= self::BOARD_MAX_CONNECTIONS;
+        if (!$titleIsValid || !$itemsAreValid || !$connectionsAreValid) {
             return $this->errorResponse('Ungültiger Board-Inhalt.', 400);
         }
 
@@ -437,34 +498,216 @@ class MapsApiController extends ApiController
         $itemIDs = [];
         foreach ($items as $item) {
             if (!is_array($item) || !isset($item['id'], $item['text'])) {
-                return $this->errorResponse('Ungültige Textfläche.', 400);
+                return $this->errorResponse('Ungültiges Board-Element.', 400);
             }
             $id = mb_substr((string) $item['id'], 0, 80);
             $text = (string) $item['text'];
             if ($id === '' || isset($itemIDs[$id]) || mb_strlen($text) > 10000) {
-                return $this->errorResponse('Ungültige oder zu lange Textfläche.', 400);
+                return $this->errorResponse('Ungültiges oder zu langes Board-Element.', 400);
             }
             $itemIDs[$id] = true;
+            // Unbekannte Typen/Farben fallen auf den Standard zurück, statt den
+            // ganzen Speichervorgang zu verwerfen — alte Boards kennen nur Textkarten.
+            $type = in_array($item['type'] ?? '', self::BOARD_ITEM_TYPES, true)
+                ? (string) $item['type']
+                : self::BOARD_ITEM_TYPES[0];
+            $color = in_array($item['color'] ?? '', self::BOARD_ITEM_COLORS, true)
+                ? (string) $item['color']
+                : self::BOARD_ITEM_COLORS[0];
+            $borderStyle = in_array($item['borderStyle'] ?? '', self::BOARD_BORDER_STYLES, true)
+                ? (string) $item['borderStyle']
+                : self::BOARD_BORDER_STYLES[0];
+            // Nur Haftnotizen beginnen links oben, alles andere mittig
+            $defaultAlignX = $type === 'sticky' ? 'left' : 'center';
+            $defaultAlignY = $type === 'sticky' ? 'top' : 'middle';
             $cleanItems[] = [
                 'id' => $id,
+                'type' => $type,
                 'text' => $text,
                 'x' => max(-100000, min(100000, (float) ($item['x'] ?? 0))),
                 'y' => max(-100000, min(100000, (float) ($item['y'] ?? 0))),
-                'width' => max(120, min(2000, (float) ($item['width'] ?? 240))),
-                'height' => max(80, min(2000, (float) ($item['height'] ?? 160))),
+                'width' => max(self::BOARD_MIN_SIZE, min(self::BOARD_MAX_SIZE, (float) ($item['width'] ?? 240))),
+                'height' => max(self::BOARD_MIN_SIZE, min(self::BOARD_MAX_SIZE, (float) ($item['height'] ?? 160))),
+                'color' => $color,
+                'radius' => max(0, min(self::BOARD_MAX_RADIUS, (float) ($item['radius'] ?? 0))),
+                'borderStyle' => $borderStyle,
+                'borderWidth' => max(0, min(self::BOARD_MAX_BORDER_WIDTH, (float) ($item['borderWidth'] ?? 0))),
+                'alignX' => in_array($item['alignX'] ?? '', self::BOARD_ALIGN_X, true)
+                    ? (string) $item['alignX']
+                    : $defaultAlignX,
+                'alignY' => in_array($item['alignY'] ?? '', self::BOARD_ALIGN_Y, true)
+                    ? (string) $item['alignY']
+                    : $defaultAlignY,
+                'rotation' => fmod(fmod((float) ($item['rotation'] ?? 0), 360) + 360, 360),
             ];
         }
 
-        $content = json_encode($cleanItems, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        // Verbindungen hängen an zwei Elementen. Fehlt eines (z.B. weil es
+        // zwischendurch gelöscht wurde), wird die Verbindung still verworfen
+        // statt das ganze Speichern abzulehnen.
+        $cleanConnections = [];
+        $connectionIDs = [];
+        foreach ($connections as $connection) {
+            if (!is_array($connection)) {
+                continue;
+            }
+            $id = mb_substr((string) ($connection['id'] ?? ''), 0, 80);
+            $fromID = mb_substr((string) ($connection['fromId'] ?? ''), 0, 80);
+            $toID = mb_substr((string) ($connection['toId'] ?? ''), 0, 80);
+            $idIsUsable = $id !== '' && !isset($connectionIDs[$id]);
+            $endsExist = isset($itemIDs[$fromID], $itemIDs[$toID]) && $fromID !== $toID;
+            if (!$idIsUsable || !$endsExist) {
+                continue;
+            }
+            $connectionIDs[$id] = true;
+            $axis = $connection['offsetAxis'] ?? null;
+            $offsetAxis = in_array($axis, ['x', 'y'], true) && is_numeric($connection['offset'] ?? null)
+                ? (string) $axis
+                : null;
+            $cleanConnections[] = [
+                'id' => $id,
+                'fromId' => $fromID,
+                'fromSide' => in_array($connection['fromSide'] ?? '', self::BOARD_CONNECTION_SIDES, true)
+                    ? (string) $connection['fromSide']
+                    : 'e',
+                'toId' => $toID,
+                'toSide' => in_array($connection['toSide'] ?? '', self::BOARD_CONNECTION_SIDES, true)
+                    ? (string) $connection['toSide']
+                    : 'w',
+                'color' => in_array($connection['color'] ?? '', self::BOARD_ITEM_COLORS, true)
+                    ? (string) $connection['color']
+                    : self::BOARD_ITEM_COLORS[0],
+                'borderStyle' => in_array($connection['borderStyle'] ?? '', self::BOARD_BORDER_STYLES, true)
+                    ? (string) $connection['borderStyle']
+                    : self::BOARD_BORDER_STYLES[0],
+                'borderWidth' => max(1, min(self::BOARD_MAX_BORDER_WIDTH, (float) ($connection['borderWidth'] ?? 2))),
+                'shape' => in_array($connection['shape'] ?? '', self::BOARD_CONNECTION_SHAPES, true)
+                    ? (string) $connection['shape']
+                    : self::BOARD_CONNECTION_SHAPES[0],
+                'arrowStart' => (bool) ($connection['arrowStart'] ?? false),
+                'arrowEnd' => (bool) ($connection['arrowEnd'] ?? true),
+                // Seitlich verschobener Zwischenabschnitt; ohne gültige Achse automatisch
+                'offset' => $offsetAxis === null ? null : max(-100000, min(100000, (float) $connection['offset'])),
+                'offsetAxis' => $offsetAxis,
+            ];
+        }
+
+        $content = json_encode(
+            ['items' => $cleanItems, 'connections' => $cleanConnections],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
         if ($content === false || strlen($content) > 1000000) {
             return $this->errorResponse('Der Board-Inhalt ist zu groß.', 400);
         }
 
+        // Hat zwischendurch jemand anders gespeichert, gewinnt niemand blind:
+        // der Client bekommt den aktuellen Stand zurück, mischt ihn und schickt erneut
+        $clientVersion = isset($data['version']) ? (int) $data['version'] : null;
+        if ($clientVersion !== null && $clientVersion !== (int) $board->BoardVersion) {
+            $current = $this->decodeBoardContent($board);
+
+            return $this->jsonResponse([
+                'success' => false,
+                'conflict' => true,
+                'error' => 'Das Board wurde zwischenzeitlich geändert.',
+                'version' => (int) $board->BoardVersion,
+                'title' => $board->Title,
+                'items' => $current['items'],
+                'connections' => $current['connections'],
+            ], 409);
+        }
+
         $board->Title = $title;
         $board->BoardContent = $content;
+        $board->BoardVersion = (int) $board->BoardVersion + 1;
         $board->write();
 
-        return $this->successResponse([], 'Board gespeichert');
+        return $this->successResponse(['version' => (int) $board->BoardVersion], 'Board gespeichert');
+    }
+
+    /**
+     * POST /api/v1/maps/boardsync/$ID {version, cursor?: {x, y}, leave?: bool}
+     *
+     * Ein Aufruf für beides: er frischt die eigene Anwesenheit auf und liefert
+     * die der anderen zurück — und den Board-Inhalt nur dann, wenn sich die
+     * Version seit dem Stand des Clients geändert hat. Zwei getrennte
+     * Endpunkte würden die Zahl der Anfragen beim Abfragen im Sekundentakt
+     * ohne Gegenwert verdoppeln.
+     */
+    public function boardsync(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $board = Map::get()->byID((int) $request->param('ID'));
+        if (!$board || !$board->exists() || $board->Type !== 'board') {
+            return $this->errorResponse('Board nicht gefunden', 404);
+        }
+        if (!in_array((int) $board->ParentID, array_map('intval', $member->getOrganizationIDs()), true)) {
+            return $this->errorResponse('Zugriff verweigert', 403);
+        }
+
+        $data = $this->getJsonBody();
+
+        if (!empty($data['leave'])) {
+            $presence = BoardPresence::get()->filter(['MapID' => $board->ID, 'MemberID' => $member->ID])->first();
+            $presence?->delete();
+
+            return $this->jsonResponse(['version' => (int) $board->BoardVersion, 'presence' => []]);
+        }
+
+        $cursor = is_array($data['cursor'] ?? null) ? $data['cursor'] : null;
+        $presence = BoardPresence::forBoard((int) $board->ID, (int) $member->ID);
+        $presence->HasCursor = $cursor !== null;
+        $presence->CursorX = $cursor === null ? 0 : max(-100000, min(100000, (float) ($cursor['x'] ?? 0)));
+        $presence->CursorY = $cursor === null ? 0 : max(-100000, min(100000, (float) ($cursor['y'] ?? 0)));
+        $presence->LastSeen = DBDatetime::now()->Rfc2822();
+        $presence->write();
+
+        BoardPresence::get()
+            ->filter([
+                'MapID' => $board->ID,
+                'LastSeen:LessThan' => BoardPresence::thresholdFor(BoardPresence::PRUNE_SECONDS),
+            ])
+            ->removeAll();
+
+        $others = [];
+        $active = BoardPresence::get()->filter([
+            'MapID' => $board->ID,
+            'MemberID:not' => $member->ID,
+            'LastSeen:GreaterThan' => BoardPresence::thresholdFor(BoardPresence::ACTIVE_SECONDS),
+        ]);
+        foreach ($active as $entry) {
+            $other = $entry->Member();
+            if (!$other || !$other->exists()) {
+                continue;
+            }
+            $others[] = [
+                'memberId' => (int) $other->ID,
+                'name' => $other->getDisplayName(),
+                'avatarUrl' => $other->hasMethod('RenderProfileImage') ? $other->RenderProfileImage() : null,
+                'cursor' => $entry->HasCursor
+                    ? ['x' => (float) $entry->CursorX, 'y' => (float) $entry->CursorY]
+                    : null,
+            ];
+        }
+
+        $response = ['version' => (int) $board->BoardVersion, 'presence' => $others];
+
+        $clientVersion = isset($data['version']) ? (int) $data['version'] : -1;
+        if ($clientVersion !== (int) $board->BoardVersion) {
+            $content = $this->decodeBoardContent($board);
+            $response['title'] = $board->Title;
+            $response['items'] = $content['items'];
+            $response['connections'] = $content['connections'];
+        }
+
+        return $this->jsonResponse($response);
     }
 
     public function deletemap(HTTPRequest $request): HTTPResponse

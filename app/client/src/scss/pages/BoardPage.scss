@@ -1,8 +1,19 @@
 @use "../base/variables" as *;
 
+// Das Board nutzt die volle Höhe unter der App-Kopfzeile und läuft bewusst
+// hinter dem schwebenden Menüband durch — das ist eine abgerundete Leiste mit
+// Luft drumherum, die Zeichenfläche wirkt dadurch größer statt abgeschnitten.
+//
+// Höhe statt `bottom`: `body .area_content .section:last-of-type` setzt
+// margin-bottom: 100px und ist spezifischer als diese Regel. Bei einem festen
+// Kasten mit top + bottom würde dieser Rand die Höhe kürzen — mit gesetzter
+// Höhe wird `bottom` (und damit der Rand) schlicht ignoriert.
 .area_content .section.section--BoardView {
     position: fixed;
-    inset: 64px 0 80px;
+    top: var(--AppHeaderHeight);
+    right: 0;
+    left: 0;
+    height: calc(100dvh - var(--AppHeaderHeight));
     max-width: var(--WidthFull);
     padding: 0;
     margin: 0;
@@ -50,33 +61,10 @@
         }
     }
 
-    .board-view_status {
-        max-width: 240px;
-        color: var(--ColorGray);
-        font-size: 12px;
-    }
-
     .board-view_actions {
         display: flex;
         align-items: center;
         gap: 6px;
-    }
-
-    .board-view_zoom {
-        width: 32px;
-        height: 32px;
-        border: 1px solid var(--ColorLightGray);
-        border-radius: var(--BorderRadiusSmall);
-        background: var(--ColorWhite);
-        color: var(--ColorBlack);
-        font-size: 20px;
-        cursor: pointer;
-    }
-
-    .board-view_zoom-label {
-        min-width: 44px;
-        text-align: center;
-        font-size: 12px;
     }
 
     .board-view_message {
@@ -95,11 +83,13 @@
     .board-viewport {
         position: absolute;
         inset: 60px 0 0;
+        // Punktraster: Größe und Ursprung setzt Board.vue, damit es beim
+        // Navigieren mitläuft und die Einrastpunkte dort liegen, wo sie aussehen
+        background-position: 0 0;
         overflow: hidden;
         touch-action: none;
         background-color: var(--ColorWhite);
         background-image: radial-gradient(var(--ColorLightGray) 1px, transparent 1px);
-        background-size: 24px 24px;
         cursor: grab;
         user-select: none;
     }
@@ -108,132 +98,52 @@
         cursor: grabbing;
     }
 
+    .board-viewport.is-connecting {
+        cursor: crosshair;
+    }
+
+    // Vorschau der gerade gezogenen Verbindung — im Bildschirmraum, damit sie
+    // nicht mit der Bühne skaliert
+    .board-connect-preview {
+        position: absolute;
+        z-index: 2;
+        inset: 0;
+        overflow: visible;
+        pointer-events: none;
+
+        path {
+            fill: none;
+            stroke: var(--ColorPrimary);
+            stroke-width: 2;
+            stroke-dasharray: 6 4;
+        }
+    }
+
     .board-stage {
         position: absolute;
         top: 0;
         left: 0;
-        width: 8000px;
-        height: 8000px;
         transform-origin: 0 0;
         will-change: transform;
     }
 
-    .board-hint {
-        position: absolute;
-        z-index: 1;
-        top: 12px;
-        left: 50%;
-        padding: 6px 10px;
-        transform: translateX(-50%);
-        border-radius: var(--BorderRadiusSmall);
-        background: color-mix(in srgb, var(--ColorWhite) 88%, transparent);
-        color: var(--ColorGray);
-        font-size: 12px;
-        pointer-events: none;
-        white-space: nowrap;
-    }
-
-    .board-card {
-        position: absolute;
-        display: flex;
-        flex-direction: column;
-        min-width: 120px;
-        min-height: 80px;
-        max-width: 2000px;
-        max-height: 2000px;
-        overflow: hidden;
-        resize: none;
-        border: 1px solid var(--ColorLightGray);
-        border-radius: var(--BorderRadiusMedium);
-        background: var(--ColorWhite);
-        box-shadow: var(--BoxShadowLight);
-        cursor: default;
-        user-select: text;
-    }
-
-    .board-card--editable {
-        resize: both;
-    }
-
-    .board-card_header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        min-height: 32px;
-        padding: 4px 8px 4px 12px;
-        background: var(--ColorLightGray);
-        color: var(--ColorBlack);
-        font-size: 12px;
-        font-weight: 600;
-        user-select: none;
-
-        button {
-            width: 24px;
-            height: 24px;
-            border: 0;
-            border-radius: 50%;
-            background: transparent;
-            color: var(--ColorBlack);
-            font-size: 18px;
-            cursor: pointer;
-
-            &:hover {
-                background: var(--ColorWhite);
-            }
-        }
-    }
-
-    .board-card_header--draggable {
-        cursor: move;
-    }
-
-    .board-card textarea {
-        flex: 1;
-        width: 100%;
-        min-height: 0;
-        padding: 10px 12px;
-        border: 0;
-        outline: 0;
-        resize: none;
-        background: transparent;
-        color: var(--ColorBlack);
-        font: inherit;
-        line-height: 1.45;
-        user-select: text;
-    }
-
-    .board-card_text {
-        overflow: auto;
-        margin: 0;
-        padding: 10px 12px;
-        color: var(--ColorBlack);
-        white-space: pre-wrap;
-        overflow-wrap: anywhere;
-    }
-
-    @include media(max-medium) {
-        .board-view_toolbar {
-            flex-wrap: wrap;
-            gap: 8px;
-            padding: 8px;
+    // Auf dem Desktop steht links die Elemente-Leiste (BoardSidebar)
+    @include media(desktop) {
+        .board-viewport {
+            left: 136px;
         }
 
-        .board-view_title {
-            order: 2;
-            flex-basis: 100%;
-        }
-
-        .board-view_status {
+        .board-view_add {
             display: none;
         }
+    }
 
-        .board-view_actions {
-            margin-left: auto;
-        }
-
-        .board-view_message,
-        .board-viewport {
-            top: 104px;
+    // Seit dem Wegfall des Zurück-Knopfs passen Titel und "+ Karte" auch auf
+    // schmalen Geräten in eine Zeile — die Leiste bleibt einzeilig
+    @include media(max-medium) {
+        .board-view_toolbar {
+            gap: 8px;
+            padding: 8px;
         }
     }
 }

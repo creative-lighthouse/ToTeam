@@ -1,0 +1,310 @@
+<template>
+  <!--
+    Schwebt über dem ausgewählten Element. Bewusst nicht in der Bühne, sondern im
+    Bildschirmraum — sonst würde sie mitskalieren und mitdrehen. Board.vue
+    rechnet die Position aus dem (ggf. gedrehten) Rechteck des Elements aus.
+  -->
+  <div class="board-item-toolbar" :style="position" @pointerdown.stop @wheel.stop>
+    <div class="board-item-toolbar_bar">
+      <button
+        type="button"
+        class="board-item-toolbar_color"
+        :class="[`board-item-toolbar_color--${item.color}`, { 'is-active': panel === 'color' }]"
+        :aria-label="isConnection ? 'Linienfarbe' : 'Hintergrundfarbe'"
+        :title="isConnection ? 'Linienfarbe' : 'Hintergrundfarbe'"
+        :aria-expanded="panel === 'color'"
+        @click="toggle('color')"
+      />
+      <button
+        v-if="canRound"
+        type="button"
+        class="board-item-toolbar_button"
+        :class="{ 'is-active': panel === 'radius' }"
+        aria-label="Eckenrundung"
+        title="Eckenrundung"
+        :aria-expanded="panel === 'radius'"
+        @click="toggle('radius')"
+      >
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17V9a6 6 0 0 1 6-6h8" /></svg>
+      </button>
+      <button
+        v-if="!isConnection"
+        type="button"
+        class="board-item-toolbar_button"
+        :class="{ 'is-active': panel === 'align' }"
+        aria-label="Textausrichtung"
+        title="Textausrichtung"
+        :aria-expanded="panel === 'align'"
+        @click="toggle('align')"
+      >
+        <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 4h14M2 9h9M2 14h12" /></svg>
+      </button>
+      <button
+        type="button"
+        class="board-item-toolbar_button"
+        :class="{ 'is-active': panel === 'border' }"
+        :aria-label="isConnection ? 'Linie' : 'Rahmen'"
+        :title="isConnection ? 'Linie' : 'Rahmen'"
+        :aria-expanded="panel === 'border'"
+        @click="toggle('border')"
+      >
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3" stroke-dasharray="4 3" /></svg>
+      </button>
+      <span class="board-item-toolbar_divider" aria-hidden="true" />
+      <button
+        v-if="!isConnection"
+        type="button"
+        class="board-item-toolbar_button"
+        aria-label="Duplizieren"
+        title="Duplizieren (Strg+D)"
+        @click="$emit('duplicate')"
+      >
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="11" height="11" rx="2" /><path d="M7 17h8a2 2 0 0 0 2-2V7" /></svg>
+      </button>
+      <button
+        type="button"
+        class="board-item-toolbar_button board-item-toolbar_button--danger"
+        aria-label="Löschen"
+        title="Löschen (Entf)"
+        @click="$emit('delete')"
+      >
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11" /></svg>
+      </button>
+    </div>
+
+    <div v-if="panel === 'color'" class="board-item-toolbar_panel board-item-toolbar_swatches" role="group" aria-label="Hintergrundfarbe">
+      <button
+        v-for="color in BOARD_COLORS"
+        :key="color.key"
+        type="button"
+        class="board-item-toolbar_swatch"
+        :class="[`board-item-toolbar_color--${color.key}`, { 'is-current': color.key === item.color }]"
+        :aria-label="color.label"
+        :aria-pressed="color.key === item.color"
+        :title="color.label"
+        @click="$emit('update', { color: color.key })"
+      />
+    </div>
+
+    <div v-else-if="panel === 'radius'" class="board-item-toolbar_panel board-item-toolbar_measure">
+      <!-- Schieber über die Rastpunkte statt über Pixel: so rastet jeder Schritt ein -->
+      <label>
+        <span class="sr-only">Eckenrundung</span>
+        <input
+          type="range"
+          min="0"
+          :max="RADIUS_STEPS.length - 1"
+          step="1"
+          list="board-radius-steps"
+          :value="stepIndex(RADIUS_STEPS, item.radius)"
+          @input="$emit('update', { radius: RADIUS_STEPS[Number($event.target.value)] })"
+        />
+        <datalist id="board-radius-steps">
+          <option v-for="(step, index) in RADIUS_STEPS" :key="step" :value="index" />
+        </datalist>
+      </label>
+      <output>{{ item.radius }} px</output>
+    </div>
+
+    <div v-else-if="panel === 'align'" class="board-item-toolbar_panel board-item-toolbar_border">
+      <div class="board-item-toolbar_styles" role="group" aria-label="Waagerechte Ausrichtung">
+        <button
+          v-for="align in ALIGN_X"
+          :key="align.key"
+          type="button"
+          class="board-item-toolbar_style"
+          :class="{ 'is-current': align.key === item.alignX }"
+          :aria-label="align.label"
+          :aria-pressed="align.key === item.alignX"
+          :title="align.label"
+          @click="$emit('update', { alignX: align.key })"
+        >
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <path v-if="align.key === 'left'" d="M2 4h14M2 9h9M2 14h12" />
+            <path v-else-if="align.key === 'center'" d="M2 4h14M5 9h8M3 14h12" />
+            <path v-else d="M2 4h14M7 9h9M4 14h12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="board-item-toolbar_styles" role="group" aria-label="Senkrechte Ausrichtung">
+        <button
+          v-for="align in ALIGN_Y"
+          :key="align.key"
+          type="button"
+          class="board-item-toolbar_style"
+          :class="{ 'is-current': align.key === item.alignY }"
+          :aria-label="align.label"
+          :aria-pressed="align.key === item.alignY"
+          :title="align.label"
+          @click="$emit('update', { alignY: align.key })"
+        >
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <path :d="{ top: 'M2 3h14', middle: 'M2 9h14', bottom: 'M2 15h14' }[align.key]" />
+            <rect
+              x="5"
+              :y="{ top: 6, middle: 4.5, bottom: 3 }[align.key]"
+              width="8"
+              height="9"
+              rx="1"
+            />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div v-else-if="panel === 'border'" class="board-item-toolbar_panel board-item-toolbar_border">
+      <div class="board-item-toolbar_styles" role="group" :aria-label="isConnection ? 'Linienart' : 'Rahmenart'">
+        <button
+          v-for="style in BORDER_STYLES"
+          :key="style.key"
+          type="button"
+          class="board-item-toolbar_style"
+          :class="{ 'is-current': style.key === item.borderStyle }"
+          :aria-label="style.label"
+          :aria-pressed="style.key === item.borderStyle"
+          :title="style.label"
+          @click="$emit('update', { borderStyle: style.key })"
+        >
+          <svg viewBox="0 0 44 12" aria-hidden="true">
+            <line x1="3" y1="6" x2="41" y2="6" :stroke-dasharray="borderDashArray(style.key, 2)" />
+          </svg>
+        </button>
+      </div>
+      <div v-if="isConnection" class="board-item-toolbar_styles board-item-toolbar_styles--two" role="group" aria-label="Verlauf">
+        <button
+          v-for="shape in CONNECTION_SHAPES"
+          :key="shape.key"
+          type="button"
+          class="board-item-toolbar_style"
+          :class="{ 'is-current': shape.key === item.shape }"
+          :aria-label="shape.label"
+          :aria-pressed="shape.key === item.shape"
+          :title="shape.label"
+          @click="$emit('update', { shape: shape.key })"
+        >
+          <svg viewBox="0 0 34 18" aria-hidden="true">
+            <path v-if="shape.key === 'elbow'" d="M3 4 H13 V14 H31" />
+            <path v-else d="M3 4 C 13 4 13 14 31 14" />
+          </svg>
+        </button>
+      </div>
+
+      <div v-if="isConnection" class="board-item-toolbar_styles board-item-toolbar_styles--four" role="group" aria-label="Pfeilspitzen">
+        <button
+          v-for="arrow in CONNECTION_ARROWS"
+          :key="arrow.key"
+          type="button"
+          class="board-item-toolbar_style"
+          :class="{ 'is-current': arrow.key === currentArrow }"
+          :aria-label="arrow.label"
+          :aria-pressed="arrow.key === currentArrow"
+          :title="arrow.label"
+          @click="$emit('update', arrowFlags(arrow.key))"
+        >
+          <svg viewBox="0 0 34 12" aria-hidden="true">
+            <line :x1="arrow.start ? 10 : 3" y1="6" :x2="arrow.end ? 24 : 31" y2="6" />
+            <path v-if="arrow.start" class="board-item-toolbar_tip" d="M3 6 L11 2 L11 10 Z" />
+            <path v-if="arrow.end" class="board-item-toolbar_tip" d="M31 6 L23 2 L23 10 Z" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="board-item-toolbar_measure">
+        <label>
+          <span class="sr-only">{{ isConnection ? 'Liniendicke' : 'Randdicke' }}</span>
+          <input
+            type="range"
+            min="0"
+            :max="widthSteps.length - 1"
+            step="1"
+            list="board-border-steps"
+            :value="stepIndex(widthSteps, item.borderWidth)"
+            @input="$emit('update', { borderWidth: widthSteps[Number($event.target.value)] })"
+          />
+          <datalist id="board-border-steps">
+            <option v-for="(step, index) in widthSteps" :key="step" :value="index" />
+          </datalist>
+        </label>
+        <output>{{ item.borderWidth === 0 ? 'ohne' : `${item.borderWidth} px` }}</output>
+      </div>
+
+      <button
+        v-if="canResetRouting"
+        type="button"
+        class="board-item-toolbar_reset"
+        @click="$emit('reset-routing')"
+      >Führung zurücksetzen</button>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed, ref, watch, onBeforeUnmount } from 'vue'
+import {
+  ALIGN_X,
+  ALIGN_Y,
+  BOARD_COLORS,
+  BORDER_STYLES,
+  BORDER_WIDTH_STEPS,
+  RADIUS_STEPS,
+  borderDashArray,
+  supportsRadius,
+} from '@utils/boardItems'
+import { CONNECTION_ARROWS, CONNECTION_SHAPES, arrowFlags, arrowKey } from '@utils/boardConnections'
+
+const props = defineProps({
+  // Element oder Verbindung — beide tragen color/borderWidth/borderStyle
+  item: { type: Object, required: true },
+  kind: { type: String, default: 'item' }, // 'item' | 'connection'
+  // Bildschirmposition (left/top/transform), ausgerechnet in Board.vue
+  position: { type: Object, default: () => ({}) },
+})
+
+defineEmits(['update', 'duplicate', 'delete', 'reset-routing'])
+
+const panel = ref(null)
+
+const isConnection = computed(() => props.kind === 'connection')
+
+const canRound = computed(() => !isConnection.value && supportsRadius(props.item))
+
+const currentArrow = computed(() => arrowKey(props.item))
+
+// Nur eckige Verbindungen haben einen Abschnitt, der verschoben sein kann
+const canResetRouting = computed(
+  () => isConnection.value && props.item.shape !== 'curved' && props.item.offset !== null
+)
+
+// Eine Verbindung mit Dicke 0 wäre unsichtbar und nicht mehr auffindbar
+const widthSteps = computed(() =>
+  isConnection.value ? BORDER_WIDTH_STEPS.filter(step => step > 0) : BORDER_WIDTH_STEPS
+)
+
+/** Nächstgelegener Rastpunkt — gespeicherte Werte können auch dazwischen liegen. */
+function stepIndex(steps, value) {
+  let best = 0
+  steps.forEach((step, index) => {
+    if (Math.abs(step - value) < Math.abs(steps[best] - value)) best = index
+  })
+  return best
+}
+
+function toggle(name) {
+  panel.value = panel.value === name ? null : name
+}
+
+function onPointerDownOutside(event) {
+  if (!event.target.closest('.board-item-toolbar')) panel.value = null
+}
+
+watch(panel, open => {
+  if (open) document.addEventListener('pointerdown', onPointerDownOutside, true)
+  else document.removeEventListener('pointerdown', onPointerDownOutside, true)
+})
+
+// Anderes Element ausgewählt — ein offenes Feld gehört nicht mehr dazu
+watch(() => props.item.id, () => { panel.value = null })
+
+onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDownOutside, true))
+</script>

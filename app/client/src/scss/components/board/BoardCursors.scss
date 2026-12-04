@@ -1,0 +1,40 @@
+@use "../../base/variables" as *;
+
+.board-cursors {
+    position: absolute;
+    // Über den Elementen, aber unter Werkzeugleiste und Bedienleiste
+    z-index: 2;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.board-cursor {
+    position: absolute;
+    display: flex;
+    align-items: flex-start;
+    gap: 2px;
+    // Die Spitze des Zeigers sitzt auf der gemeldeten Position
+    transform: translate(-2px, -2px);
+    white-space: nowrap;
+}
+
+.board-cursor_pointer {
+    width: 16px;
+    height: 20px;
+    flex-shrink: 0;
+    fill: var(--CursorColor);
+    stroke: var(--ColorWhite);
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+}
+
+.board-cursor_name {
+    margin-top: 10px;
+    padding: 2px 7px;
+    border-radius: var(--BorderRadiusLarge);
+    background: var(--CursorColor);
+    color: #fff;
+    font-size: 11px;
+    line-height: 1.5;
+}

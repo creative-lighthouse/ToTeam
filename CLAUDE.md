@@ -123,9 +123,147 @@ Backend tests only (no frontend tests). They are `SapphireTest`s that run agains
 ### Whiteboards
 
 Whiteboards share the "Pläne & Boards" area with maps. `Map.Type = board` and
-`Map.BoardContent` store organization- or event-owned boards as JSON text areas.
-`views/Board.vue` provides pan/scroll navigation, zoom, draggable/resizable text
-areas and autosave. The map API applies the existing map/event management rights.
+`Map.BoardContent` stores organization- or event-owned boards as JSON
+(`{items, connections}`; a bare array is the older items-only shape and is still
+read). The map API applies the existing map/event management rights.
+
+An item is always `{id, type, text, x, y, width, height, color, radius,
+borderWidth, borderStyle, rotation}`. The shape lives solely in `type` (`text` =
+the default card, `sticky`, `rect`, `ellipse`, `diamond`) — a new type needs an
+entry in `utils/boardItems.js` (`BOARD_ITEM_TYPES`, with `radius: false` where a
+corner radius is meaningless), a branch in `shapeGeometry()` and the allowlist in
+`MapsApiController::BOARD_ITEM_TYPES`; unknown types/colors/border styles fall
+back to the default on save instead of rejecting the board, so old boards (text
+areas without `type`) keep working. Colors are stored as a key (`yellow`), never
+as hex: the tones are `--Board<Name>`/`--Board<Name>Border` in
+`base/variables.scss` (listed in the `$board-colors` map), so dark mode gets its
+own. `normalizeItem()` fills in everything a stored item is missing.
+
+Only the visible shape is clickable: `.board-item` itself is
+`pointer-events: none`, the SVG shape, the textarea and the handles are not — so
+the empty corners of an ellipse or diamond stay transparent to clicks, which is
+also what makes `document.elementFromPoint()` a reliable drop test when
+connecting. Fill and border are drawn as an SVG inside the item (`shapeGeometry()` returns
+the element kind and its measurements; the viewBox matches the item's pixel size
+exactly, so nothing is scaled), not as a CSS `border`: only that way can the
+dash lengths of `BORDER_STYLES` (`solid`/`dashed`/`longdashed`, dashes grow with
+the stroke) be set at all, and the diamond needs no clipped helper surfaces.
+Border width comes from `BORDER_WIDTH_STEPS` (0 = none) and is capped at a third
+of the shorter side so a thick border cannot eat the shape.
+
+Every type can hold text, so every item has `alignX`/`alignY`
+(left/center/right, top/middle/bottom; everything centers by default, only
+sticky notes start at left/top). Horizontal alignment is `text-align`, vertical is the item's own
+flexbox. While the text is being edited the textarea fills the whole shape,
+because a `<textarea>` cannot align its content vertically — the text sits at
+the top until editing ends.
+
+`views/Board.vue` owns all geometry (pan, zoom, move, resize, rotate) and the
+autosave. There is no save button: `components/board/BoardViewControls.vue`
+sits in the bottom right of the canvas and shows the autosave state
+(`saveState`: idle/pending/saving/error as a coloured dot plus label) next to
+the zoom buttons and "Alles anzeigen", which zooms out via `fitToContent()`
+until every item and connection fits (never magnifying past 100%). Because the
+canvas runs behind the floating menu bar, `visibleRect()` subtracts that strip,
+and centring, fitting and the "+ Karte" button all place content against it
+instead of the raw viewport. The other components only report intent. The bar above the canvas holds the
+title, who else is on the board and (below 1000px) "+ Karte" — going back is the
+app-wide header button's job.
+
+**Working on a board together** runs on polling, not WebSockets. `Map.BoardVersion`
+counts up on every save; `maps/boardsync/$ID` is one POST that refreshes the
+caller's own `Maps/BoardPresence` row (member + cursor in world coordinates +
+`LastSeen`), returns everyone else's (active = seen within
+`BoardPresence::ACTIVE_SECONDS`, rows pruned after `PRUNE_SECONDS`) and adds
+items/connections **only** when the caller's version differs — two endpoints
+would double the request rate for nothing. `Board.vue` reschedules the next call
+after each response instead of using an interval (no pile-up on a slow line),
+polls faster while a cursor is over the canvas, pauses while the tab is hidden
+and sends `leave: true` on unmount. `saveboard` takes the client's `version` and
+answers 409 with the current document if someone else saved in between; the
+client merges and retries once. Merging is per item (`utils/boardSync.js`):
+whatever was touched locally since the last successful save (`pendingIds` /
+`deletedIds`) wins, everything else comes from the server, and existing objects
+are mutated rather than replaced so the selection and a running pointer action
+keep pointing at them. So two people on the same card still overwrite each
+other, two people on different cards no longer do. Avatars live in
+`BoardPresenceBar.vue` (with the toggle for the others' cursors, remembered in
+localStorage `toteam_board_cursors`), the cursors themselves in
+`BoardCursors.vue`, which eases each one towards its last reported position per
+animation frame — positions arrive about once a second, so without that they
+would jump. `components/board/BoardSidebar.vue`
+is the desktop-only element palette — an entry is dragged onto the canvas with
+pointer events (dropping outside cancels) or clicked to place it in the middle;
+below 1000px the "+ Karte" button in the header takes over. Clicking an item
+selects it (double click edits the text, Esc/Entf/Strg+D work on the selection)
+and opens `components/board/BoardItemToolbar.vue` above it: background color,
+corner radius, border (style plus width) and duplicate/delete, the sliders
+running over the detents of `RADIUS_STEPS`/`BORDER_WIDTH_STEPS` rather than over
+pixels. The toolbar is positioned in screen space from `itemBounds()`, not
+inside the stage, so it neither scales nor rotates with the item.
+
+Selected items get eight resize handles plus a rotation handle below them — that
+is the whole selection feedback, there is deliberately no extra frame around the
+item (it would compete with the item's own border). The handles are
+counter-scaled by `1 / zoom` and centered with negative margins (percentage
+translates would scale with the stage). Resizing is computed in the item's own
+rotated frame with the opposite corner pinned, so it works at any angle.
+
+A selected item also gets four connection points, sitting outside the shape so
+they do not collide with the edge resize handles (the rotation handle moved
+further down for the same reason). Dragging one onto another item creates a
+`connection` — `{id, fromId, fromSide, toId, toSide, color, borderWidth,
+borderStyle, shape, arrowStart, arrowEnd, offset, offsetAxis}` in
+`utils/boardConnections.js`. A connection stores sides, not coordinates, so it
+survives any move and is re-routed on every render. `connectionGeometry()` is
+the single entry point and returns path, points, segments, midpoint and both
+arrow heads for either `shape`: `elbow` leaves each anchor perpendicular, puts a
+knee in between and rounds the corners, `curved` is a cubic bezier whose control
+points sit on the same outward normals. For rotated items that outward direction
+is snapped to the nearest axis so elbow routing stays orthogonal. The source
+side is the dot you dragged from, the target side is the one nearest the drop
+point.
+
+Where an elbow route has an interior segment (both ends leaving along the same
+axis), that segment can be dragged sideways to route around other items. Its
+position is stored as `offset` plus the `offsetAxis` it refers to — an offset
+whose axis no longer matches the current route (e.g. after rotating an item) is
+discarded, falling back to automatic routing, as is a reset from the toolbar.
+Outer segments are deliberately not draggable: they are anchored to a fixed
+connection point. The drag snaps to the same grid as everything else (Alt for
+free).
+
+`components/board/BoardConnections.vue` draws them all in one SVG below the
+items — sized to the bounding box of all routes with a matching viewBox — with
+one transparent wide "hit" path per segment, because a 2px line is otherwise
+almost impossible to click and the segments need to be grabbable individually.
+Connections share `color`/`borderWidth`/`borderStyle` with items and therefore
+the same toolbar (`kind="connection"` hides the radius and duplicate buttons,
+drops width 0 which would make a line invisible, and adds the shape, arrow-side
+and routing-reset controls). A new connection starts with the settings of the
+last one created or edited (`connectionStyle()`, remembered per device in
+localStorage `toteam_board_connection`; the routing offset is explicitly not
+part of that). Deleting an item deletes its connections, and `saveboard`
+silently drops connections whose endpoints are gone instead of rejecting the
+save.
+
+Positions and sizes snap to the background dot grid (`GRID`, 20 world px):
+moving snaps the item's upper left corner, resizing snaps the moved edge onto
+the grid points (rotated items, where "horizontal" no longer is, snap the edge
+length instead), and `createItem()` already places new items on the grid. Alt
+moves, resizes and rotates freely; rotation otherwise snaps to 15° (24 steps,
+which includes 45° and 90°). The grid itself is a `background-image` on the viewport, so
+`Board.vue` has to move it along by hand (`gridStyle`: `background-position` =
+stage offset, `background-size` = `GRID * zoom`) — otherwise the dots would not
+sit on the world coordinates that the snapping uses. Unlike the other full-page
+views, the board reaches to the bottom of the window and runs behind the
+floating menu bar (which is a rounded pill with air around it); only the element
+sidebar keeps a bottom padding so its last entry stays reachable. It starts at
+`--AppHeaderHeight` (the variable `AppHeader` sizes itself with, so the two
+cannot drift) and sets an explicit `height` instead of `bottom`: the more
+specific global rule `body .area_content .section:last-of-type` adds a
+`margin-bottom: 100px`, which would shorten a fixed box that has both `top` and
+`bottom` — with a height set, `bottom` and therefore the margin are ignored.
 
 ### Event-Karte & Job-Queue
 

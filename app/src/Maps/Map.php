@@ -18,6 +18,7 @@ use App\Notifications\PushNotificationService;
  * @property ?string $Title
  * @property ?string $Type
  * @property ?string $BoardContent
+ * @property int $BoardVersion
  * @property ?string $ShortText
  * @property ?string $CoordinatesUpperLeft
  * @property ?string $CoordinatesUpperRight
@@ -45,6 +46,9 @@ class Map extends DataObject implements PermissionProvider
         "Title" => "Varchar(255)",
         "Type" => "Varchar(20)",
         "BoardContent" => "Text",
+        // Zählt bei jedem Speichern hoch: daran erkennen die Clients beim
+        // Abgleich, ob sich seit ihrem Stand etwas geändert hat
+        "BoardVersion" => "Int",
         "ShortText" => "Text",
         "CoordinatesUpperLeft" => "Varchar(100)",
         "CoordinatesUpperRight" => "Varchar(100)",

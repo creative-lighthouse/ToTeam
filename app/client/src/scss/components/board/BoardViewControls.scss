@@ -1,0 +1,117 @@
+@use "../../base/variables" as *;
+
+.board-controls {
+    position: absolute;
+    z-index: 3;
+    // Über dem schwebenden Menüband (sitzt 17px über dem Rand, bis 60px hoch)
+    bottom: 88px;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.board-controls_save {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 320px;
+    margin: 0;
+    padding: 6px 12px;
+    border-radius: var(--BorderRadiusLarge);
+    background: color-mix(in srgb, var(--ColorWhite) 92%, transparent);
+    box-shadow: var(--BoxShadowMenu);
+    color: var(--ColorGray);
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.board-controls_dot {
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--ColorStatusGood);
+}
+
+.board-controls_save--pending .board-controls_dot {
+    background: var(--ColorStatusWarning);
+}
+
+.board-controls_save--saving .board-controls_dot {
+    background: var(--ColorPrimary);
+    animation: board-save-pulse 1s ease-in-out infinite;
+}
+
+.board-controls_save--error {
+    color: var(--ColorStatusBad);
+}
+
+.board-controls_save--error .board-controls_dot {
+    background: var(--ColorStatusBad);
+}
+
+@keyframes board-save-pulse {
+    50% { opacity: 0.25; }
+}
+
+.board-controls_group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border-radius: var(--BorderRadiusLarge);
+    background: var(--ColorWhite);
+    box-shadow: var(--BoxShadowMenu);
+
+    button {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: var(--ColorDarkGray);
+        font-size: 18px;
+        line-height: 1;
+        cursor: pointer;
+
+        @include hover {
+            background: var(--ColorVeryLightGray);
+        }
+    }
+
+    svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+}
+
+.board-controls_zoom {
+    min-width: 44px;
+    color: var(--ColorDarkGray);
+    font-size: 12px;
+    text-align: center;
+}
+
+.board-controls_divider {
+    width: 1px;
+    height: 18px;
+    margin: 0 2px;
+    background: var(--ColorLightGray);
+}
+
+@include media(max-smartphone) {
+    .board-controls_save {
+        display: none;
+    }
+}

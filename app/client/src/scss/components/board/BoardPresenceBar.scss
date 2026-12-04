@@ -1,0 +1,86 @@
+@use "../../base/variables" as *;
+
+.board-presence {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.board-presence_list {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+// Leicht überlappend wie in Besprechungs-Apps — spart Platz in der Leiste
+.board-presence_person + .board-presence_person,
+.board-presence_more {
+    margin-left: -8px;
+}
+
+.board-presence_ring {
+    display: block;
+    padding: 2px;
+    border-radius: 50%;
+    background: var(--PresenceColor);
+    box-shadow: 0 0 0 2px var(--ColorWhite);
+}
+
+.board-presence_avatar {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--ColorVeryLightGray);
+    color: var(--ColorDarkGray);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.board-presence_more {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--ColorVeryLightGray);
+    box-shadow: 0 0 0 2px var(--ColorWhite);
+    color: var(--ColorDarkGray);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.board-presence_toggle {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ColorDarkGray);
+    cursor: pointer;
+
+    svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+    }
+
+    @include hover {
+        background: var(--ColorVeryLightGray);
+    }
+
+    &.is-off {
+        color: var(--ColorGray);
+    }
+}

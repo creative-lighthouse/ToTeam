@@ -113,6 +113,13 @@
 @use "components/maps/MapPOIModal.scss";
 @use "components/maps/MapLayerCreateModal.scss";
 @use "components/maps/MapBasemap.scss";
+@use "components/board/BoardConnections.scss";
+@use "components/board/BoardCursors.scss";
+@use "components/board/BoardItem.scss";
+@use "components/board/BoardItemToolbar.scss";
+@use "components/board/BoardPresenceBar.scss";
+@use "components/board/BoardSidebar.scss";
+@use "components/board/BoardViewControls.scss";
 @use "components/calendar/CalendarEntryCreateModal.scss";
 @use "components/calendar/CalendarIcsLinkModal.scss";
 @use "components/calendar/PollDialog.scss";
@@ -242,6 +249,18 @@ a,
 // Only show focus rings for keyboard navigation, not after a tap
 :focus:not(:focus-visible) {
     outline: none;
+}
+
+// Nur für Screenreader: Beschriftungen, die sichtbar überflüssig wären, aber
+// ohne die ein Feld unbeschriftet bliebe. Bisher gab es das nur mit eigenem
+// Präfix je Komponente (.nav_sr-only, .member-picker_sr-only, …).
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 //Styles to make the footer stick to the bottom of the page

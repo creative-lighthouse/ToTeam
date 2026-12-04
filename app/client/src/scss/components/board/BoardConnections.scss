@@ -1,0 +1,66 @@
+@use "../../base/variables" as *;
+
+// Verbindungsebene unter den Elementen. Das SVG selbst nimmt keine Zeiger an,
+// nur die unsichtbare breite Spur jeder Linie — sonst läge über dem halben
+// Board eine Fläche, die Klicks abfängt.
+.board-connections {
+    position: absolute;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.board-connection {
+    --BoardLine: var(--BoardDefaultBorder);
+}
+
+@each $key, $name in $board-colors {
+    .board-connection--color-#{$key} {
+        --BoardLine: var(--Board#{$name}Border);
+    }
+}
+
+// Der helle Standardton der Elemente wäre als Linie kaum zu sehen
+.board-connection--color-default {
+    --BoardLine: var(--ColorDarkGray);
+}
+
+.board-connection_line {
+    fill: none;
+    stroke: var(--BoardLine);
+    stroke-linecap: butt;
+    stroke-linejoin: round;
+}
+
+.board-connection_arrow {
+    fill: var(--BoardLine);
+    stroke: none;
+}
+
+.board-connection_halo {
+    fill: none;
+    stroke: var(--ColorPrimary);
+    stroke-linejoin: round;
+    opacity: 0.3;
+}
+
+.board-connection_hit {
+    fill: none;
+    stroke: transparent;
+    cursor: pointer;
+    pointer-events: stroke;
+}
+
+// Verschiebbarer Zwischenabschnitt: Zeiger zeigt die mögliche Richtung an
+.board-connection_hit--move-x {
+    cursor: col-resize;
+}
+
+.board-connection_hit--move-y {
+    cursor: row-resize;
+}
+
+.board-connection_grip {
+    fill: var(--ColorWhite);
+    stroke: var(--ColorPrimary);
+    pointer-events: none;
+}
