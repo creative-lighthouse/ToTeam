@@ -21,6 +21,7 @@
     "vite": "~5.0.8"
   },
   "dependencies": {
+    "@lucide/vue": "^1.88.0",
     "@protomaps/basemaps": "^5.7.2",
     "@tiptap/extension-text-align": "3.31.3",
     "@tiptap/extension-underline": "^3.31.3",

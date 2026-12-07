@@ -18,14 +18,6 @@
             margin-bottom: 20px;
         }
 
-        .map-entry_type-icon {
-            display: inline-block;
-            width: 18px;
-            height: 18px;
-            vertical-align: -3px;
-            margin-right: 5px;
-        }
-
         .map-list {
             display: grid;
             gap: 20px;
@@ -33,33 +25,6 @@
             margin: 0;
             padding: 0;
             grid-template-columns: 1fr 1fr 1fr;
-
-            .map-entry_thumbnail {
-                position: relative;
-
-                &--placeholder {
-                    width: 100%;
-                    aspect-ratio: 16/9;
-                    background: var(--ColorLightGray);
-                }
-
-                img:first-child {
-                    width: 100%;
-                    aspect-ratio: 16/9;
-                    object-fit: cover;
-                    display: block;
-                }
-
-                .map-entry_org-logo {
-                    position: absolute;
-                    top: 8px;
-                    left: 8px;
-                    background: white;
-                    box-shadow: 0 1px 4px rgba(0,0,0,0.25);
-                    box-sizing: border-box;
-                    padding: 3px;
-                }
-            }
 
             .map-entry{
                 background-color: var(--ColorWhite);
@@ -74,11 +39,9 @@
                 transition: 0.3s ease-in-out;
                 transform: translateY(0px);
 
-                .map-entry_link {
+                .map-list-tile {
                     width: 100%;
                     height: 100%;
-                    padding: 10px;
-                    text-decoration: none;
                 }
 
                 &:hover {

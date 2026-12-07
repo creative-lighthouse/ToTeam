@@ -3,6 +3,7 @@
 namespace App\Tests\Maps;
 
 use App\Auth\JwtHelper;
+use App\Maps\BoardImage;
 use App\Maps\Map;
 use App\Teams\OrgEvent;
 use App\Teams\Organization;
@@ -10,6 +11,7 @@ use App\Teams\OrganizationMembership;
 use App\Teams\OrgRole;
 use SilverStripe\Control\Director;
 use SilverStripe\Dev\SapphireTest;
+use SilverStripe\ORM\DB;
 use SilverStripe\Security\Member;
 
 class BoardsTest extends SapphireTest
@@ -293,6 +295,181 @@ class BoardsTest extends SapphireTest
         // Nach dem Abmelden ist der Admin weg
         $this->api($this->admin, 'POST', 'boardsync/' . $boardID, ['leave' => true]);
         $this->assertSame([], $this->api($this->member, 'POST', 'boardsync/' . $boardID, ['version' => 1])['presence']);
+    }
+
+    public function testOverviewTilesCarryTypeSpecificDetails(): void
+    {
+        $boardID = (int) $this->api($this->admin, 'POST', 'createboard', [
+            'title' => 'Übersicht',
+            'organizationId' => $this->org->ID,
+        ])['data']['boardId'];
+        $this->api($this->admin, 'POST', 'saveboard/' . $boardID, [
+            'title' => 'Übersicht',
+            'items' => [
+                ['id' => 'a', 'type' => 'sticky', 'text' => 'Geheim', 'x' => 0, 'y' => 0, 'width' => 160, 'height' => 160],
+                ['id' => 'b', 'text' => '', 'x' => 300, 'y' => 0, 'width' => 200, 'height' => 120],
+            ],
+            'connections' => [['id' => 'c', 'fromId' => 'a', 'fromSide' => 'e', 'toId' => 'b', 'toSide' => 'w']],
+        ]);
+        $this->api($this->admin, 'POST', 'boardsync/' . $boardID, ['version' => 1]);
+
+        $plan = Map::create(['Title' => 'Gelände', 'ParentID' => $this->org->ID, 'Active' => true]);
+        $plan->write();
+
+        $maps = array_column($this->api($this->member, 'GET', '')['maps'], null, 'id');
+
+        $board = $maps[$boardID];
+        $this->assertSame('board', $board['type']);
+        $this->assertSame(2, $board['itemCount']);
+        $this->assertNotEmpty($board['editedAt']);
+        $this->assertSame([(int) $this->admin->ID], array_column($board['activeMembers'], 'memberId'));
+        // Die Vorschau trägt nur Geometrie: ob es Text gibt, aber nicht welchen
+        $this->assertSame('sticky', $board['preview']['items'][0]['type']);
+        $this->assertTrue($board['preview']['items'][0]['hasText']);
+        $this->assertFalse($board['preview']['items'][1]['hasText']);
+        $this->assertArrayNotHasKey('text', $board['preview']['items'][0]);
+        $this->assertCount(1, $board['preview']['connections']);
+
+        $this->assertSame('map', $maps[$plan->ID]['type']);
+        $this->assertSame(0, $maps[$plan->ID]['layerCount']);
+        $this->assertSame(0, $maps[$plan->ID]['markerCount']);
+        $this->assertArrayNotHasKey('preview', $maps[$plan->ID]);
+    }
+
+    public function testNewShapesAreStored(): void
+    {
+        $boardID = $this->createBoard('Formen 2');
+        $this->api($this->admin, 'POST', 'saveboard/' . $boardID, [
+            'title' => 'Formen 2',
+            'items' => [
+                ['id' => 't', 'type' => 'triangle', 'text' => 'Spitze', 'x' => 0, 'y' => 0, 'width' => 180, 'height' => 160],
+                ['id' => 'h', 'type' => 'heart', 'text' => '', 'x' => 200, 'y' => 0, 'width' => 160, 'height' => 140],
+                ['id' => 'c', 'type' => 'cloud', 'text' => 'Idee', 'x' => 400, 'y' => 0, 'width' => 220, 'height' => 140],
+            ],
+        ]);
+
+        $items = $this->api($this->member, 'GET', 'view/' . $boardID)['map']['boardItems'];
+        $this->assertSame(['triangle', 'heart', 'cloud'], array_column($items, 'type'));
+    }
+
+    public function testImageItemsNeedAnImageOfThisBoard(): void
+    {
+        $boardID = $this->createBoard('Bilder');
+        $otherBoardID = $this->createBoard('Anderes Board');
+        $own = $this->createBoardImage($boardID);
+        $foreign = $this->createBoardImage($otherBoardID);
+
+        $this->api($this->admin, 'POST', 'saveboard/' . $boardID, [
+            'title' => 'Bilder',
+            'items' => [
+                ['id' => 'ok', 'type' => 'image', 'imageId' => $own->ID, 'text' => 'wird verworfen',
+                    'x' => 0, 'y' => 0, 'width' => 320, 'height' => 240],
+                ['id' => 'foreign', 'type' => 'image', 'imageId' => $foreign->ID, 'text' => '',
+                    'x' => 0, 'y' => 0, 'width' => 320, 'height' => 240],
+                // Noch im Hochladen: ohne imageId
+                ['id' => 'pending', 'type' => 'image', 'text' => '', 'x' => 0, 'y' => 0, 'width' => 320, 'height' => 240],
+            ],
+        ]);
+
+        $map = $this->api($this->member, 'GET', 'view/' . $boardID)['map'];
+        $this->assertSame(['ok'], array_column($map['boardItems'], 'id'));
+        $this->assertSame((int) $own->ID, $map['boardItems'][0]['imageId']);
+        $this->assertSame('', $map['boardItems'][0]['text']);
+        // Ohne Bunny-Speicher gibt es keinen Link, aber die Maße
+        $this->assertNull($map['boardImages'][(string) $own->ID]['url']);
+        $this->assertSame(800, $map['boardImages'][(string) $own->ID]['width']);
+        $this->assertFalse($map['imageStorage']['configured']);
+        // Einrichten darf nur, wer die Organisation verwalten darf
+        $this->assertFalse($map['imageStorage']['canManage']);
+        $this->assertTrue($this->api($this->admin, 'GET', 'view/' . $boardID)['map']['imageStorage']['canManage']);
+    }
+
+    public function testBorderColourAndImageCropAreStoredAndClamped(): void
+    {
+        $boardID = $this->createBoard('Ausschnitt');
+        $image = $this->createBoardImage($boardID);
+
+        $this->api($this->admin, 'POST', 'saveboard/' . $boardID, [
+            'title' => 'Ausschnitt',
+            'items' => [
+                ['id' => 'card', 'text' => '', 'x' => 0, 'y' => 0, 'width' => 200, 'height' => 120, 'borderColor' => 'dark'],
+                ['id' => 'odd', 'text' => '', 'x' => 0, 'y' => 0, 'width' => 200, 'height' => 120, 'borderColor' => 'neon'],
+                ['id' => 'img', 'type' => 'image', 'imageId' => $image->ID, 'text' => '',
+                    'x' => 0, 'y' => 0, 'width' => 320, 'height' => 240,
+                    'borderColor' => 'blue', 'crop' => ['x' => 0.25, 'y' => 0.1, 'w' => 0.5, 'h' => 0.5]],
+                // Ausschnitt über den Bildrand hinaus wird auf das Bild begrenzt
+                ['id' => 'img2', 'type' => 'image', 'imageId' => $image->ID, 'text' => '',
+                    'x' => 0, 'y' => 0, 'width' => 320, 'height' => 240,
+                    'crop' => ['x' => 0.9, 'y' => -1, 'w' => 0.5, 'h' => 0.001]],
+            ],
+        ]);
+
+        $items = array_column($this->api($this->member, 'GET', 'view/' . $boardID)['map']['boardItems'], null, 'id');
+        $this->assertSame('dark', $items['card']['borderColor']);
+        $this->assertSame('auto', $items['odd']['borderColor']);
+        $this->assertArrayNotHasKey('crop', $items['card']);
+        $this->assertSame('blue', $items['img']['borderColor']);
+        $this->assertEqualsWithDelta(['x' => 0.25, 'y' => 0.1, 'w' => 0.5, 'h' => 0.5], $items['img']['crop'], 0.0001);
+        $this->assertEqualsWithDelta(['x' => 0.5, 'y' => 0.0, 'w' => 0.5, 'h' => 0.02], $items['img2']['crop'], 0.0001);
+    }
+
+    public function testUnusedImagesArePrunedAfterTheGracePeriod(): void
+    {
+        $boardID = $this->createBoard('Aufräumen');
+        $used = $this->createBoardImage($boardID, BoardImage::UNUSED_GRACE_SECONDS + 60);
+        $oldUnused = $this->createBoardImage($boardID, BoardImage::UNUSED_GRACE_SECONDS + 60);
+        $freshUnused = $this->createBoardImage($boardID);
+
+        $this->api($this->admin, 'POST', 'saveboard/' . $boardID, [
+            'title' => 'Aufräumen',
+            'items' => [['id' => 'img', 'type' => 'image', 'imageId' => $used->ID, 'text' => '',
+                'x' => 0, 'y' => 0, 'width' => 320, 'height' => 240]],
+        ]);
+
+        $remaining = BoardImage::get()->filter('MapID', $boardID)->column('ID');
+        $this->assertEqualsCanonicalizing([$used->ID, $freshUnused->ID], $remaining);
+        $this->assertNull(BoardImage::get()->byID($oldUnused->ID));
+
+        // Mit dem Board verschwinden alle Bilder
+        Map::get()->byID($boardID)->delete();
+        $this->assertSame(0, BoardImage::get()->filter('MapID', $boardID)->count());
+    }
+
+    public function testUploadWithoutStorageAsksForSetup(): void
+    {
+        $boardID = $this->createBoard('Ohne Speicher');
+        $response = $this->api($this->admin, 'POST', 'boardimage/' . $boardID);
+        $this->assertSame(409, $response['_status']);
+        $this->assertTrue($response['needsStorage']);
+
+        $this->assertSame(403, $this->api($this->member, 'POST', 'boardimage/' . $boardID)['_status']);
+    }
+
+    private function createBoard(string $title): int
+    {
+        return (int) $this->api($this->admin, 'POST', 'createboard', [
+            'title' => $title,
+            'organizationId' => $this->org->ID,
+        ])['data']['boardId'];
+    }
+
+    private function createBoardImage(int $boardID, int $ageSeconds = 0): BoardImage
+    {
+        $image = BoardImage::create([
+            'MapID' => $boardID,
+            'StoragePath' => 'boards/test/' . uniqid() . '.jpg',
+            'Hash' => sha1(uniqid()),
+            'Width' => 800,
+            'Height' => 600,
+        ]);
+        $image->write();
+        if ($ageSeconds) {
+            DB::prepared_query(
+                'UPDATE "BoardImage" SET "Created" = ? WHERE "ID" = ?',
+                [date('Y-m-d H:i:s', time() - $ageSeconds), $image->ID]
+            );
+        }
+        return $image;
     }
 
     public function testRegularMemberCannotEditBoard(): void

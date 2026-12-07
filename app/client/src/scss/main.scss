@@ -110,6 +110,8 @@
 @use "components/maps/MapCreateModal.scss";
 @use "components/maps/MapEventItems.scss";
 @use "components/maps/MapEventPlanLink.scss";
+@use "components/maps/MapListTile.scss";
+@use "components/maps/BoardPreview.scss";
 @use "components/maps/MapPOIModal.scss";
 @use "components/maps/MapLayerCreateModal.scss";
 @use "components/maps/MapBasemap.scss";
@@ -119,6 +121,7 @@
 @use "components/board/BoardItemToolbar.scss";
 @use "components/board/BoardPresenceBar.scss";
 @use "components/board/BoardSidebar.scss";
+@use "components/board/BoardImageStorageModal.scss";
 @use "components/board/BoardViewControls.scss";
 @use "components/calendar/CalendarEntryCreateModal.scss";
 @use "components/calendar/CalendarIcsLinkModal.scss";

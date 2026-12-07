@@ -102,6 +102,47 @@
         cursor: crosshair;
     }
 
+    // Bilddateien werden über die Zeichenfläche gezogen: die ganze Fläche
+    // leicht blau tönen. Als Überlagerung ohne Zeigerereignisse, damit das
+    // Ablegen weiter bei der Zeichenfläche ankommt.
+    .board-viewport.is-file-over::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        background: color-mix(in srgb, var(--ColorPrimary) 12%, transparent);
+        pointer-events: none;
+    }
+
+    .board-view_drop-hint,
+    .board-view_notice {
+        position: absolute;
+        z-index: 4;
+        left: 50%;
+        transform: translateX(-50%);
+        margin: 0;
+        padding: 8px 16px;
+        border-radius: 999px;
+        box-shadow: var(--BoxShadowLight);
+        font-size: 14px;
+        pointer-events: none;
+    }
+
+    .board-view_drop-hint {
+        top: 16px;
+        background: var(--ColorPrimary);
+        color: var(--ColorWhite);
+        font-weight: 700;
+    }
+
+    .board-view_notice {
+        bottom: 110px;
+        max-width: min(90%, var(--WidthMedium));
+        background: var(--ColorWhite);
+        color: var(--ColorBlack);
+        text-align: center;
+    }
+
     // Vorschau der gerade gezogenen Verbindung — im Bildschirmraum, damit sie
     // nicht mit der Bühne skaliert
     .board-connect-preview {
@@ -127,12 +168,9 @@
         will-change: transform;
     }
 
-    // Auf dem Desktop steht links die Elemente-Leiste (BoardSidebar)
+    // Auf dem Desktop legt die Elemente-Leiste (BoardSidebar) Elemente an. Sie
+    // schwebt über der Zeichenfläche, die deshalb bis an den linken Rand reicht.
     @include media(desktop) {
-        .board-viewport {
-            left: 136px;
-        }
-
         .board-view_add {
             display: none;
         }

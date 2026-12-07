@@ -1,20 +1,13 @@
 @use "../../base/variables" as *;
 
-// Event-Lageplan in der Lageplan-Übersicht (MapEventPlanLink.vue) — Karte und
-// Vorschaubild kommen von .map-entry in MapPage.scss
+// Event-Zeile über dem Titel der Kachel im Tab "Events" (MapEventPlanLink.vue) —
+// die Kachel selbst kommt von MapListTile.scss
 .map-event-plan-link {
-    display: block;
-    color: inherit;
-
-    p {
-        margin: 0;
-    }
-
     .map-event-plan-link_event {
         display: flex;
         flex-direction: column;
         gap: 2px;
-        margin-top: 10px;
+        margin: 0;
     }
 
     .map-event-plan-link_event-title {
@@ -26,11 +19,6 @@
     }
 
     .map-event-plan-link_event-date {
-        font-size: 13px;
-        color: var(--ColorGray);
-    }
-
-    .map-event-plan-link_meta {
         font-size: 13px;
         color: var(--ColorGray);
     }

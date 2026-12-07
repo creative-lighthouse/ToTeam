@@ -1,0 +1,131 @@
+@use "../../base/variables" as *;
+
+// Kachel eines Lageplans oder Boards in der Übersicht (MapListTile.vue). Die
+// Karte drumherum (Hintergrund, Schatten, Hover) kommt von .map-entry in MapPage.scss.
+.map-list-tile {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    padding: 10px;
+    color: inherit;
+    text-decoration: none;
+
+    p {
+        margin: 0;
+    }
+
+    .map-list-tile_thumbnail {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        border-radius: var(--BorderRadiusSmall);
+        overflow: hidden;
+        background: var(--ColorLightGray);
+    }
+
+    .map-list-tile_image {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .map-list-tile_placeholder {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        color: var(--ColorGray);
+    }
+
+    .map-list-tile_org-logo {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        background: white;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+        box-sizing: border-box;
+        padding: 3px;
+    }
+
+    // Typ-Badge oben rechts: Icon und Text, damit es auch ohne Farbe lesbar ist
+    .map-list-tile_badge {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 10px 4px 8px;
+        border-radius: 999px;
+        background: var(--ColorWhite);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+        color: var(--TileAccent);
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1;
+    }
+
+    &.map-list-tile--map {
+        --TileAccent: var(--ColorPrimary);
+    }
+
+    &.map-list-tile--board {
+        --TileAccent: var(--ColorBoardAccent);
+    }
+
+    .map-list-tile_info {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        flex: 1;
+        padding-top: 10px;
+    }
+
+    .map-list-tile_title {
+        margin: 0;
+    }
+
+    .map-list-tile_description {
+        color: var(--ColorDarkGray);
+    }
+
+    .map-list-tile_meta {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        margin-top: auto;
+        font-size: 13px;
+        color: var(--ColorGray);
+    }
+
+    // Wer gerade im Board ist — überlappende Avatare
+    .map-list-tile_active {
+        display: flex;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+
+        li + li {
+            margin-left: -6px;
+        }
+    }
+
+    .map-list-tile_avatar,
+    .map-list-tile_active-more {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        border: 2px solid var(--ColorWhite);
+        object-fit: cover;
+        box-sizing: border-box;
+        background: var(--ColorLightGray);
+        color: var(--ColorDarkGray);
+        font-size: 10px;
+        font-weight: 700;
+    }
+}

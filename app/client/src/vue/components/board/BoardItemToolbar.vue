@@ -5,8 +5,26 @@
     rechnet die Position aus dem (ggf. gedrehten) Rechteck des Elements aus.
   -->
   <div class="board-item-toolbar" :style="position" @pointerdown.stop @wheel.stop>
-    <div class="board-item-toolbar_bar">
+    <!-- Zuschneiden eines Bilds: eigene, kleine Leiste -->
+    <div v-if="cropping" class="board-item-toolbar_bar" role="toolbar" aria-label="Bild zuschneiden">
+      <button type="button" class="board-item-toolbar_button" aria-label="Herauszoomen" title="Herauszoomen" @click="$emit('crop-zoom', 1 / CROP_ZOOM_STEP)">
+        <ZoomOutIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+      <button type="button" class="board-item-toolbar_button" aria-label="Hineinzoomen" title="Hineinzoomen (oder Mausrad)" @click="$emit('crop-zoom', CROP_ZOOM_STEP)">
+        <ZoomInIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+      <button type="button" class="board-item-toolbar_button" aria-label="Ganzes Bild" title="Ganzes Bild zeigen" @click="$emit('crop-reset')">
+        <RotateCcwIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+      <span class="board-item-toolbar_divider" aria-hidden="true" />
+      <button type="button" class="board-item-toolbar_done" @click="$emit('crop-done')">
+        <CheckIcon :size="16" :stroke-width="2" aria-hidden="true" /> Fertig
+      </button>
+    </div>
+
+    <div v-else class="board-item-toolbar_bar">
       <button
+        v-if="hasColor"
         type="button"
         class="board-item-toolbar_color"
         :class="[`board-item-toolbar_color--${item.color}`, { 'is-active': panel === 'color' }]"
@@ -28,7 +46,7 @@
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17V9a6 6 0 0 1 6-6h8" /></svg>
       </button>
       <button
-        v-if="!isConnection"
+        v-if="!isConnection && hasText"
         type="button"
         class="board-item-toolbar_button"
         :class="{ 'is-active': panel === 'align' }"
@@ -38,6 +56,17 @@
         @click="toggle('align')"
       >
         <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 4h14M2 9h9M2 14h12" /></svg>
+      </button>
+      <button
+        v-if="isImage"
+        type="button"
+        class="board-item-toolbar_button"
+        aria-label="Zuschneiden"
+        title="Zuschneiden und zoomen (Doppelklick)"
+        :disabled="!item.imageId"
+        @click="$emit('crop-start')"
+      >
+        <CropIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -154,6 +183,25 @@
     </div>
 
     <div v-else-if="panel === 'border'" class="board-item-toolbar_panel board-item-toolbar_border">
+      <!-- Rahmenfarbe — Verbindungen färben die Linie über die normale Farbwahl -->
+      <div v-if="!isConnection" class="board-item-toolbar_swatches" role="group" aria-label="Rahmenfarbe">
+        <button
+          v-for="color in BORDER_COLORS"
+          :key="color.key"
+          type="button"
+          class="board-item-toolbar_swatch board-item-toolbar_swatch--ring"
+          :class="[
+            `board-item-toolbar_ring--${color.key === 'auto' ? autoBorderKey : color.key}`,
+            { 'is-current': color.key === currentBorderColor, 'is-auto': color.key === 'auto' },
+          ]"
+          :aria-label="`Rahmenfarbe: ${color.label}`"
+          :aria-pressed="color.key === currentBorderColor"
+          :title="color.label"
+          @click="$emit('update', { borderColor: color.key })"
+        >
+          <span v-if="color.key === 'auto'" aria-hidden="true">A</span>
+        </button>
+      </div>
       <div class="board-item-toolbar_styles" role="group" :aria-label="isConnection ? 'Linienart' : 'Rahmenart'">
         <button
           v-for="style in BORDER_STYLES"
@@ -245,13 +293,19 @@ import {
   ALIGN_X,
   ALIGN_Y,
   BOARD_COLORS,
+  BORDER_COLORS,
   BORDER_STYLES,
   BORDER_WIDTH_STEPS,
   RADIUS_STEPS,
   borderDashArray,
   supportsRadius,
+  supportsText,
 } from '@utils/boardItems'
 import { CONNECTION_ARROWS, CONNECTION_SHAPES, arrowFlags, arrowKey } from '@utils/boardConnections'
+import { CheckIcon, CropIcon, RotateCcwIcon, ZoomInIcon, ZoomOutIcon } from '@lucide/vue'
+
+// Ein Klick auf +/− beim Zuschneiden zoomt um diesen Faktor
+const CROP_ZOOM_STEP = 1.25
 
 const props = defineProps({
   // Element oder Verbindung — beide tragen color/borderWidth/borderStyle
@@ -259,15 +313,25 @@ const props = defineProps({
   kind: { type: String, default: 'item' }, // 'item' | 'connection'
   // Bildschirmposition (left/top/transform), ausgerechnet in Board.vue
   position: { type: Object, default: () => ({}) },
+  // Bild wird gerade zugeschnitten — dann nur Zoom, Zurücksetzen und Fertig
+  cropping: { type: Boolean, default: false },
 })
 
-defineEmits(['update', 'duplicate', 'delete', 'reset-routing'])
+defineEmits(['update', 'duplicate', 'delete', 'reset-routing', 'crop-start', 'crop-zoom', 'crop-reset', 'crop-done'])
 
 const panel = ref(null)
 
 const isConnection = computed(() => props.kind === 'connection')
 
 const canRound = computed(() => !isConnection.value && supportsRadius(props.item))
+// Bilder haben weder Hintergrundfarbe noch Text
+const hasText = computed(() => supportsText(props.item))
+const hasColor = computed(() => isConnection.value || props.item.type !== 'image')
+const isImage = computed(() => !isConnection.value && props.item.type === 'image')
+
+const currentBorderColor = computed(() => props.item.borderColor || 'auto')
+// "Passend" zeigt den Rahmenton, der ohne eigene Wahl gilt — der der Füllfarbe
+const autoBorderKey = computed(() => props.item.color || 'default')
 
 const currentArrow = computed(() => arrowKey(props.item))
 
@@ -303,8 +367,8 @@ watch(panel, open => {
   else document.removeEventListener('pointerdown', onPointerDownOutside, true)
 })
 
-// Anderes Element ausgewählt — ein offenes Feld gehört nicht mehr dazu
-watch(() => props.item.id, () => { panel.value = null })
+// Anderes Element ausgewählt oder Zuschneiden begonnen — ein offenes Feld gehört nicht mehr dazu
+watch(() => [props.item.id, props.cropping], () => { panel.value = null })
 
 onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDownOutside, true))
 </script>

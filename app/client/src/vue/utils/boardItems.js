@@ -58,13 +58,27 @@ export const BOARD_COLORS = [
   { key: 'pink', label: 'Pink' },
 ]
 
+// Rahmenfarbe: 'auto' nimmt den Rahmenton der Füllfarbe (das bisherige
+// Verhalten), sonst der Rahmenton einer Board-Farbe oder 'dark' für eine
+// kräftige, dunkle Linie. Gespeichert wird wie bei `color` nur der Schlüssel.
+export const BORDER_COLORS = [
+  { key: 'auto', label: 'Passend zur Füllung' },
+  ...BOARD_COLORS.map(color => ({ key: color.key, label: color.label })),
+  { key: 'dark', label: 'Dunkel' },
+]
+
 // `radius: false` blendet den Eckenrundungs-Knopf in der Werkzeugleiste aus —
 // bei Ellipse und Raute hat eine Eckenrundung keine Bedeutung.
+// `group` ordnet den Typ in der Elemente-Leiste ein: 'main' steht direkt in
+// der Leiste, 'shape' im Formen-Ausklapper, 'image' entsteht nur über
+// Hochladen, Ziehen oder Einfügen eines Bilds. `text: false` = trägt keinen Text.
 export const BOARD_ITEM_TYPES = [
   {
     key: 'text',
     label: 'Textkarte',
     hint: 'Karte mit Text — der Standard',
+    group: 'main',
+    text: true,
     radius: true,
     defaults: { width: 240, height: 140, color: 'default', radius: 12, borderWidth: 1, borderStyle: 'solid', alignX: 'center', alignY: 'middle' },
   },
@@ -72,6 +86,8 @@ export const BOARD_ITEM_TYPES = [
     key: 'sticky',
     label: 'Haftnotiz',
     hint: 'Kurze Notiz',
+    group: 'main',
+    text: true,
     radius: true,
     defaults: { width: 160, height: 160, color: 'yellow', radius: 4, borderWidth: 0, borderStyle: 'solid', alignX: 'left', alignY: 'top' },
   },
@@ -79,6 +95,8 @@ export const BOARD_ITEM_TYPES = [
     key: 'rect',
     label: 'Rechteck',
     hint: 'Fläche mit Rahmen',
+    group: 'shape',
+    text: true,
     radius: true,
     defaults: { width: 200, height: 120, color: 'blue', radius: 8, borderWidth: 2, borderStyle: 'solid', alignX: 'center', alignY: 'middle' },
   },
@@ -86,6 +104,8 @@ export const BOARD_ITEM_TYPES = [
     key: 'ellipse',
     label: 'Ellipse',
     hint: 'Runde Fläche',
+    group: 'shape',
+    text: true,
     radius: false,
     defaults: { width: 160, height: 160, color: 'green', radius: 0, borderWidth: 2, borderStyle: 'solid', alignX: 'center', alignY: 'middle' },
   },
@@ -93,8 +113,46 @@ export const BOARD_ITEM_TYPES = [
     key: 'diamond',
     label: 'Raute',
     hint: 'Entscheidung im Ablauf',
+    group: 'shape',
+    text: true,
     radius: false,
     defaults: { width: 180, height: 140, color: 'orange', radius: 0, borderWidth: 3, borderStyle: 'solid', alignX: 'center', alignY: 'middle' },
+  },
+  {
+    key: 'triangle',
+    label: 'Dreieck',
+    hint: 'Spitze nach oben',
+    group: 'shape',
+    text: true,
+    radius: false,
+    defaults: { width: 180, height: 160, color: 'teal', radius: 0, borderWidth: 2, borderStyle: 'solid', alignX: 'center', alignY: 'bottom' },
+  },
+  {
+    key: 'heart',
+    label: 'Herz',
+    hint: 'Für Lieblingsideen',
+    group: 'shape',
+    text: true,
+    radius: false,
+    defaults: { width: 160, height: 140, color: 'red', radius: 0, borderWidth: 2, borderStyle: 'solid', alignX: 'center', alignY: 'middle' },
+  },
+  {
+    key: 'cloud',
+    label: 'Wolke',
+    hint: 'Gedanken und Ideen',
+    group: 'shape',
+    text: true,
+    radius: false,
+    defaults: { width: 220, height: 140, color: 'default', radius: 0, borderWidth: 2, borderStyle: 'solid', alignX: 'center', alignY: 'middle' },
+  },
+  {
+    key: 'image',
+    label: 'Bild',
+    hint: 'Bild aus dem Bunny-Speicher der Organisation',
+    group: 'image',
+    text: false,
+    radius: true,
+    defaults: { width: 320, height: 240, color: 'default', radius: 0, borderWidth: 0, borderStyle: 'solid', alignX: 'center', alignY: 'middle' },
   },
 ]
 
@@ -106,6 +164,32 @@ export function boardType(key) {
 
 export function supportsRadius(item) {
   return boardType(item?.type).radius
+}
+
+export function supportsText(item) {
+  return boardType(item?.type).text
+}
+
+// Größte Kante eines neu eingefügten Bilds in Weltpixeln
+const IMAGE_START_MAX = 480
+
+/**
+ * Neues Bild-Element, zentriert auf (x, y), im Seitenverhältnis des Bilds.
+ * `imageId` fehlt, solange es noch hochlädt — gespeichert wird es erst danach.
+ */
+export function createImageItem(x, y, width, height) {
+  const factor = Math.min(1, IMAGE_START_MAX / Math.max(width, height, 1))
+  const itemWidth = clampSize(Math.round(width * factor))
+  const itemHeight = clampSize(Math.round(height * factor))
+  return {
+    ...createItem('image', x, y),
+    x: snapToGrid(x - itemWidth / 2),
+    y: snapToGrid(y - itemHeight / 2),
+    width: itemWidth,
+    height: itemHeight,
+    imageId: null,
+    crop: { ...FULL_CROP },
+  }
 }
 
 export function snapToGrid(value, grid = GRID) {
@@ -199,6 +283,7 @@ export function createItem(typeKey, x, y) {
     alignX,
     alignY,
     rotation: 0,
+    borderColor: 'auto',
   }
 }
 
@@ -221,7 +306,65 @@ export function normalizeItem(raw) {
     alignX: ALIGN_X.some(entry => entry.key === raw?.alignX) ? raw.alignX : defaults.alignX,
     alignY: ALIGN_Y.some(entry => entry.key === raw?.alignY) ? raw.alignY : defaults.alignY,
     rotation: normalizeAngle(raw?.rotation ?? 0),
+    borderColor: BORDER_COLORS.some(entry => entry.key === raw?.borderColor) ? raw.borderColor : 'auto',
+    ...(type.key === 'image' ? { imageId: Number(raw?.imageId) || null, crop: normalizeCrop(raw?.crop) } : {}),
   }
+}
+
+// ── Bildausschnitt ─────────────────────────────────────────────────────────
+// Ein Bild zeigt immer nur den Ausschnitt `crop` = {x, y, w, h} als Anteile
+// des Originals (0…1), gestreckt auf die Elementgröße. Das Original bleibt
+// unverändert; Zuschneiden und Hineinzoomen ändern nur diese vier Werte.
+
+export const FULL_CROP = Object.freeze({ x: 0, y: 0, w: 1, h: 1 })
+// Kleinster Ausschnitt — stärker lässt sich nicht hineinzoomen
+export const MIN_CROP = 0.02
+
+const clamp01 = value => Math.max(0, Math.min(1, value))
+
+export function normalizeCrop(raw) {
+  const w = Math.max(MIN_CROP, Math.min(1, Number(raw?.w) || 1))
+  const h = Math.max(MIN_CROP, Math.min(1, Number(raw?.h) || 1))
+  return {
+    x: Math.min(clamp01(Number(raw?.x) || 0), 1 - w),
+    y: Math.min(clamp01(Number(raw?.y) || 0), 1 - h),
+    w,
+    h,
+  }
+}
+
+export function isCropped(crop) {
+  return !!crop && (crop.x > 0 || crop.y > 0 || crop.w < 1 || crop.h < 1)
+}
+
+/**
+ * Position des ganzen Bilds relativ zum Element, in Prozent der Elementgröße —
+ * für das <img> im Element (abgeschnitten) und die Vorschau beim Zuschneiden.
+ */
+export function cropImageStyle(crop) {
+  const { x, y, w, h } = crop ?? FULL_CROP
+  return {
+    width: `${100 / w}%`,
+    height: `${100 / h}%`,
+    left: `${(-x / w) * 100}%`,
+    top: `${(-y / h) * 100}%`,
+  }
+}
+
+/**
+ * Hinein- bzw. herauszoomen um `factor` (> 1 = näher heran), um die Mitte des
+ * Ausschnitts. Das Seitenverhältnis des Ausschnitts bleibt, das Element auch;
+ * weiter als bis zum ganzen Bild geht es nicht heraus.
+ */
+export function zoomCrop(crop, factor) {
+  const largest = Math.max(crop.w, crop.h)
+  const smallest = Math.min(crop.w, crop.h)
+  const applied = Math.min(Math.max(factor, largest), smallest / MIN_CROP)
+  const w = crop.w / applied
+  const h = crop.h / applied
+  const centerX = crop.x + crop.w / 2
+  const centerY = crop.y + crop.h / 2
+  return normalizeCrop({ x: centerX - w / 2, y: centerY - h / 2, w, h })
 }
 
 /**
@@ -246,6 +389,10 @@ export function shapeGeometry(item) {
       dash,
       attrs: { cx: width / 2, cy: height / 2, rx: (width - stroke) / 2, ry: (height - stroke) / 2 },
     }
+  }
+
+  if (UNIT_PATHS[item.type]) {
+    return { kind: 'path', stroke, dash, attrs: { d: unitPath(UNIT_PATHS[item.type], inset, width - stroke, height - stroke) } }
   }
 
   if (item.type === 'diamond') {
@@ -278,4 +425,42 @@ export function shapeGeometry(item) {
       rx: Math.min(item.radius, innerWidth / 2, innerHeight / 2),
     },
   }
+}
+
+// Formen, die sich nicht aus Rechteck, Ellipse oder Raute ergeben, als Pfad im
+// Einheitsquadrat (0…1). unitPath() bildet ihn auf die Innenfläche des Elements
+// ab — Koordinaten statt eines SVG-transform, damit die Kontur nicht mitskaliert.
+const UNIT_PATHS = {
+  triangle: [['M', 0.5, 0], ['L', 1, 1], ['L', 0, 1], ['Z']],
+  heart: [
+    ['M', 0.5, 1],
+    ['C', 0.2, 0.78, 0, 0.56, 0, 0.3],
+    ['C', 0, 0.12, 0.13, 0, 0.28, 0],
+    ['C', 0.4, 0, 0.47, 0.07, 0.5, 0.18],
+    ['C', 0.53, 0.07, 0.6, 0, 0.72, 0],
+    ['C', 0.87, 0, 1, 0.12, 1, 0.3],
+    ['C', 1, 0.56, 0.8, 0.78, 0.5, 1],
+    ['Z'],
+  ],
+  cloud: [
+    ['M', 0.25, 1],
+    ['C', 0.1, 1, 0, 0.857, 0, 0.675],
+    ['C', 0, 0.494, 0.1, 0.364, 0.23, 0.364],
+    ['C', 0.24, 0.13, 0.38, -0.026, 0.55, 0],
+    ['C', 0.68, 0.013, 0.78, 0.13, 0.8, 0.312],
+    ['C', 0.92, 0.325, 1, 0.468, 1, 0.649],
+    ['C', 1, 0.844, 0.89, 1, 0.75, 1],
+    ['Z'],
+  ],
+}
+
+function unitPath(commands, inset, width, height) {
+  return commands
+    .map(([command, ...values]) => {
+      const coords = values.map((value, index) =>
+        (inset + value * (index % 2 === 0 ? width : height)).toFixed(1)
+      )
+      return [command, ...coords].join(' ')
+    })
+    .join(' ')
 }

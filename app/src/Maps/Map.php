@@ -34,6 +34,7 @@ use App\Notifications\PushNotificationService;
  * @method \SilverStripe\Assets\Image BackgroundImage()
  * @method \App\Teams\OrgEvent Event()
  * @method \SilverStripe\ORM\DataList|\App\Maps\MapLayer[] MapLayers()
+ * @method \SilverStripe\ORM\DataList|\App\Maps\BoardImage[] BoardImages()
  * @mixin \SilverStripe\Assets\AssetControlExtension
  * @mixin \SilverStripe\Assets\Shortcodes\FileLinkTracking
  * @mixin \SilverStripe\CMS\Model\SiteTreeLinkTracking
@@ -68,12 +69,15 @@ class Map extends DataObject implements PermissionProvider
 
     private static $has_many = [
         "MapLayers" => MapLayer::class,
+        // Bilder eines Whiteboards (Dateien im Bunny-Speicher der Organisation)
+        "BoardImages" => BoardImage::class,
     ];
 
     // Ebenen (und über sie die Marker und Räume) gehören zum Plan — früher blieben sie
-    // beim Löschen verwaist zurück
+    // beim Löschen verwaist zurück. Board-Bilder löschen dabei auch ihre Datei bei Bunny.
     private static $cascade_deletes = [
         "MapLayers",
+        "BoardImages",
     ];
 
     private static $defaults = [

@@ -1,42 +1,109 @@
 @use "../../base/variables" as *;
 
-// Elemente-Leiste am linken Rand der Zeichenfläche — nur auf dem Desktop; auf
+// Elemente-Leiste: schwebende Icon-Leiste am linken Rand der Zeichenfläche,
+// daneben der Formen-Ausklapper (BoardSidebar.vue) — nur auf dem Desktop; auf
 // kleinen Geräten legt der "+ Karte"-Knopf in der Kopfleiste Elemente an.
 .board-sidebar {
     position: absolute;
     z-index: 3;
-    top: 60px;
-    bottom: 0;
-    left: 0;
-    width: 136px;
-    overflow-y: auto;
-    // Unten läuft das schwebende Menüband über die Leiste — so bleibt der
-    // letzte Eintrag beim Scrollen erreichbar
-    padding: 10px 8px 96px;
-    background: var(--ColorWhite);
-    border-right: 1px solid var(--ColorLightGray);
+    top: 72px;
+    left: 12px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    // Die Leiste selbst nimmt keine Klicks — nur ihre Teile, damit die
+    // Zeichenfläche daneben bedienbar bleibt
+    pointer-events: none;
 
     @include media(max-desktop) {
         display: none;
     }
 }
 
+.board-sidebar_rail,
+.board-sidebar_flyout {
+    pointer-events: auto;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: var(--BorderRadiusMedium);
+    background: var(--ColorWhite);
+    box-shadow: var(--BoxShadowLight);
+}
+
+.board-sidebar_rail {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+}
+
+.board-sidebar_button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--BorderRadiusSmall);
+    background: transparent;
+    color: var(--ColorDarkGray);
+    cursor: grab;
+    touch-action: none;
+
+    @include hover {
+        background: var(--ColorVeryLightGray);
+    }
+
+    &:active {
+        cursor: grabbing;
+    }
+
+    &.is-active {
+        background: var(--ColorPrimary);
+        color: var(--ColorWhite);
+        cursor: pointer;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 1px;
+    }
+}
+
+.board-sidebar_divider {
+    height: 1px;
+    margin: 2px 4px;
+    background: var(--ColorLightGray);
+}
+
+// ── Formen-Ausklapper ──────────────────────────────────────────────────────
+
+.board-sidebar_flyout {
+    padding: 8px;
+}
+
 .board-sidebar_hint {
-    margin: 0 0 8px;
+    margin: 0 0 6px;
     color: var(--ColorGray);
     font-size: 11px;
     text-align: center;
 }
 
-.board-sidebar_entry {
+.board-sidebar_shapes {
     display: grid;
-    width: 100%;
+    grid-template-columns: repeat(2, 72px);
+    gap: 4px;
+}
+
+.board-sidebar_shape {
+    display: grid;
     justify-items: center;
+    align-content: center;
     gap: 6px;
-    margin-bottom: 6px;
-    padding: 10px 6px;
+    height: 76px;
+    padding: 6px 4px;
     border: 1px solid transparent;
-    border-radius: var(--BorderRadiusMedium);
+    border-radius: var(--BorderRadiusSmall);
     background: transparent;
     color: var(--ColorDarkGray);
     cursor: grab;
@@ -53,7 +120,7 @@
 }
 
 .board-sidebar_label {
-    font-size: 12px;
+    font-size: 11px;
 }
 
 .board-sidebar_ghost {
@@ -64,66 +131,26 @@
     pointer-events: none;
 }
 
-// ── Vorschau der Elementtypen ──────────────────────────────────────────────
+// ── Vorschau der Elementtypen (BoardShapeIcon.vue) ─────────────────────────
 // Gleiche Töne wie die echten Elemente, damit die Leiste zeigt, was entsteht.
 
-.board-type-preview {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 4px;
-    box-sizing: border-box;
-    width: 56px;
-    height: 40px;
-    padding: 6px;
-    border: 1px solid var(--BoardDefaultBorder);
-    background: var(--BoardDefault);
+.board-shape-icon {
+    display: block;
+    overflow: visible;
 
-    i {
-        display: block;
-        height: 3px;
-        border-radius: 2px;
-        background: var(--ColorLightGray);
-
-        &:last-child {
-            width: 60%;
-        }
+    rect,
+    ellipse,
+    polygon,
+    path {
+        fill: var(--ShapeIconBg, var(--BoardDefault));
+        stroke: var(--ShapeIconBorder, var(--BoardDefaultBorder));
+        stroke-linejoin: round;
     }
 }
 
-.board-type-preview--text {
-    border-radius: 6px;
-    box-shadow: var(--BoxShadowLight);
-}
-
-.board-type-preview--sticky {
-    width: 40px;
-    border: 0;
-    border-radius: 2px;
-    background: var(--BoardYellow);
-    box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.14);
-
-    i {
-        background: var(--BoardYellowBorder);
+@each $key, $name in $board-colors {
+    .board-shape-icon--color-#{$key} {
+        --ShapeIconBg: var(--Board#{$name});
+        --ShapeIconBorder: var(--Board#{$name}Border);
     }
-}
-
-.board-type-preview--rect {
-    border: 2px solid var(--BoardBlueBorder);
-    border-radius: 4px;
-    background: var(--BoardBlue);
-}
-
-.board-type-preview--ellipse {
-    width: 40px;
-    border: 2px solid var(--BoardGreenBorder);
-    border-radius: 50%;
-    background: var(--BoardGreen);
-}
-
-.board-type-preview--diamond {
-    width: 48px;
-    border: 0;
-    background: var(--BoardOrangeBorder);
-    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }

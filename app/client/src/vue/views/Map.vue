@@ -44,30 +44,12 @@
 
         <ul v-if="maps.length" class="map-list">
           <li v-for="map in maps" :key="map.id" class="map-entry">
-            <router-link :to="map.type === 'board' ? `/board/${map.id}` : `/map/${map.id}`" class="map-entry_link">
-              <div class="map-entry_thumbnail">
-                <img v-if="map.thumbnailUrl" :src="map.thumbnailUrl" :alt="map.title" />
-                <div v-else class="map-entry_thumbnail--placeholder"></div>
-                <AppOrgLogo
-                  v-if="map.organizationTitle"
-                  :src="map.organizationLogoUrl"
-                  :alt="map.organizationTitle"
-                  :size="36"
-                  class="map-entry_org-logo"
-                />
-              </div>
-              <div class="map-entry_info">
-                <h3 class="map-entry_title">
-                  <span
-                    class="icon-mask map-entry_type-icon"
-                    :style="map.type === 'board' ? boardTypeIconStyle : mapTypeIconStyle"
-                    aria-hidden="true"
-                  />
-                  {{ map.title }}
-                </h3>
-                <p v-if="map.shortText" class="map-entry_description">{{ map.shortText }}</p>
-              </div>
-            </router-link>
+            <MapListTile
+              :entry="map"
+              :to="map.type === 'board' ? `/board/${map.id}` : `/map/${map.id}`"
+              :organization-title="map.organizationTitle"
+              :organization-logo-url="map.organizationLogoUrl"
+            />
           </li>
         </ul>
 
@@ -91,23 +73,19 @@ import { usePageHeaderStore } from '@stores/pageHeader'
 import { apiGet } from '@utils/api'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
-import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
 import AppCollapse from '@components/ui/AppCollapse.vue'
 import AppTabNav from '@components/ui/AppTabNav.vue'
 import MapEventPlanLink from '@components/maps/MapEventPlanLink.vue'
+import MapListTile from '@components/maps/MapListTile.vue'
 import MapIcon from '../../../icons/actions/action_map.svg'
 import EventIcon from '../../../icons/actions/action_schedule.svg'
 import MapCreateModal from '@components/maps/MapCreateModal.vue'
 import actionRoom from '../../../icons/actions/action_room.svg'
-import BoardIcon from '../../../icons/actions/action_pages.svg'
-import mapTypeIcon from '../../../icons/actions/action_map.svg'
 
 const route = useRoute()
 const router = useRouter()
 const createModal = ref(null)
 const roomIconStyle = { maskImage: `url("${actionRoom}")`, WebkitMaskImage: `url("${actionRoom}")` }
-const mapTypeIconStyle = { maskImage: `url("${mapTypeIcon}")`, WebkitMaskImage: `url("${mapTypeIcon}")` }
-const boardTypeIconStyle = { maskImage: `url("${BoardIcon}")`, WebkitMaskImage: `url("${BoardIcon}")` }
 
 usePageHeaderStore().setHeader('Pläne & Boards', 'Lagepläne und freie Boards für eure Organisationen und Events.')
 

@@ -63,12 +63,20 @@ const STUB = 24 // Weltpixel, die eine Verbindung gerade aus dem Element herausf
 const CORNER_RADIUS = 10
 const CURVE_MIN = STUB * 1.5 // Mindestauslenkung der geschwungenen Form
 
+// Wo die Form ihren Rahmen nicht berührt, rückt der Anschlusspunkt nach innen
+// auf die Kontur — Anteil der halben Breite bzw. Höhe
+const SIDE_INSETS = {
+  triangle: { e: 0.5, w: 0.5 },
+  heart: { n: 0.36 },
+}
+
 /** Anschlusspunkt auf der Kante — folgt der Drehung des Elements. */
 export function anchorPoint(item, side) {
   const halfWidth = item.width / 2
   const halfHeight = item.height / 2
   const vector = SIDE_VECTORS[side] || SIDE_VECTORS.n
-  const rotated = rotateVector(vector.x * halfWidth, vector.y * halfHeight, item.rotation || 0)
+  const reach = 1 - (SIDE_INSETS[item.type]?.[side] ?? 0)
+  const rotated = rotateVector(vector.x * halfWidth * reach, vector.y * halfHeight * reach, item.rotation || 0)
   return { x: item.x + halfWidth + rotated.x, y: item.y + halfHeight + rotated.y }
 }
 

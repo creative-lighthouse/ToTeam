@@ -51,6 +51,11 @@
         background: var(--ColorPrimaryLight);
         color: var(--ColorPrimaryDark);
     }
+
+    &:disabled {
+        opacity: 0.4;
+        cursor: default;
+    }
 }
 
 .board-item-toolbar_button--danger {
@@ -115,6 +120,51 @@
     &.is-current {
         box-shadow: 0 0 0 2px var(--ColorPrimary);
     }
+}
+
+// Rahmenfarbe: Ring statt gefüllter Fläche, damit man sieht, dass es um die Linie geht
+.board-item-toolbar_swatch--ring {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 4px solid var(--BoardRing);
+    background: var(--ColorWhite);
+    color: var(--ColorGray);
+    font-size: 10px;
+    font-weight: 700;
+}
+
+@each $key, $name in $board-colors {
+    .board-item-toolbar_ring--#{$key} {
+        --BoardRing: var(--Board#{$name}Border);
+    }
+}
+
+.board-item-toolbar_ring--dark {
+    --BoardRing: var(--ColorDarkGray);
+}
+
+// Im Rahmen-Panel stehen Farben über Linienart und Dicke
+.board-item-toolbar_border .board-item-toolbar_swatches {
+    grid-template-columns: repeat(6, 1fr);
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--ColorLightGray);
+}
+
+.board-item-toolbar_done {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    margin-left: 2px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--BorderRadiusSmall);
+    background: var(--ColorPrimary);
+    color: var(--ColorWhite);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
 }
 
 .board-item-toolbar_measure {

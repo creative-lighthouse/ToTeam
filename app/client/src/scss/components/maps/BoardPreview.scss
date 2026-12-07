@@ -1,0 +1,31 @@
+@use "../../base/variables" as *;
+
+// Verkleinerte Board-Vorschau in der Kachel (BoardPreview.vue) — Punktraster
+// wie auf der Arbeitsfläche (BoardPage.scss), damit ein Board sofort als Board
+// erkennbar ist, auch wenn es noch leer ist
+.board-preview {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--ColorWhite);
+    // Die Kachel ist selbst weiß — ohne Rand verschwände die Fläche darin
+    box-shadow: inset 0 0 0 1px var(--ColorLightGray);
+    background-image: radial-gradient(var(--ColorLightGray) 1px, transparent 1px);
+    background-size: 10px 10px;
+
+    .board-preview_canvas {
+        width: 100%;
+        height: 100%;
+    }
+
+    .board-preview_text {
+        fill: var(--ColorBlack);
+        opacity: 0.18;
+    }
+
+    .board-preview_empty {
+        color: var(--ColorGray);
+    }
+}

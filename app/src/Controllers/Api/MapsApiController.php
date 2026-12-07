@@ -2,11 +2,13 @@
 
 namespace App\Controllers\Api;
 
+use App\Maps\BoardImage;
 use App\Maps\BoardPresence;
 use App\Maps\Map;
 use App\Maps\MapTilesSettings;
 use App\Maps\MapLayer;
 use App\Maps\MapPOI;
+use App\Photos\PhotoStorageConfig;
 use App\Inventory\InventoryItem;
 use App\Inventory\InventoryRental;
 use App\Rooms\Room;
@@ -41,6 +43,8 @@ class MapsApiController extends ApiController
         'createboard',
         'saveboard',
         'boardsync',
+        'boardimage',
+        'boardimages',
         'createmap',
         'updatemap',
         'deletemap',
@@ -97,6 +101,7 @@ class MapsApiController extends ApiController
                 ->filter(['Active' => true, 'ParentID' => $organizationIDs, 'EventID' => 0])
                 ->sort('Created', 'DESC');
 
+            $activeByBoard = $this->activeBoardMembers($organizationIDs);
             $mapsData = [];
             foreach ($maps as $map) {
                 $org = $map->Parent();
@@ -110,7 +115,7 @@ class MapsApiController extends ApiController
                         : null,
                     'organizationTitle'   => $org->exists() ? $org->Title : null,
                     'organizationLogoUrl' => $org->exists() ? $org->RenderLogo(80) : null,
-                ];
+                ] + $this->overviewDetails($map, $activeByBoard);
             }
 
             return $this->jsonResponse([
@@ -144,6 +149,10 @@ class MapsApiController extends ApiController
             }
 
             $data = $this->formatMap($map) + ['canEdit' => $this->canManageMap($map, $member)];
+            if ($map->Type === 'board') {
+                $data['boardImages'] = BoardImage::urlsForBoard($map);
+                $data['imageStorage'] = $this->imageStorageInfo($map, $member);
+            }
 
             // Umgebungskarte hinter dem Plan (MapDetail.vue) — nur mit echten Eckkoordinaten,
             // vorhandenen Kartendaten und wenn der Plan im heruntergeladenen Bereich liegt
@@ -197,6 +206,7 @@ class MapsApiController extends ApiController
         ]);
         $entries = [];
         $eventData = [];
+        $activeByBoard = $this->activeBoardMembers($organizationIDs);
         foreach ($maps as $map) {
             $event = $map->Event();
             if (!isset($eventData[$event->ID])) {
@@ -229,9 +239,216 @@ class MapsApiController extends ApiController
                     : null,
                 'placedCount'  => $placed,
                 'event'        => $eventData[$event->ID],
-            ];
+            ] + $this->overviewDetails($map, $activeByBoard);
         }
         return $entries;
+    }
+
+    /** Höchstzahl Elemente/Verbindungen in der Vorschau einer Board-Kachel */
+    private const PREVIEW_MAX_ITEMS = 150;
+    private const PREVIEW_MAX_CONNECTIONS = 200;
+
+    /**
+     * Typspezifische Angaben für die Kachel in der Übersicht: Lagepläne zählen
+     * Ebenen und Marker, Boards liefern eine verkleinerte Vorschau (nur die
+     * Geometrie, ohne Text), die Anzahl der Elemente, die letzte Änderung und
+     * wer gerade daran arbeitet.
+     *
+     * @param array<int, array<int, array>> $activeByBoard aus activeBoardMembers()
+     */
+    private function overviewDetails(Map $map, array $activeByBoard): array
+    {
+        if ($map->Type !== 'board') {
+            $layerIDs = $map->MapLayers()->column('ID');
+            return [
+                'layerCount'  => count($layerIDs),
+                'markerCount' => $layerIDs ? MapPOI::get()->filter('ParentID', $layerIDs)->count() : 0,
+            ];
+        }
+
+        $content = $this->decodeBoardContent($map);
+        $keys = ['id', 'type', 'x', 'y', 'width', 'height', 'color', 'radius', 'borderWidth', 'borderStyle', 'borderColor', 'rotation'];
+        $items = [];
+        foreach (array_slice($content['items'], 0, self::PREVIEW_MAX_ITEMS) as $item) {
+            if (is_array($item)) {
+                // Statt des Texts nur, ob es welchen gibt — die Kachel deutet ihn als Zeilen an
+                $items[] = array_intersect_key($item, array_flip($keys))
+                    + ['hasText' => trim((string) ($item['text'] ?? '')) !== ''];
+            }
+        }
+
+        return [
+            'itemCount'     => count($content['items']),
+            'editedAt'      => $map->LastEdited ? date('c', strtotime($map->LastEdited)) : null,
+            'activeMembers' => $activeByBoard[$map->ID] ?? [],
+            'preview'       => [
+                'items'       => $items,
+                'connections' => array_values(array_filter(
+                    array_slice($content['connections'], 0, self::PREVIEW_MAX_CONNECTIONS),
+                    'is_array'
+                )),
+            ],
+        ];
+    }
+
+    /**
+     * Wer gerade an welchem Board der Organisationen ist (BoardPresence, siehe
+     * boardsync) — in einer Abfrage für alle Kacheln der Übersicht.
+     *
+     * @return array<int, array<int, array{memberId: int, name: string, avatarUrl: ?string}>>
+     */
+    private function activeBoardMembers(array $organizationIDs): array
+    {
+        $boardIDs = Map::get()->filter([
+            'Type'     => 'board',
+            'ParentID' => $organizationIDs ?: [0],
+        ])->column('ID');
+        if (!$boardIDs) {
+            return [];
+        }
+
+        $byBoard = [];
+        $active = BoardPresence::get()->filter([
+            'MapID'                => $boardIDs,
+            'LastSeen:GreaterThan' => BoardPresence::thresholdFor(BoardPresence::ACTIVE_SECONDS),
+        ]);
+        foreach ($active as $entry) {
+            $member = $entry->Member();
+            if (!$member || !$member->exists()) {
+                continue;
+            }
+            $byBoard[$entry->MapID][] = [
+                'memberId'  => (int) $member->ID,
+                'name'      => $member->getDisplayName(),
+                'avatarUrl' => $member->hasMethod('RenderProfileImage') ? $member->RenderProfileImage() : null,
+            ];
+        }
+        return $byBoard;
+    }
+
+    /**
+     * Ob Bilder auf diesem Board möglich sind: Sie liegen im Bunny-Speicher der
+     * Organisation (derselbe wie für das Foto-Totem). Fehlt er, zeigt das Board
+     * einen Hinweis — und wer die Organisation verwalten darf, kann ihn dort einrichten.
+     */
+    private function imageStorageInfo(Map $board, Member $member): array
+    {
+        $org = $board->Parent();
+        $config = PhotoStorageConfig::forOrganization((int) $board->ParentID);
+        return [
+            'configured'        => $config && $config->isComplete(),
+            'canManage'         => $org->exists() && $member->hasOrgPermission($org, OrgPermissions::ORG_MANAGE_SETTINGS),
+            'organizationId'    => (int) $board->ParentID,
+            'organizationTitle' => $org->exists() ? $org->Title : null,
+        ];
+    }
+
+    /**
+     * POST /api/v1/maps/boardimage/$ID (multipart: file) — ein Bild für das Board
+     * in den Bunny-Speicher der Organisation hochladen. Das Element dazu legt der
+     * Client an und speichert es wie jedes andere mit `saveboard` (`imageId`).
+     * Dasselbe Bild auf demselben Board wird nur einmal gespeichert.
+     */
+    public function boardimage(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $board = Map::get()->byID((int) $request->param('ID'));
+        if (!$board || !$board->exists() || $board->Type !== 'board') {
+            return $this->errorResponse('Board nicht gefunden', 404);
+        }
+        if (!$this->canManageMap($board, $member)) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+        $config = PhotoStorageConfig::forOrganization((int) $board->ParentID);
+        if (!$config || !$config->isComplete()) {
+            return $this->jsonResponse([
+                'success'      => false,
+                'needsStorage' => true,
+                'error'        => 'Für diese Organisation ist noch kein Bunny-Speicher eingerichtet.',
+            ], 409);
+        }
+
+        $file = $_FILES['file'] ?? null;
+        if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
+            return $this->errorResponse('Datei fehlt oder ist zu groß', 400);
+        }
+        if ($file['size'] > self::BOARD_IMAGE_MAX_SIZE) {
+            return $this->errorResponse('Das Bild darf höchstens 15 MB groß sein', 400);
+        }
+        $mime = mime_content_type($file['tmp_name']);
+        $extension = self::BOARD_IMAGE_TYPES[$mime] ?? null;
+        $size = $extension ? getimagesize($file['tmp_name']) : false;
+        if (!$extension || !$size) {
+            return $this->errorResponse('Nur JPEG, PNG und WebP werden angenommen', 400);
+        }
+
+        $hash = sha1_file($file['tmp_name']);
+        $image = BoardImage::get()->filter(['MapID' => $board->ID, 'Hash' => $hash])->first();
+        if (!$image) {
+            $image = BoardImage::create([
+                'MapID'        => $board->ID,
+                'UploadedByID' => $member->ID,
+                'StoragePath'  => sprintf(
+                    'boards/%d/%d/%s.%s',
+                    $board->ParentID,
+                    $board->ID,
+                    bin2hex(random_bytes(16)),
+                    $extension
+                ),
+                'Hash'         => $hash,
+                'Width'        => (int) $size[0],
+                'Height'       => (int) $size[1],
+                'FileSize'     => (int) $file['size'],
+            ]);
+            try {
+                $config->client()->upload($file['tmp_name'], $image->StoragePath, $mime);
+            } catch (\RuntimeException $e) {
+                return $this->errorResponse($e->getMessage(), 502);
+            }
+            $image->write();
+        }
+
+        return $this->successResponse([
+            'image' => [
+                'id'     => (int) $image->ID,
+                'url'    => $config->client()->publicURL($image->StoragePath),
+                'width'  => (int) $image->Width,
+                'height' => (int) $image->Height,
+            ],
+        ]);
+    }
+
+    /**
+     * GET /api/v1/maps/boardimages/$ID — frische (neu signierte) Links aller
+     * Bilder eines Boards; der Client fragt sie ab, wenn ein Link abgelaufen ist.
+     */
+    public function boardimages(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        $board = Map::get()->byID((int) $request->param('ID'));
+        if (!$board || !$board->exists() || $board->Type !== 'board'
+            || !in_array($board->ParentID, $member->getOrganizationIDs())) {
+            return $this->errorResponse('Board nicht gefunden', 404);
+        }
+        $event = $board->EventID ? $board->Event() : null;
+        if ($event && $event->exists() && !$event->isInternalFor($member)) {
+            return $this->errorResponse('Board nicht gefunden', 404);
+        }
+
+        return $this->jsonResponse([
+            'images'  => BoardImage::urlsForBoard($board),
+            'storage' => $this->imageStorageInfo($board, $member),
+        ]);
     }
 
     /**
@@ -364,13 +581,26 @@ class MapsApiController extends ApiController
      * Erlaubte Formen und Farben der Board-Elemente — die Gegenstücke stehen in
      * app/client/src/vue/utils/boardItems.js (BOARD_ITEM_TYPES / BOARD_COLORS).
      */
-    private const BOARD_ITEM_TYPES = ['text', 'sticky', 'rect', 'ellipse', 'diamond'];
+    private const BOARD_ITEM_TYPES = ['text', 'sticky', 'rect', 'ellipse', 'diamond', 'triangle', 'heart', 'cloud', 'image'];
+
+    /** Board-Bilder: höchstens so groß (der Browser verkleinert vorher auf 2560px) */
+    private const BOARD_IMAGE_MAX_SIZE = 15 * 1024 * 1024;
+
+    private const BOARD_IMAGE_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
 
     private const BOARD_ITEM_COLORS = [
         'default', 'gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink',
     ];
 
     private const BOARD_BORDER_STYLES = ['solid', 'dashed', 'longdashed'];
+
+    /** 'auto' = Rahmenton der Füllfarbe, sonst eine Board-Farbe oder 'dark' (BORDER_COLORS in boardItems.js) */
+    private const BOARD_BORDER_COLORS = [
+        'auto', 'default', 'gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'dark',
+    ];
+
+    /** Kleinster Bildausschnitt (Anteil des Originals) — MIN_CROP in boardItems.js */
+    private const BOARD_MIN_CROP = 0.02;
 
     private const BOARD_ALIGN_X = ['left', 'center', 'right'];
 
@@ -405,6 +635,25 @@ class MapsApiController extends ApiController
         return [
             'items' => is_array($decoded['items'] ?? null) ? $decoded['items'] : [],
             'connections' => is_array($decoded['connections'] ?? null) ? $decoded['connections'] : [],
+        ];
+    }
+
+    /**
+     * Bildausschnitt {x, y, w, h} als Anteile des Originals, auf das Bild begrenzt.
+     * Ungültiges ergibt das ganze Bild.
+     */
+    private function cleanCrop(mixed $crop): array
+    {
+        $crop = is_array($crop) ? $crop : [];
+        $number = fn (string $key, float $default) => is_numeric($crop[$key] ?? null) ? (float) $crop[$key] : $default;
+        $width = max(self::BOARD_MIN_CROP, min(1.0, $number('w', 1.0)));
+        $height = max(self::BOARD_MIN_CROP, min(1.0, $number('h', 1.0)));
+
+        return [
+            'x' => max(0.0, min(1.0 - $width, $number('x', 0.0))),
+            'y' => max(0.0, min(1.0 - $height, $number('y', 0.0))),
+            'w' => $width,
+            'h' => $height,
         ];
     }
 
@@ -496,6 +745,9 @@ class MapsApiController extends ApiController
 
         $cleanItems = [];
         $itemIDs = [];
+        // Bilder dürfen nur auf Bilder dieses Boards zeigen
+        $boardImageIDs = array_map('intval', $board->BoardImages()->column('ID'));
+        $usedImageIDs = [];
         foreach ($items as $item) {
             if (!is_array($item) || !isset($item['id'], $item['text'])) {
                 return $this->errorResponse('Ungültiges Board-Element.', 400);
@@ -505,12 +757,23 @@ class MapsApiController extends ApiController
             if ($id === '' || isset($itemIDs[$id]) || mb_strlen($text) > 10000) {
                 return $this->errorResponse('Ungültiges oder zu langes Board-Element.', 400);
             }
-            $itemIDs[$id] = true;
             // Unbekannte Typen/Farben fallen auf den Standard zurück, statt den
             // ganzen Speichervorgang zu verwerfen — alte Boards kennen nur Textkarten.
             $type = in_array($item['type'] ?? '', self::BOARD_ITEM_TYPES, true)
                 ? (string) $item['type']
                 : self::BOARD_ITEM_TYPES[0];
+            $imageID = null;
+            if ($type === 'image') {
+                $imageID = (int) ($item['imageId'] ?? 0);
+                // Bild fehlt (noch im Hochladen oder fremd): Element still weglassen
+                if (!in_array($imageID, $boardImageIDs, true)) {
+                    continue;
+                }
+                $usedImageIDs[$imageID] = $imageID;
+                // Bilder tragen keinen Text
+                $text = '';
+            }
+            $itemIDs[$id] = true;
             $color = in_array($item['color'] ?? '', self::BOARD_ITEM_COLORS, true)
                 ? (string) $item['color']
                 : self::BOARD_ITEM_COLORS[0];
@@ -539,7 +802,10 @@ class MapsApiController extends ApiController
                     ? (string) $item['alignY']
                     : $defaultAlignY,
                 'rotation' => fmod(fmod((float) ($item['rotation'] ?? 0), 360) + 360, 360),
-            ];
+                'borderColor' => in_array($item['borderColor'] ?? '', self::BOARD_BORDER_COLORS, true)
+                    ? (string) $item['borderColor']
+                    : 'auto',
+            ] + ($imageID !== null ? ['imageId' => $imageID, 'crop' => $this->cleanCrop($item['crop'] ?? null)] : []);
         }
 
         // Verbindungen hängen an zwei Elementen. Fehlt eines (z.B. weil es
@@ -614,6 +880,7 @@ class MapsApiController extends ApiController
                 'title' => $board->Title,
                 'items' => $current['items'],
                 'connections' => $current['connections'],
+                'images' => BoardImage::urlsForBoard($board),
             ], 409);
         }
 
@@ -621,6 +888,7 @@ class MapsApiController extends ApiController
         $board->BoardContent = $content;
         $board->BoardVersion = (int) $board->BoardVersion + 1;
         $board->write();
+        BoardImage::pruneUnused($board, array_values($usedImageIDs));
 
         return $this->successResponse(['version' => (int) $board->BoardVersion], 'Board gespeichert');
     }
@@ -705,6 +973,7 @@ class MapsApiController extends ApiController
             $response['title'] = $board->Title;
             $response['items'] = $content['items'];
             $response['connections'] = $content['connections'];
+            $response['images'] = BoardImage::urlsForBoard($board);
         }
 
         return $this->jsonResponse($response);

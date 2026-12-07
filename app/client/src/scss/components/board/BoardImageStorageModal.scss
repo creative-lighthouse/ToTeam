@@ -1,0 +1,17 @@
+@use "../../base/variables" as *;
+
+// Hinweis "kein Bunny-Speicher" beim Einfügen von Bildern (BoardImageStorageModal.vue)
+.board-image-storage-modal {
+    .board-image-storage-modal_body {
+        max-width: var(--WidthMedium);
+
+        p {
+            margin: 0 0 12px;
+            line-height: 1.5;
+        }
+
+        p:last-child {
+            margin-bottom: 0;
+        }
+    }
+}
