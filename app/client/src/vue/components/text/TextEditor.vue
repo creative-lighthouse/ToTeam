@@ -6,6 +6,8 @@
       <GripVerticalIcon :size="16" />
     </DragHandle>
     <EditorContent :editor="editor" class="text-editor_content text-content" />
+    <!-- Klick unter den Text: neue Zeile am Ende (wie in Notion) -->
+    <div v-if="editor && editable" class="text-editor_tail" aria-hidden="true" @mousedown.prevent="appendLine" />
     <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden @change="onFilesPicked" />
     <p v-if="uploading" class="text-editor_status">Bild wird hochgeladen…</p>
 
@@ -107,6 +109,23 @@ const editor = useEditor({
 })
 
 watch(() => props.editable, value => editor.value?.setEditable(value, false))
+
+/**
+ * Klick unter den Text: ist der letzte Block schon ein leerer Absatz, dorthin
+ * springen, sonst einen anhängen. So kommt man auch nach einer Tabelle, einem
+ * Bild oder einer Hinweisbox wieder in eine normale Zeile.
+ */
+function appendLine() {
+  const instance = editor.value
+  if (!instance) return
+  const { doc } = instance.state
+  const last = doc.lastChild
+  if (last && last.type.name === 'paragraph' && last.content.size === 0) {
+    instance.chain().focus('end').run()
+    return
+  }
+  instance.chain().insertContentAt(doc.content.size, { type: 'paragraph' }).focus('end').run()
+}
 
 function pickImage() {
   fileInput.value?.click()

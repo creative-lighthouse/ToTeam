@@ -38,6 +38,12 @@
     }
 }
 
+// Fläche unter dem Text: Klick legt eine neue Zeile am Ende an (TextEditor.appendLine)
+.text-editor_tail {
+    min-height: 40vh;
+    cursor: text;
+}
+
 .text-editor_status {
     font-size: 0.85rem;
     opacity: 0.7;
