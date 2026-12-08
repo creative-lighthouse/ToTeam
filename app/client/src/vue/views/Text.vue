@@ -12,86 +12,93 @@
         ><SearchIcon :size="16" /></button>
       </div>
 
-      <router-link to="/text" class="text-sidebar_home" :class="{ 'is-active': !route.params.hash }" @click="sidebarOpen = false">
-        <HouseIcon :size="15" /> Startseite
-      </router-link>
+      <!-- Bleibt stehen: Startseite und Favoriten -->
+      <div class="text-sidebar_fixed">
+        <router-link to="/text" class="text-sidebar_home" :class="{ 'is-active': !route.params.hash }" @click="sidebarOpen = false">
+          <HouseIcon :size="15" /> Startseite
+        </router-link>
 
-      <!-- Favoriten (persönlich, mit Unterseiten) -->
-      <template v-if="store.favoritePages.length">
-        <div class="text-sidebar_section">
-          <button type="button" class="text-sidebar_section-toggle" :aria-expanded="!collapsed.favorites" @click="toggleSection('favorites')">
+        <!-- Favoriten (persönlich, mit Unterseiten) -->
+        <template v-if="store.favoritePages.length">
+          <div class="text-sidebar_section">
+            <button type="button" class="text-sidebar_section-toggle" :aria-expanded="!collapsed.favorites" @click="toggleSection('favorites')">
+              <ChevronRightIcon :size="12" class="text-sidebar_section-chevron" />
+              <span class="text-sidebar_section-title">Favoriten</span>
+            </button>
+          </div>
+          <TextTree
+            v-show="!collapsed.favorites"
+            class="text-sidebar_favorites"
+            section="favorites"
+            :roots="store.favoritePages"
+            :root-drop="false"
+            :active-id="store.currentPage?.ID ?? null"
+            @navigate="sidebarOpen = false"
+          />
+        </template>
+      </div>
+
+      <!-- Nur dieser Teil scrollt: Notizbücher, Seiten, Papierkorb -->
+      <div class="text-sidebar_scroll">
+        <!-- Notizbücher: Seiten der obersten Ebene, die weitere Seiten enthalten -->
+        <div v-if="store.notebooks.length || store.organization?.CanEdit" class="text-sidebar_section">
+          <button type="button" class="text-sidebar_section-toggle" :aria-expanded="!collapsed.notebooks" @click="toggleSection('notebooks')">
             <ChevronRightIcon :size="12" class="text-sidebar_section-chevron" />
-            <span class="text-sidebar_section-title">Favoriten</span>
+            <span class="text-sidebar_section-title">Notizbücher</span>
           </button>
+          <span v-if="store.organization?.CanEdit" class="text-sidebar_section-actions">
+            <button
+              type="button"
+              class="text-sidebar_section-add"
+              aria-label="Neues Notizbuch"
+              title="Neues Notizbuch"
+              @click="createNotebook"
+            ><PlusIcon :size="14" /></button>
+          </span>
         </div>
         <TextTree
-          v-show="!collapsed.favorites"
-          section="favorites"
-          :roots="store.favoritePages"
-          :root-drop="false"
+          v-show="!collapsed.notebooks"
+          section="notebooks"
+          :roots="store.notebooks"
+          empty-text="Noch keine Notizbücher."
           :active-id="store.currentPage?.ID ?? null"
           @navigate="sidebarOpen = false"
         />
-      </template>
 
-      <!-- Notizbücher: Seiten der obersten Ebene, die weitere Seiten enthalten -->
-      <div v-if="store.notebooks.length || store.organization?.CanEdit" class="text-sidebar_section">
-        <button type="button" class="text-sidebar_section-toggle" :aria-expanded="!collapsed.notebooks" @click="toggleSection('notebooks')">
-          <ChevronRightIcon :size="12" class="text-sidebar_section-chevron" />
-          <span class="text-sidebar_section-title">Notizbücher</span>
+        <div class="text-sidebar_section">
+          <button type="button" class="text-sidebar_section-toggle" :aria-expanded="!collapsed.pages" @click="toggleSection('pages')">
+            <ChevronRightIcon :size="12" class="text-sidebar_section-chevron" />
+            <span class="text-sidebar_section-title">Seiten</span>
+          </button>
+          <span v-if="store.organization?.CanEdit" class="text-sidebar_section-actions">
+            <button
+              type="button"
+              class="text-sidebar_section-add"
+              aria-label="Importieren"
+              title="Importieren (CSV, Markdown, Docmost, Notion, JSON)"
+              @click="importModal?.open(0)"
+            ><UploadIcon :size="14" /></button>
+            <button
+              type="button"
+              class="text-sidebar_section-add"
+              aria-label="Neue Seite"
+              title="Neue Seite"
+              @click="createPage($event.currentTarget, 0)"
+            ><PlusIcon :size="14" /></button>
+          </span>
+        </div>
+        <TextTree
+          v-show="!collapsed.pages"
+          section="pages"
+          :roots="store.plainRootPages"
+          :active-id="store.currentPage?.ID ?? null"
+          @navigate="sidebarOpen = false"
+        />
+
+        <button v-if="store.organization?.CanEdit" type="button" class="text-sidebar_link" @click="trashModal?.open()">
+          <Trash2Icon :size="14" /> Papierkorb
         </button>
-        <span v-if="store.organization?.CanEdit" class="text-sidebar_section-actions">
-          <button
-            type="button"
-            class="text-sidebar_section-add"
-            aria-label="Neues Notizbuch"
-            title="Neues Notizbuch"
-            @click="createNotebook"
-          ><PlusIcon :size="14" /></button>
-        </span>
       </div>
-      <TextTree
-        v-show="!collapsed.notebooks"
-        section="notebooks"
-        :roots="store.notebooks"
-        empty-text="Noch keine Notizbücher."
-        :active-id="store.currentPage?.ID ?? null"
-        @navigate="sidebarOpen = false"
-      />
-
-      <div class="text-sidebar_section">
-        <button type="button" class="text-sidebar_section-toggle" :aria-expanded="!collapsed.pages" @click="toggleSection('pages')">
-          <ChevronRightIcon :size="12" class="text-sidebar_section-chevron" />
-          <span class="text-sidebar_section-title">Seiten</span>
-        </button>
-        <span v-if="store.organization?.CanEdit" class="text-sidebar_section-actions">
-          <button
-            type="button"
-            class="text-sidebar_section-add"
-            aria-label="Importieren"
-            title="Importieren (CSV, Markdown, Docmost, Notion, JSON)"
-            @click="importModal?.open(0)"
-          ><UploadIcon :size="14" /></button>
-          <button
-            type="button"
-            class="text-sidebar_section-add"
-            aria-label="Neue Seite"
-            title="Neue Seite"
-            @click="createPage($event.currentTarget, 0)"
-          ><PlusIcon :size="14" /></button>
-        </span>
-      </div>
-      <TextTree
-        v-show="!collapsed.pages"
-        section="pages"
-        :roots="store.plainRootPages"
-        :active-id="store.currentPage?.ID ?? null"
-        @navigate="sidebarOpen = false"
-      />
-
-      <button v-if="store.organization?.CanEdit" type="button" class="text-sidebar_link" @click="trashModal?.open()">
-        <Trash2Icon :size="14" /> Papierkorb
-      </button>
     </aside>
 
     <button type="button" class="text-sidebar-toggle no-print" @click="sidebarOpen = !sidebarOpen">

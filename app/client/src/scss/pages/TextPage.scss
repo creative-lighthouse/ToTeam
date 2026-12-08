@@ -30,12 +30,11 @@ body .area_content .section.section--TextPage.section--TextPage {
         height: calc(100dvh - var(--AppHeaderHeight));
         display: flex;
         flex-direction: column;
-        gap: 0.25rem;
-        padding: 0.5rem 0.4rem 100px; // unten frei für die schwebende Menüleiste
+        padding: 0.5rem 0.4rem 0;
         box-sizing: border-box;
         background: var(--ColorVeryLightGray);
         border-right: 1px solid var(--ColorLightGray);
-        overflow-y: auto;
+        overflow: hidden;
         font-size: 0.875rem;
 
         @include media(max-medium) {
@@ -71,16 +70,55 @@ body .area_content .section.section--TextPage.section--TextPage {
         }
     }
 
-    // Organisationswechsel und Lupe (Suche im Modal, TextSearchModal) in einer Zeile
+    // Organisationswechsel und Lupe (Suche im Modal, TextSearchModal) in einer Zeile —
+    // bleibt stehen, darunter scrollt .text-sidebar_scroll
     .text-sidebar_top {
+        flex: 0 0 auto;
         display: flex;
         align-items: center;
         gap: 0.2rem;
-        margin-bottom: 0.4rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 1px solid var(--ColorLightGray);
 
         .text-org-switcher {
             flex: 1;
             min-width: 0;
+        }
+    }
+
+    // Startseite und Favoriten bleiben stehen; lange Favoritenlisten scrollen in sich
+    .text-sidebar_fixed {
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding: 0.4rem 0;
+        border-bottom: 1px solid var(--ColorLightGray);
+    }
+
+    .text-sidebar_favorites {
+        max-height: 33dvh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+
+        @include media(max-medium) {
+            max-height: none;
+        }
+    }
+
+    .text-sidebar_scroll {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        overflow-y: auto;
+        padding: 0.4rem 0 100px; // unten frei für die schwebende Menüleiste
+        overscroll-behavior: contain;
+
+        @include media(max-medium) {
+            overflow: visible;
+            padding-bottom: 0.75rem;
         }
     }
 
