@@ -1128,7 +1128,16 @@ class TextApiController extends ApiController
             }
         }
 
-        return $this->jsonResponse(['protocols' => $protocols, 'organizations' => $creatable]);
+        // Ausgeblendet (Schalter "Protokoll" am Termin): nichts anlegen
+        if (!$appointment->EnableProtocol) {
+            $creatable = [];
+        }
+
+        return $this->jsonResponse([
+            'protocols'     => $protocols,
+            'organizations' => $creatable,
+            'enabled'       => (bool) $appointment->EnableProtocol,
+        ]);
     }
 
     /**
@@ -1148,6 +1157,10 @@ class TextApiController extends ApiController
         $appointment = Appointment::get()->byID((int) $request->param('ID'));
         if (!$appointment) {
             return $this->errorResponse('Termin nicht gefunden', 404);
+        }
+
+        if (!$appointment->EnableProtocol) {
+            return $this->errorResponse('Für diesen Termin sind Protokolle ausgeblendet', 400);
         }
 
         $body = $this->getJsonBody();

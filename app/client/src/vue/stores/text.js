@@ -80,7 +80,10 @@ export const useTextStore = defineStore('text', () => {
       return response
     }
     currentPage.value = response.page
-    if (response.page.Organization?.ID !== organizationId.value) {
+    // Baum neu laden bei anderer Organisation — oder wenn die Seite (bzw. ihre
+    // Eltern) noch fehlen, z.B. ein Protokoll, das gerade im Kalender angelegt wurde
+    const missing = [response.page.ID, ...(response.page.Breadcrumbs || []).map(c => c.ID)].some(id => !byId.value.has(id))
+    if (response.page.Organization?.ID !== organizationId.value || missing) {
       await fetchIndex(response.page.Organization.ID)
     }
     return response

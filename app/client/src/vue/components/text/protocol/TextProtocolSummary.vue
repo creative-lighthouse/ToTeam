@@ -16,32 +16,37 @@
       </div>
       <div class="text-protocol-summary_fact">
         <dt><UsersIcon :size="14" /> Anwesend</dt>
-        <dd>{{ data.Attendees?.length ? `${data.PresentCount} von ${data.Attendees.length}` : '—' }}</dd>
+        <dd>
+          <button
+            v-if="data.Attendees?.length || page.CanEdit"
+            type="button"
+            class="text-protocol-summary_count"
+            title="Anwesenheit anzeigen"
+            @click="attendanceModal?.open()"
+          >{{ data.Attendees?.length ? `${data.PresentCount} von ${data.Attendees.length}` : 'eintragen' }}</button>
+          <span v-else>—</span>
+        </dd>
       </div>
     </dl>
 
-    <ul v-if="present.length" class="text-protocol-summary_people">
-      <li v-for="person in present" :key="person.MemberID" class="text-protocol-summary_person" :title="person.Name">
-        <img v-if="person.Avatar" :src="person.Avatar" alt="" class="text-protocol-summary_avatar" />
-        <span>{{ person.Name }}</span>
-      </li>
-    </ul>
-
     <button
-      v-if="page.CanEdit && (!data.Appointment || !data.Attendees?.length)"
+      v-if="page.CanEdit && !data.Appointment"
       type="button"
       class="text-protocol-summary_cta"
       @click="$emit('assign')"
     >
       <LinkIcon :size="14" />
-      {{ data.Appointment ? 'Anwesenheit eintragen' : 'Termin zuordnen' }}
+      Termin zuordnen
     </button>
+
+    <TextProtocolAttendanceModal ref="attendanceModal" :page="page" />
   </section>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, computed } from 'vue'
 import { CalendarDaysIcon, CalendarClockIcon, UsersIcon, LinkIcon } from '@lucide/vue'
+import TextProtocolAttendanceModal from '@components/text/protocol/TextProtocolAttendanceModal.vue'
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -49,7 +54,7 @@ const props = defineProps({
 defineEmits(['assign'])
 
 const data = computed(() => props.page.TypeData || {})
-const present = computed(() => (data.value.Attendees || []).filter(a => a.Present))
+const attendanceModal = ref(null)
 
 const appointmentLink = computed(() => ({
   name: 'Calendar',

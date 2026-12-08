@@ -55,8 +55,10 @@ const creating = ref(false)
 const addButton = ref(null)
 const orgMenu = ref(null)
 
-// Nur mit Text-Totem; ohne Protokoll und ohne Recht zum Anlegen bleibt der Abschnitt weg
-const visible = computed(() => authStore.hasTotem('text') && loaded.value && (protocols.value.length || organizations.value.length))
+// Nur mit Text-Totem und eingeschaltetem "Protokoll" am Termin (wie Mahlzeiten/Tagesordnung);
+// ohne Protokoll und ohne Recht zum Anlegen bleibt der Abschnitt ebenfalls weg
+const enabled = computed(() => authStore.hasTotem('text') && props.event.EnableProtocol !== false)
+const visible = computed(() => enabled.value && loaded.value && (protocols.value.length || organizations.value.length))
 
 async function load() {
   try {
@@ -98,6 +100,6 @@ function add(event) {
 }
 
 onMounted(() => {
-  if (authStore.hasTotem('text')) load()
+  if (enabled.value) load()
 })
 </script>

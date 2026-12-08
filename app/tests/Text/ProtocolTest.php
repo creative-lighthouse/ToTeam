@@ -133,4 +133,17 @@ class ProtocolTest extends TextApiTestCase
         $this->apiOk($this->editor, 'DELETE', 'purge/' . $page['ID']);
         $this->assertSame(0, \App\Text\TextProtocolAttendee::get()->filter('PageID', $page['ID'])->count());
     }
+
+    public function testProtocolsCanBeHiddenPerAppointment(): void
+    {
+        $this->apiOk($this->editor, 'POST', 'appointmentProtocol/' . $this->appointment->ID, []);
+
+        $this->appointment->EnableProtocol = false;
+        $this->appointment->write();
+
+        $info = $this->apiOk($this->editor, 'GET', 'appointmentProtocols/' . $this->appointment->ID);
+        $this->assertFalse($info['enabled']);
+        $this->assertSame([], $info['organizations'], 'Ausgeblendet: kein Anlegen');
+        $this->assertSame(400, $this->api($this->editor, 'POST', 'appointmentProtocol/' . $this->appointment->ID, [])['_status']);
+    }
 }

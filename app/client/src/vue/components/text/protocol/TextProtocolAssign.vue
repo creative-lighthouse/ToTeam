@@ -50,26 +50,20 @@
         Zusagen des Termins, danach änderst du sie hier von Hand.
         <template v-if="data.SyncedAt"> Zuletzt übernommen: {{ formatDateTime(data.SyncedAt) }}.</template>
       </p>
-      <AppButton size="small" :disabled="busy || !data.Appointment" @click="sync">
-        <RefreshCwIcon :size="14" /> Aus Zusagen übernehmen
-      </AppButton>
-
-      <ul v-if="people.length" class="text-protocol-assign_people">
-        <li v-for="person in people" :key="person.MemberID" class="text-protocol-assign_person">
-          <label>
-            <input type="checkbox" :checked="person.Present" :disabled="busy" @change="toggle(person, $event.target.checked)" />
-            <img v-if="person.Avatar" :src="person.Avatar" alt="" class="text-protocol-assign_avatar" />
-            <span class="text-protocol-assign_name">{{ person.Name }}</span>
-            <span v-if="person.RsvpType" class="text-protocol-assign_rsvp" :class="`text-protocol-assign_rsvp--${person.RsvpType}`">
-              {{ RSVP_LABELS[person.RsvpType] }}
-            </span>
-          </label>
-        </li>
-      </ul>
-      <p v-else class="text-protocol-assign_hint">Noch niemand eingetragen.</p>
+      <div class="text-protocol-assign_actions">
+        <AppButton size="small" :disabled="busy || !data.Appointment" @click="sync">
+          <RefreshCwIcon :size="14" /> Aus Zusagen übernehmen
+        </AppButton>
+        <AppButton size="small" variant="secondary" @click="attendanceModal?.open()">
+          <UsersIcon :size="14" />
+          Anwesenheit bearbeiten{{ data.Attendees?.length ? ` (${data.PresentCount} von ${data.Attendees.length})` : '' }}
+        </AppButton>
+      </div>
     </section>
 
     <p v-if="error" class="text-protocol-assign_error" role="alert">{{ error }}</p>
+
+    <TextProtocolAttendanceModal ref="attendanceModal" :page="page" />
   </div>
 </template>
 
@@ -77,17 +71,14 @@
 import { ref, computed, watch, onMounted, defineComponent, h } from 'vue'
 import { CalendarClockIcon, CalendarDaysIcon, UsersIcon, SearchIcon, CheckIcon, RefreshCwIcon } from '@lucide/vue'
 import { useTextStore } from '@stores/text'
-import { useSkriptStore } from '@stores/skript'
 import AppButton from '@components/ui/AppButton.vue'
+import TextProtocolAttendanceModal from '@components/text/protocol/TextProtocolAttendanceModal.vue'
 
 const props = defineProps({
   page: { type: Object, required: true },
 })
 
-const RSVP_LABELS = { Accept: 'zugesagt', Maybe: 'vielleicht', Decline: 'abgesagt' }
-
 const store = useTextStore()
-const skriptStore = useSkriptStore()
 const data = computed(() => props.page.TypeData || {})
 
 const query = ref('')
@@ -95,7 +86,7 @@ const appointments = ref([])
 const loading = ref(false)
 const busy = ref(false)
 const error = ref(null)
-const orgMembers = ref([])
+const attendanceModal = ref(null)
 
 const dateFormat = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })
 const dateTimeFormat = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
@@ -114,16 +105,6 @@ const AppointmentLine = defineComponent({
       ])
     }
   },
-})
-
-// Eingetragene Personen plus alle übrigen Mitglieder (nicht anwesend), damit man jeden abhaken kann
-const people = computed(() => {
-  const rows = [...(data.value.Attendees || [])]
-  const known = new Set(rows.map(r => r.MemberID))
-  for (const m of orgMembers.value) {
-    if (!known.has(m.ID)) rows.push({ MemberID: m.ID, Name: m.Name, Avatar: m.Avatar, Present: false, RsvpType: null })
-  }
-  return rows.sort((a, b) => (b.Present - a.Present) || a.Name.localeCompare(b.Name, 'de'))
 })
 
 let searchTimer = null
@@ -166,14 +147,5 @@ async function sync() {
   await run(store.syncProtocol(props.page.ID))
 }
 
-function toggle(person, present) {
-  return run(store.setAttendee(props.page.ID, person.MemberID, present))
-}
-
-onMounted(async () => {
-  loadAppointments()
-  if (props.page.Organization?.ID) {
-    orgMembers.value = await skriptStore.fetchOrgMembers(props.page.Organization.ID)
-  }
-})
+onMounted(loadAppointments)
 </script>

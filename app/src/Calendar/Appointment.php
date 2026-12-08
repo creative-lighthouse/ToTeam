@@ -43,6 +43,7 @@ use SilverStripe\Forms\TimeField;
  * @property bool $EnableMeals
  * @property bool $EnableAgenda
  * @property bool $EnableRoleCasting
+ * @property bool $EnableProtocol
  * @property int $ImageID
  * @property int $TypeID
  * @property int $EventID
@@ -83,6 +84,8 @@ class Appointment extends DataObject implements PermissionProvider
         // Rollenplan: an den Tagen dieses Termins werden die Skript-Rollen des Events
         // zugeteilt (siehe ScriptRoleAssignment) — nur sinnvoll mit Event
         "EnableRoleCasting" => "Boolean",
+        // Abschnitt "Protokoll" im Termin (Protokoll-Seiten des Text-Totems)
+        "EnableProtocol" => "Boolean(1)",
     ];
 
     private static $has_one = [
@@ -135,6 +138,7 @@ class Appointment extends DataObject implements PermissionProvider
         "EnableMeals" => "Mahlzeiten aktiviert",
         "EnableAgenda" => "Tagesordnung aktiviert",
         "EnableRoleCasting" => "Rollenplan aktiviert",
+        "EnableProtocol" => "Protokoll aktiviert",
         "Organisations" => "Organisationen",
         "InvitedMembers" => "Eingeladene Mitglieder",
     ];
@@ -159,6 +163,7 @@ class Appointment extends DataObject implements PermissionProvider
         'EnableMeals',
         'EnableAgenda',
         'EnableRoleCasting',
+        'EnableProtocol',
     ];
 
     private static $history_field_labels = [
