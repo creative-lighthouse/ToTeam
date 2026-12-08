@@ -1,0 +1,28 @@
+# Hocuspocus (Echtzeit-Bearbeitung im Text-Totem) als DDEV-Zusatzdienst.
+# Browser: wss://<projekt>.ddev.site:1235 — ToTeam intern: http://hocuspocus:1234
+# Passend dazu in ToTeams .env (siehe .env.example):
+#   TEXT_COLLAB_URL="wss://toteam.ddev.site:1235"
+#   TEXT_COLLAB_INTERNAL_URL="http://hocuspocus:1234"
+#   TEXT_COLLAB_SECRET="toteam-dev-collab-secret"
+services:
+  hocuspocus:
+    container_name: ddev-${DDEV_SITENAME}-hocuspocus
+    image: node:22-alpine
+    restart: unless-stopped
+    working_dir: /app
+    command: sh -c "[ -d node_modules/@hocuspocus ] || npm ci --no-audit --no-fund; node server.js"
+    volumes:
+      - ../hocuspocus:/app
+    expose:
+      - "1234"
+    environment:
+      - PORT=1234
+      # Innerhalb des DDEV-Netzes ist ToTeam der Dienst "web"
+      - TOTEAM_URL=http://web
+      - TEXT_COLLAB_SECRET=toteam-dev-collab-secret
+      - VIRTUAL_HOST=$DDEV_HOSTNAME
+      - HTTP_EXPOSE=1236:1234
+      - HTTPS_EXPOSE=1235:1234
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: $DDEV_APPROOT

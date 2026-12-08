@@ -127,6 +127,28 @@
     white-space: nowrap;
     opacity: 0.6;
 
+    // Echtzeit verbunden
+    &--live {
+        color: var(--ColorStatusGood);
+        opacity: 1;
+
+        &::before {
+            content: "";
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            margin-right: 0.35rem;
+            border-radius: 50%;
+            background: currentColor;
+            vertical-align: 1px;
+        }
+    }
+
+    &--offline {
+        color: var(--ColorStatusWarning);
+        opacity: 1;
+    }
+
     &--error,
     &--conflict {
         color: var(--ColorStatusBad);
@@ -320,4 +342,49 @@
     &:hover {
         border-color: var(--ColorPrimary);
     }
+}
+
+// Wer die Seite gerade auch offen hat (TextPresence)
+.text-presence {
+    display: flex;
+    align-items: center;
+    padding-left: 0.4rem;
+}
+
+.text-presence_avatar,
+.text-presence_more {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-left: -0.4rem;
+    border-radius: 50%;
+    border: 2px solid var(--ColorWhite);
+    background: var(--ColorLightGray);
+    box-sizing: border-box;
+    overflow: hidden;
+    font-size: 0.65rem;
+    font-weight: 700;
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+}
+
+.text-presence_avatar--editing {
+    border-color: var(--PresenceColor);
+    box-shadow: 0 0 0 1px var(--ColorWhite);
+}
+
+.text-presence_initials {
+    color: var(--ColorBlack);
+}
+
+.text-presence_more {
+    background: var(--ColorVeryLightGray);
+    color: var(--ColorBlack);
 }

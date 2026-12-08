@@ -789,6 +789,22 @@
     protobufjs "^7.2.5"
     yargs "^17.7.2"
 
+"@hocuspocus/common@^4.10.0":
+  version "4.10.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/common/-/common-4.10.0.tgz#dab8d22b6330701b8108028e35a53c3dba16e64c"
+  integrity sha512-+26YOMJmwVi4Fp/k6KINVGewrFyMDfPWh/dT6Z6WkIPlPMLqb23R4BzubeZE1Jk8nhOx+P8zVt0p9aWIpSTX3A==
+  dependencies:
+    lib0 "^0.2.119"
+
+"@hocuspocus/provider@4.10.0":
+  version "4.10.0"
+  resolved "https://registry.yarnpkg.com/@hocuspocus/provider/-/provider-4.10.0.tgz#6b6cefe10cff8e07d84a0f0df3a364c4ee9814ed"
+  integrity sha512-1n8pthy4b5owKGmpDzns9R63KTM7L26mBZdqzzzfs4wkHWp9yYJcNiLypDww94/Zwgq2lmaReIwWB6KIgYc71Q==
+  dependencies:
+    "@hocuspocus/common" "^4.10.0"
+    "@lifeomic/attempt" "^3.1.0"
+    lib0 "^0.2.119"
+
 "@jridgewell/gen-mapping@^0.3.5":
   version "0.3.13"
   resolved "https://registry.yarnpkg.com/@jridgewell/gen-mapping/-/gen-mapping-0.3.13.tgz#6342a19f44347518c93e43b1ac69deb3c4656a1f"
@@ -827,6 +843,11 @@
   version "0.3.4"
   resolved "https://registry.yarnpkg.com/@kurkle/color/-/color-0.3.4.tgz#4d4ff677e1609214fc71c580125ddddd86abcabf"
   integrity sha512-M5UknZPHRu3DEDWoipU6sE8PdkZ6Z/S+v4dD+Ke8IaNlpdSQah50lz1KtcFBa2vsdOnwbbnxJwVM4wty6udA5w==
+
+"@lifeomic/attempt@^3.1.0":
+  version "3.1.0"
+  resolved "https://registry.yarnpkg.com/@lifeomic/attempt/-/attempt-3.1.0.tgz#7fc703559177b81a008b9d263e3d9a001d11d08a"
+  integrity sha512-QZqem4QuAnAyzfz+Gj5/+SLxqwCAw2qmt7732ZXodr6VDWGeYLG6w1i/vYLa55JQM9wRuBKLmXmiZ2P0LtE5rw==
 
 "@lucide/vue@^1.88.0":
   version "1.88.0"
@@ -1487,6 +1508,11 @@
   version "3.31.3"
   resolved "https://registry.yarnpkg.com/@tiptap/extension-code/-/extension-code-3.31.3.tgz#ca07d35e3a2df0e1ab6681f1f36ce359f7a0c516"
   integrity sha512-SzxOqchrD2AcN3uT67PjKmRFEMOU3vNNiwNaamZJUbZrI6Hmy+bvdHJrc3jrIddyyCrAtsnAfRI0cmorW1jGfg==
+
+"@tiptap/extension-collaboration-caret@3.31.3":
+  version "3.31.3"
+  resolved "https://registry.yarnpkg.com/@tiptap/extension-collaboration-caret/-/extension-collaboration-caret-3.31.3.tgz#d35a7103882b4a16982abdd541e341e970619195"
+  integrity sha512-ub2SsYwmEcmTbqk4aC55M6AnU5/jJcr85lk0jQTqoo1h4ADGYcVXKaJY/CgDCxJgPxr6e/+IiNSYTLjW0nOEgg==
 
 "@tiptap/extension-collaboration@3.31.3":
   version "3.31.3"
@@ -2897,7 +2923,7 @@ kdbush@^4.1.0:
   resolved "https://registry.yarnpkg.com/kdbush/-/kdbush-4.1.0.tgz#d504bc0447a59be4fb75533a5c25e316b3ed8859"
   integrity sha512-e9vurzrXJQrFX6ckpHP3bvj5l+9CnYzkxDNnNQ1h2QTqdWsUAJgXiKdGNcOa1EY85dU8KbQ+z/FdQdB7P+9yfQ==
 
-lib0@^0.2.100, lib0@^0.2.85, lib0@^0.2.99:
+lib0@^0.2.100, lib0@^0.2.119, lib0@^0.2.85, lib0@^0.2.99:
   version "0.2.120"
   resolved "https://registry.yarnpkg.com/lib0/-/lib0-0.2.120.tgz#ba06794de20be5037f1f0ebb9d2891b607ceff25"
   integrity sha512-/a2eRImR8sZbmMVKe2we1/KukDQkuPyPf8yol6epvCu2PH6hurjcRI3mdGFFAi0uGoRJGyns99JquZgxwW1tQg==

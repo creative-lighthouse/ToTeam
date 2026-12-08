@@ -1,35 +1,16 @@
-import Paragraph from '@tiptap/extension-paragraph'
-import Heading from '@tiptap/extension-heading'
-import { BulletList, OrderedList } from '@tiptap/extension-list'
 import { VueNodeViewRenderer } from '@tiptap/vue-3'
+import { ScriptParagraph, ScriptHeading, ScriptBulletList, ScriptOrderedList } from '@shared/textSchema'
 import ScriptBlockView from '@components/skript/ScriptBlockView.vue'
 
 // Skript-Seiten: jeder Block der obersten Ebene (Absatz, Überschrift, Liste) ist
 // ein "Absatz" des Skripts mit Zeilennummer und kann Sprecher-Rollen tragen
-// (`roleIds`) oder eine Regieanweisung sein (`isDirection`). Beides speichert der
-// Server nur bei Seiten vom Typ `script` (App\Text\TextContent).
+// (`roleIds`) oder eine Regieanweisung sein (`isDirection`). Die Attribute sind
+// Teil des gemeinsamen Schemas (@shared/textSchema); hier kommt nur die
+// Darstellung dazu. Gespeichert werden sie nur bei Seiten vom Typ `script`.
 export const SCRIPT_BLOCK_TYPES = ['paragraph', 'heading', 'bulletList', 'orderedList']
 
-function withScriptAttributes(NodeType) {
+function withScriptView(NodeType) {
   return NodeType.extend({
-    addAttributes() {
-      return {
-        ...this.parent?.(),
-        // keepOnSplit: false — Enter mitten im Absatz soll die Rollen nicht auf den neuen Absatz kopieren
-        roleIds: {
-          default: [],
-          keepOnSplit: false,
-          parseHTML: el => (el.getAttribute('data-role-ids') || '').split(',').filter(Boolean).map(Number),
-          renderHTML: attrs => (attrs.roleIds?.length ? { 'data-role-ids': attrs.roleIds.join(',') } : {}),
-        },
-        isDirection: {
-          default: false,
-          keepOnSplit: false,
-          parseHTML: el => el.getAttribute('data-is-direction') === '1',
-          renderHTML: attrs => (attrs.isDirection ? { 'data-is-direction': '1' } : {}),
-        },
-      }
-    },
     addNodeView() {
       return VueNodeViewRenderer(ScriptBlockView, {
         // Ändert sich nur die Überschriften-Ebene, rendert die Node-View ein anderes
@@ -46,10 +27,10 @@ function withScriptAttributes(NodeType) {
   })
 }
 
-export const ScriptParagraphNode = withScriptAttributes(Paragraph)
-export const ScriptHeadingNode = withScriptAttributes(Heading)
-export const ScriptBulletListNode = withScriptAttributes(BulletList)
-export const ScriptOrderedListNode = withScriptAttributes(OrderedList)
+export const ScriptParagraphNode = withScriptView(ScriptParagraph)
+export const ScriptHeadingNode = withScriptView(ScriptHeading)
+export const ScriptBulletListNode = withScriptView(ScriptBulletList)
+export const ScriptOrderedListNode = withScriptView(ScriptOrderedList)
 
 /** Zählt der Block bei den Zeilennummern? (Regieanweisungen und Überschriften nicht) */
 export function countsTowardsNumbering(node) {

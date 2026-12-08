@@ -18,7 +18,7 @@ import { useTextStore } from '@stores/text'
  * @param {() => object} getPage   aktuelle Seite (Store-Objekt mit ID/Version)
  * @param {{ onRemoteChange: (page) => void, delay?: number, pollInterval?: number }} options
  */
-export function usePageAutosave(getPage, { onRemoteChange, delay = 1000, pollInterval = 20000 } = {}) {
+export function usePageAutosave(getPage, { onRemoteChange, delay = 1000, pollInterval = 20000, checkVersion = () => true } = {}) {
   const store = useTextStore()
   const state = ref('idle') // idle | pending | saving | saved | error | conflict
   const error = ref(null)
@@ -56,7 +56,7 @@ export function usePageAutosave(getPage, { onRemoteChange, delay = 1000, pollInt
     pending = {}
     state.value = 'saving'
     try {
-      const response = await store.savePage(page.ID, { ...data, BaseVersion: page.Version, Force: force || undefined })
+      const response = await store.savePage(page.ID, { ...data, BaseVersion: checkVersion() ? page.Version : undefined, Force: force || undefined })
       if (response?.conflict) {
         pending = { ...data, ...pending }
         conflict.value = { page: response.page, error: response.error }

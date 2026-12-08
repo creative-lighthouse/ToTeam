@@ -25,6 +25,9 @@
 import { ref, reactive, computed, provide, watch, onBeforeUnmount } from 'vue'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
 import { DragHandle } from '@tiptap/extension-drag-handle-vue-3'
+import Collaboration from '@tiptap/extension-collaboration'
+import CollaborationCaret from '@tiptap/extension-collaboration-caret'
+import { YJS_FIELD } from '@shared/textSchema'
 import { GripVerticalIcon } from '@lucide/vue'
 import { buildTextExtensions } from '@utils/textEditor/extensions'
 import { useTextStore } from '@stores/text'
@@ -42,10 +45,10 @@ const props = defineProps({
   script: { type: Boolean, default: false },
   toolbar: { type: Boolean, default: true },
   placeholder: { type: String, default: undefined },
-  // Zusätzliche TipTap-Erweiterungen (z.B. Collaboration in Stufe 2)
+  // Zusätzliche TipTap-Erweiterungen
   extensions: { type: Array, default: () => [] },
-  // Inhalt kommt nicht aus page.Content, sondern z.B. aus einem Yjs-Dokument
-  externalContent: { type: Boolean, default: false },
+  // Echtzeit: { ydoc, provider, user } — dann kommt der Inhalt aus dem Y.Doc statt aus page.Content
+  collab: { type: Object, default: null },
 })
 
 const emit = defineEmits(['change', 'ready'])
@@ -86,16 +89,27 @@ const storageInfo = computed(() => {
   }
 })
 
+// Echtzeit: Inhalt im Y.Doc, Cursor der anderen mit Name und Farbe
+const collabExtensions = props.collab
+  ? [
+      Collaboration.configure({ document: props.collab.ydoc, field: YJS_FIELD }),
+      CollaborationCaret.configure({
+        provider: props.collab.provider,
+        user: { name: props.collab.user.name, color: props.collab.user.color },
+      }),
+    ]
+  : []
+
 const editor = useEditor({
-  content: props.externalContent ? undefined : props.page.Content,
+  content: props.collab ? undefined : props.page.Content,
   editable: props.editable,
   extensions: buildTextExtensions({
     ctx,
     pages: () => store.pages.filter(p => p.ID !== props.page.ID),
     script: props.script,
     placeholder: props.placeholder,
-    collaboration: props.externalContent,
-    extra: props.extensions,
+    collaboration: !!props.collab,
+    extra: [...collabExtensions, ...props.extensions],
   }),
   editorProps: {
     handlePaste: (_view, event) => handleFiles(event.clipboardData?.files),

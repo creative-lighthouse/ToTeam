@@ -14,6 +14,7 @@ use App\Text\TextPage;
 use App\Text\TextPageVersion;
 use App\Text\TextProtocolAttendee;
 use App\Text\TextProtocol;
+use App\Text\TextCollab;
 use App\Text\Export\TextExporter;
 use App\Text\Import\TextImporter;
 use App\Calendar\Appointment;
@@ -222,6 +223,8 @@ class TextApiController extends ApiController
             'RestrictedByAncestor' => $page->ParentID ? $access->isRestrictedInPath((int) $page->ParentID) : false,
             'Trashed'              => $page->isTrashed(),
             'ExportFormats'        => TextExporter::formatsFor($page),
+            // Echtzeit (Hocuspocus): null, wenn nicht eingerichtet
+            'Collab'               => TextCollab::apiInfo($page, $access->member),
             'CanEdit'              => $editable,
             'CanDelete'            => $editable,
             'TypeData'             => (object) $page->pageType()->apiData($page, $access),
@@ -430,6 +433,10 @@ class TextApiController extends ApiController
         }
         if (array_key_exists('Content', $body)) {
             $page->setContentDoc($body['Content']);
+            // Inhalt kam am Echtzeit-Dienst vorbei: dessen Stand ist veraltet
+            if ($page->Content !== $before[1]) {
+                TextCollab::reset($page);
+            }
         }
         if ($error = $page->pageType()->applyBody($page, $body, $access)) {
             return $this->errorResponse($error, 400);
@@ -571,6 +578,7 @@ class TextApiController extends ApiController
         $page->Type = $type;
         // Neu bereinigen: Rollen/Regieanweisungen gibt es nur im Skript
         $page->setContentDoc($page->contentDoc());
+        TextCollab::reset($page);
         $page->Version = (int) $page->Version + 1;
         $page->LastEditedByID = $member->ID;
         if ($error = $this->writePage($page)) {
@@ -866,6 +874,7 @@ class TextApiController extends ApiController
         $page->Title = $version->Title ?: $page->Title;
         // Erneut bereinigen: Rollen/Bilder könnten inzwischen gelöscht sein
         $page->setContentDoc((string) $version->Content);
+        TextCollab::reset($page);
         $page->Version = (int) $page->Version + 1;
         $page->LastEditedByID = $member->ID;
         $page->write();

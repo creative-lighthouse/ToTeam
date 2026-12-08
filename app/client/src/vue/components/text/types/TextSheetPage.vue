@@ -170,6 +170,8 @@ import { evaluateSheet, formatValue, isFormulaError } from '@utils/sheetFormula'
 const props = defineProps({
   page: { type: Object, required: true },
   mode: { type: String, default: 'view' },
+  // Tabellen laufen (noch) nicht live über Yjs — nur Anwesenheit (in TextPageView)
+  collab: { type: Object, default: null },
 })
 const emit = defineEmits(['change'])
 

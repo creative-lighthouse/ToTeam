@@ -11,8 +11,9 @@
 
     <TextEditor
       ref="editor"
-      :key="page.ID"
+      :key="`${page.ID}-${collab?.generation ?? 'rest'}`"
       :page="page"
+      :collab="collab"
       :editable="page.CanEdit && mode === 'edit'"
       @change="doc => $emit('change', doc)"
     />
@@ -31,6 +32,8 @@ import TextAppointmentPickerModal from '@components/text/protocol/TextAppointmen
 defineProps({
   page: { type: Object, required: true },
   mode: { type: String, default: 'view' },
+  // Echtzeit: { ydoc, provider, user, generation } oder null
+  collab: { type: Object, default: null },
 })
 defineEmits(['change'])
 

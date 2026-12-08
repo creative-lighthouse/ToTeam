@@ -47,6 +47,7 @@ use SilverStripe\Security\Member;
  * @property int $TrashRootID
  * @property ?string $ProtocolDate
  * @property ?string $ProtocolSyncedAt
+ * @property ?string $YjsState
  * @property int $AppointmentID
  * @method Appointment Appointment()
  * @method DataList|TextProtocolAttendee[] ProtocolAttendees()
@@ -94,6 +95,8 @@ class TextPage extends DataObject
         // Protokoll: Datum der Sitzung und wann zuletzt "Aus Zusagen übernehmen" lief
         'ProtocolDate'     => 'Date',
         'ProtocolSyncedAt' => 'Datetime',
+        // Echtzeit-Bearbeitung: Yjs-Stand (base64), gepflegt von Hocuspocus (TextCollab)
+        'YjsState'         => 'Text',
     ];
 
     private static $has_one = [

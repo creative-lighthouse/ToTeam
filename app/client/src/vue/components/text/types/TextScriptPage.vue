@@ -19,8 +19,9 @@
       <div class="skript-detail_main">
         <TextEditor
           ref="editor"
-          :key="page.ID"
+          :key="`${page.ID}-${collab?.generation ?? 'rest'}`"
           :page="page"
+          :collab="collab"
           :editable="page.CanEdit && mode === 'edit'"
           :toolbar="mode === 'edit'"
           script
@@ -54,6 +55,8 @@ const props = defineProps({
   page: { type: Object, required: true },
   // view | edit | focus | learn | roles (Umschalter in TextPageView)
   mode: { type: String, default: 'view' },
+  // Echtzeit: { ydoc, provider, user, generation } oder null
+  collab: { type: Object, default: null },
 })
 const emit = defineEmits(['change'])
 

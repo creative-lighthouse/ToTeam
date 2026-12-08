@@ -229,3 +229,36 @@
         content: none;
     }
 }
+
+// Cursor und Auswahl der anderen (TipTap CollaborationCaret)
+.text-content .ProseMirror {
+    .collaboration-carets__caret {
+        position: relative;
+        margin-left: -1px;
+        margin-right: -1px;
+        border-left: 1px solid;
+        border-right: 1px solid;
+        word-break: normal;
+        pointer-events: none;
+    }
+
+    .collaboration-carets__label {
+        position: absolute;
+        top: -1.35em;
+        left: -1px;
+        padding: 0.05rem 0.35rem;
+        border-radius: 3px 3px 3px 0;
+        color: #fff;
+        font-size: 0.7rem;
+        font-style: normal;
+        font-weight: 600;
+        line-height: normal;
+        white-space: nowrap;
+        user-select: none;
+    }
+
+    .collaboration-carets__selection {
+        // Farbe setzt die Erweiterung inline (Personenfarbe mit Transparenz)
+        border-radius: 2px;
+    }
+}

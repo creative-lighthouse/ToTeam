@@ -18,7 +18,8 @@
         <span v-if="page.VisibleForRoleIDs?.length || page.RestrictedByAncestor" class="text-page_badge" :title="visibilityTitle">
           <LockIcon :size="12" /> Eingeschränkt
         </span>
-        <span v-if="page.CanEdit && saveLabel" class="text-page_save" :class="`text-page_save--${autosave.state.value}`">{{ saveLabel }}</span>
+        <span v-if="page.CanEdit && saveLabel" class="text-page_save" :class="`text-page_save--${saveState}`">{{ saveLabel }}</span>
+        <TextPresence :users="collab.users.value" />
         <TextModeToggle v-model="mode" :modes="modes" />
         <button
           v-if="page.ExportFormats?.length"
@@ -109,6 +110,7 @@
       ref="body"
       :page="page"
       :mode="mode"
+      :collab="collabContext"
       @change="onContentChange"
     />
 
@@ -143,6 +145,8 @@ import AppButton from '@components/ui/AppButton.vue'
 import AppModalMenu from '@components/ui/AppModalMenu.vue'
 import TextPageIcon from '@components/text/TextPageIcon.vue'
 import TextModeToggle from '@components/text/TextModeToggle.vue'
+import TextPresence from '@components/text/TextPresence.vue'
+import { useTextCollab } from '@utils/textEditor/useTextCollab'
 import TextVisibilityModal from '@components/text/TextVisibilityModal.vue'
 import TextVersionsModal from '@components/text/TextVersionsModal.vue'
 import TextDocumentPage from '@components/text/types/TextDocumentPage.vue'
@@ -186,11 +190,19 @@ const modes = computed(() => [
   props.page.Type === 'script' && props.page.TypeData?.CanManageRoles && { key: 'roles', label: 'Rollen', icon: UsersIcon },
 ].filter(Boolean))
 
+// Echtzeit (Hocuspocus): Inhalt live über Yjs, Anwesenheit für alle Seitentypen
+const collab = useTextCollab(() => props.page.Collab, () => mode.value)
+const collabContext = computed(() => (collab.live.value && collab.ydoc.value
+  ? { ydoc: collab.ydoc.value, provider: collab.provider.value, user: props.page.Collab.user, generation: collab.generation.value }
+  : null))
+
 const autosave = usePageAutosave(() => store.currentPage, {
   onRemoteChange: fresh => {
     title.value = fresh.Title
-    body.value?.setContent(fresh.Content)
+    if (!collab.live.value) body.value?.setContent(fresh.Content)
   },
+  // Live: der Inhalt läuft über Yjs — Titel/Icon ohne Versionsprüfung speichern
+  checkVersion: () => !collab.live.value,
 })
 
 // Beim Verlassen des Bearbeiten-Modus sofort speichern
@@ -199,11 +211,12 @@ watch(mode, (next, previous) => {
 })
 
 onMounted(() => {
-  if (props.page.CanEdit) autosave.startPolling()
+  // Live gibt es keine Konflikte beim Inhalt — dann nicht nach fremden Speicherständen fragen
+  if (props.page.CanEdit && !collab.live.value) autosave.startPolling()
 })
 
 function onContentChange(doc) {
-  if (!props.page.CanEdit) return
+  if (!props.page.CanEdit || collab.live.value) return
   autosave.queue({ Content: doc })
 }
 
@@ -239,7 +252,8 @@ function takeTheirs() {
 function onRestored(restored) {
   Object.assign(props.page, restored)
   title.value = restored.Title
-  body.value?.setContent(restored.Content)
+  // Live kommt der wiederhergestellte Stand über Hocuspocus (Reset → frisches Y.Doc)
+  if (!collab.live.value) body.value?.setContent(restored.Content)
 }
 
 const dateFormat = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
@@ -249,14 +263,23 @@ const editedText = computed(() => {
   return who ? `Zuletzt bearbeitet von ${who}, ${when}` : when ? `Zuletzt bearbeitet ${when}` : ''
 })
 
+// Live: Verbindungsstatus statt Speicherstand (Titel/Icon speichern trotzdem per REST)
+const saveState = computed(() => {
+  if (!collab.live.value || ['pending', 'saving', 'error'].includes(autosave.state.value)) return autosave.state.value
+  return { connected: collab.synced.value ? 'live' : 'connecting', connecting: 'connecting', disconnected: 'offline', denied: 'error' }[collab.status.value] || 'connecting'
+})
+
 const saveLabel = computed(() => ({
   idle: '',
   pending: 'Ungespeichert…',
   saving: 'Speichert…',
   saved: 'Gespeichert',
-  error: 'Nicht gespeichert',
+  error: collab.status.value === 'denied' ? 'Kein Zugriff' : 'Nicht gespeichert',
   conflict: 'Konflikt',
-}[autosave.state.value]))
+  live: 'Live',
+  connecting: 'Verbinde…',
+  offline: 'Offline – wird nachgeholt',
+}[saveState.value]))
 
 const visibilityTitle = computed(() => {
   const names = store.roles.filter(r => props.page.VisibleForRoleIDs?.includes(r.ID)).map(r => r.Title)
