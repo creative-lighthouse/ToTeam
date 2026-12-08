@@ -145,3 +145,72 @@
     display: flex;
     gap: 0.4rem;
 }
+
+.text-import-modal_body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    text-align: left;
+}
+
+.text-import-modal_target,
+.text-import-modal_done {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    font-weight: 600;
+}
+
+.text-import-modal_drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1.5rem 1rem;
+    border: 2px dashed var(--ColorLightGray);
+    border-radius: 0.6rem;
+    text-align: center;
+    cursor: pointer;
+    opacity: 0.85;
+
+    &:hover,
+    &.is-over {
+        border-color: var(--ColorPrimary);
+        opacity: 1;
+    }
+
+    &.has-file {
+        border-style: solid;
+    }
+}
+
+.text-import-modal_formats,
+.text-import-modal_warnings {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+
+    li {
+        display: block;
+
+        svg {
+            vertical-align: -2px;
+            margin-right: 0.3rem;
+        }
+    }
+}
+
+.text-import-modal_warnings li {
+    color: var(--ColorStatusBad);
+}
+
+.text-import-modal_hint {
+    margin: 0;
+    font-size: 0.8rem;
+    opacity: 0.7;
+}

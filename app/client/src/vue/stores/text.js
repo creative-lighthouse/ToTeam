@@ -203,6 +203,17 @@ export const useTextStore = defineStore('text', () => {
     return apiGet(`/text/search?${params}`, false)
   }
 
+  /** Datei importieren (CSV, Markdown, JSON, ZIP) als Seiten unter parentId; lädt danach den Baum */
+  async function importFile(file, parentId = 0) {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('OrganizationID', organizationId.value)
+    form.append('ParentID', parentId || 0)
+    const response = await apiPostForm('/text/import', form)
+    if (response?.success) await fetchIndex(organizationId.value)
+    return response
+  }
+
   /** Bild hochladen; 409 mit `needsStorage`, wenn die Organisation keinen Bunny-Speicher hat */
   async function uploadImage(pageId, file) {
     const form = new FormData()
@@ -297,6 +308,7 @@ export const useTextStore = defineStore('text', () => {
     restoreVersion,
     search,
     uploadImage,
+    importFile,
     refreshImages,
   }
 })

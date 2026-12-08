@@ -85,6 +85,25 @@
     flex-shrink: 0;
 }
 
+.text-page_bar-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border: none;
+    border-radius: 0.4rem;
+    background: none;
+    color: var(--ColorBlack);
+    opacity: 0.75;
+    cursor: pointer;
+
+    &:hover {
+        opacity: 1;
+        background: var(--ColorVeryLightGray);
+    }
+}
+
 .text-page_badge {
     display: inline-flex;
     align-items: center;

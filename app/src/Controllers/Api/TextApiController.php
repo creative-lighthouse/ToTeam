@@ -14,6 +14,8 @@ use App\Text\TextPage;
 use App\Text\TextPageVersion;
 use App\Text\TextProtocolAttendee;
 use App\Text\TextProtocol;
+use App\Text\Export\TextExporter;
+use App\Text\Import\TextImporter;
 use App\Calendar\Appointment;
 use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Control\HTTPResponse;
@@ -39,6 +41,8 @@ class TextApiController extends ApiController
         'update',
         'move',
         'convert',
+        'export',
+        'import',
         'visibility',
         'remove',
         'trash',
@@ -217,6 +221,7 @@ class TextApiController extends ApiController
             'VisibleForRoleIDs'    => array_map('intval', $page->VisibleForRoles()->column('ID')),
             'RestrictedByAncestor' => $page->ParentID ? $access->isRestrictedInPath((int) $page->ParentID) : false,
             'Trashed'              => $page->isTrashed(),
+            'ExportFormats'        => TextExporter::formatsFor($page),
             'CanEdit'              => $editable,
             'CanDelete'            => $editable,
             'TypeData'             => (object) $page->pageType()->apiData($page, $access),
@@ -577,6 +582,81 @@ class TextApiController extends ApiController
             ['page' => $this->formatPage($page, $access)],
             'Umgewandelt in ' . $newType->label()
         );
+    }
+
+    /**
+     * GET /api/v1/text/export/$ID?format=pdf|md|json|csv|xlsx[&children=1] —
+     * Seite (optional mit allen sichtbaren Unterseiten) als Datei.
+     */
+    public function export(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member, true);
+        if ($error) {
+            return $error;
+        }
+
+        try {
+            $file = (new TextExporter($access))->export($page, (string) $request->getVar('format'), (bool) $request->getVar('children'));
+        } catch (\InvalidArgumentException $e) {
+            return $this->errorResponse($e->getMessage(), 400);
+        }
+
+        $response = $this->getResponse();
+        $response->setStatusCode(200);
+        $response->addHeader('Content-Type', $file['mime']);
+        $ascii = preg_replace('/[^A-Za-z0-9 ._()-]/', '_', $file['filename']);
+        $response->addHeader('Content-Disposition', 'attachment; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($file['filename']));
+        $response->addHeader('Cache-Control', 'no-store');
+        $response->setBody($file['body']);
+        return $response;
+    }
+
+    /**
+     * POST /api/v1/text/import (multipart: file, OrganizationID, ParentID?) —
+     * CSV, Markdown, JSON (ToTeam) oder ZIP (Docmost, Notion, Markdown-Ordner)
+     * als neue Seiten unter ParentID (0 = oberste Ebene).
+     */
+    public function import(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $access = TextAccess::for($member, (int) $request->postVar('OrganizationID'));
+        if (!$access || !$access->canEdit) {
+            return $this->errorResponse('Keine Berechtigung für diese Organisation', 403);
+        }
+        $parentID = (int) $request->postVar('ParentID');
+        if ($parentID) {
+            $parent = TextPage::get()->byID($parentID);
+            if (!$parent || (int) $parent->OrganizationID !== (int) $access->org->ID || $parent->isTrashed() || !$access->canEditPage($parent)) {
+                return $this->errorResponse('Übergeordnete Seite nicht gefunden', 404);
+            }
+        }
+
+        $file = $_FILES['file'] ?? null;
+        if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
+            $tooBig = $file && in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
+            return $this->errorResponse($tooBig ? 'Die Datei ist zu groß für den Upload.' : 'Bitte eine Datei auswählen.', 400);
+        }
+
+        try {
+            $result = (new TextImporter($access, $member, $parentID))->import($file['tmp_name'], (string) $file['name']);
+        } catch (\InvalidArgumentException $e) {
+            return $this->errorResponse($e->getMessage(), 400);
+        } finally {
+            @unlink($file['tmp_name']);
+        }
+
+        return $this->successResponse($result, sprintf('%d Seite%s importiert', $result['created'], $result['created'] === 1 ? '' : 'n'));
     }
 
     /** PUT /api/v1/text/visibility/$ID {RoleIDs: int[]} — leer = alle Mitglieder */

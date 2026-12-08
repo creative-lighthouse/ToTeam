@@ -29,14 +29,22 @@
       <template v-else>
         <div class="text-sidebar_section">
           <span class="text-sidebar_section-title">Seiten</span>
-          <button
-            v-if="store.organization?.CanEdit"
-            type="button"
-            class="text-sidebar_section-add"
-            aria-label="Neue Seite"
-            title="Neue Seite"
-            @click="createPage($event.currentTarget, 0)"
-          ><PlusIcon :size="14" /></button>
+          <span v-if="store.organization?.CanEdit" class="text-sidebar_section-actions">
+            <button
+              type="button"
+              class="text-sidebar_section-add"
+              aria-label="Importieren"
+              title="Importieren (CSV, Markdown, Docmost, Notion, JSON)"
+              @click="importModal?.open(0)"
+            ><UploadIcon :size="14" /></button>
+            <button
+              type="button"
+              class="text-sidebar_section-add"
+              aria-label="Neue Seite"
+              title="Neue Seite"
+              @click="createPage($event.currentTarget, 0)"
+            ><PlusIcon :size="14" /></button>
+          </span>
         </div>
         <TextTree :active-id="store.currentPage?.ID ?? null" @navigate="sidebarOpen = false" />
       </template>
@@ -59,6 +67,7 @@
         :page="store.currentPage"
         :initial-mode="newPageId === store.currentPage.ID || route.query.edit === '1' ? 'edit' : 'view'"
         @create-child="(anchor) => createPage(anchor, store.currentPage.ID)"
+        @import="id => importModal?.open(id)"
       />
       <div v-else-if="!store.loading && !store.organizations.length" class="text-main_info">
         <p>Keine deiner Organisationen nutzt das Text-Totem.</p>
@@ -82,13 +91,14 @@
 
     <ContextMenu ref="typeMenu" />
     <TextTrashModal ref="trashModal" />
+    <TextImportModal ref="importModal" />
   </div>
 </template>
 
 <script setup>
 import { ref, watch, provide, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { PlusIcon, Trash2Icon, PanelLeftIcon, SearchIcon } from '@lucide/vue'
+import { PlusIcon, Trash2Icon, PanelLeftIcon, SearchIcon, UploadIcon } from '@lucide/vue'
 import { useTextStore } from '@stores/text'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import { PAGE_TYPES, pageIcon } from '@utils/textIcons'
@@ -99,6 +109,7 @@ import TextOrgSwitcher from '@components/text/TextOrgSwitcher.vue'
 import TextPageIcon from '@components/text/TextPageIcon.vue'
 import TextPageView from '@components/text/TextPageView.vue'
 import TextTrashModal from '@components/text/TextTrashModal.vue'
+import TextImportModal from '@components/text/TextImportModal.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -108,6 +119,7 @@ pageHeaderStore.setHeader('Texte')
 
 const typeMenu = ref(null)
 const trashModal = ref(null)
+const importModal = ref(null)
 const sidebarOpen = ref(false)
 const pageLoading = ref(false)
 const pageError = ref(null)

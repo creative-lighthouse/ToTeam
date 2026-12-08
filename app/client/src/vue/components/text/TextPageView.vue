@@ -20,7 +20,24 @@
         </span>
         <span v-if="page.CanEdit && saveLabel" class="text-page_save" :class="`text-page_save--${autosave.state.value}`">{{ saveLabel }}</span>
         <TextModeToggle v-model="mode" :modes="modes" />
+        <button
+          v-if="page.ExportFormats?.length"
+          type="button"
+          class="text-page_bar-btn"
+          title="Exportieren"
+          aria-label="Exportieren"
+          @click="openExport($event.currentTarget)"
+        ><DownloadIcon :size="17" /></button>
+        <button
+          v-if="page.CanEdit"
+          type="button"
+          class="text-page_bar-btn"
+          title="Importieren (als Unterseiten)"
+          aria-label="Importieren"
+          @click="$emit('import', page.ID)"
+        ><UploadIcon :size="17" /></button>
         <AppModalMenu label="Seitenaktionen" :items="menuItems" />
+        <ContextMenu ref="exportMenu" />
       </div>
     </header>
 
@@ -115,7 +132,9 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
-import { LockIcon, EyeIcon, PencilIcon, CrosshairIcon, GraduationCapIcon, UsersIcon } from '@lucide/vue'
+import { LockIcon, EyeIcon, PencilIcon, CrosshairIcon, GraduationCapIcon, UsersIcon, DownloadIcon, UploadIcon, FileTextIcon, FileDownIcon, FileJsonIcon, SheetIcon, FileCodeIcon } from '@lucide/vue'
+import { apiDownload } from '@utils/api'
+import ContextMenu from '@components/ui/ContextMenu.vue'
 import { useTextStore } from '@stores/text'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import { usePageAutosave } from '@utils/textEditor/usePageAutosave'
@@ -135,7 +154,7 @@ const props = defineProps({
   // 'view' (Standard) oder 'edit' (frisch angelegte Seite)
   initialMode: { type: String, default: 'view' },
 })
-const emit = defineEmits(['create-child'])
+const emit = defineEmits(['create-child', 'import'])
 
 // Seitentypen → Komponente (neue Typen hier und in TextPage::$page_types eintragen)
 const TYPE_COMPONENTS = {
@@ -272,6 +291,43 @@ async function convert(type) {
     return
   }
   mode.value = 'view'
+}
+
+// ── Export ──────────────────────────────────────────────────────────
+const exportMenu = ref(null)
+const EXPORT_LABELS = {
+  pdf: { label: 'PDF', icon: FileDownIcon, ext: 'pdf' },
+  md: { label: 'Markdown', icon: FileTextIcon, ext: 'md' },
+  json: { label: 'JSON', icon: FileJsonIcon, ext: 'json' },
+  csv: { label: 'CSV', icon: FileCodeIcon, ext: 'csv' },
+  xlsx: { label: 'Excel (XLSX)', icon: SheetIcon, ext: 'xlsx' },
+}
+
+function fileName(ext) {
+  const base = (props.page.Title || 'Seite').replace(/[\\/:*?"<>|]+/g, '').trim() || 'Seite'
+  return `${base}.${ext}`
+}
+
+async function download(format, children = false) {
+  await autosave.flush()
+  // Markdown mit Unterseiten oder Bildern kommt als ZIP
+  const zip = format === 'md' && (children || Object.keys(props.page.Images || {}).length)
+  try {
+    await apiDownload(`/text/export/${props.page.ID}?format=${format}${children ? '&children=1' : ''}`, fileName(zip ? 'zip' : EXPORT_LABELS[format].ext))
+  } catch (err) {
+    alert('Export fehlgeschlagen: ' + err.message)
+  }
+}
+
+function openExport(anchor) {
+  const formats = props.page.ExportFormats || []
+  const items = formats.map(f => ({ label: EXPORT_LABELS[f].label, icon: EXPORT_LABELS[f].icon, onClick: () => download(f) }))
+  if (props.page.Children?.length) {
+    for (const f of formats.filter(f => ['pdf', 'md', 'json'].includes(f))) {
+      items.push({ label: `${EXPORT_LABELS[f].label} mit Unterseiten`, icon: EXPORT_LABELS[f].icon, onClick: () => download(f, true) })
+    }
+  }
+  exportMenu.value?.open({ anchor }, items)
 }
 
 async function trash() {
