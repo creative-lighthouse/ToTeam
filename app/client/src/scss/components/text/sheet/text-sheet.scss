@@ -337,6 +337,11 @@ body.theme--dark .sheet-grid_rowhead {
         color: var(--ColorStatusBad);
     }
 
+    // Fundstelle aus der Suche
+    &.is-flash {
+        animation: text-find-flash 3s ease-out;
+    }
+
     &.is-selected {
         background-image: linear-gradient(var(--SheetSelectFill), var(--SheetSelectFill));
     }

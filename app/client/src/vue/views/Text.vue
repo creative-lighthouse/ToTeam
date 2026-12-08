@@ -1,53 +1,37 @@
 <template>
   <div class="section section--TextPage" :class="{ 'text-layout--sidebar-open': sidebarOpen }">
     <aside class="text-sidebar no-print" aria-label="Seiten">
-      <TextOrgSwitcher @change="switchOrganization" />
-
-      <label class="text-sidebar_search">
-        <SearchIcon :size="14" aria-hidden="true" />
-        <input v-model="query" type="search" placeholder="Suchen" aria-label="Seiten durchsuchen" />
-      </label>
-
-      <div v-if="query.trim()" class="text-sidebar_results">
-        <p v-if="searching" class="text-sidebar_hint">Suche…</p>
-        <p v-else-if="!results.length" class="text-sidebar_hint">Keine Treffer.</p>
-        <router-link
-          v-for="result in results"
-          :key="result.ID"
-          :to="`/text/${result.Hash}`"
-          class="text-sidebar_result"
-          @click="sidebarOpen = false"
-        >
-          <span class="text-sidebar_result-title">
-            <TextPageIcon :icon="result.Icon" :type="result.Type" :size="14" /> {{ result.Title }}
-          </span>
-          <span v-if="result.Path" class="text-sidebar_result-path">{{ result.Path }}</span>
-          <span v-if="result.Snippet" class="text-sidebar_result-snippet">{{ result.Snippet }}</span>
-        </router-link>
+      <div class="text-sidebar_top">
+        <TextOrgSwitcher @change="switchOrganization" />
+        <button
+          type="button"
+          class="text-sidebar_search-btn"
+          aria-label="Suchen"
+          title="Suchen (Strg+K)"
+          @click="searchModal?.open()"
+        ><SearchIcon :size="16" /></button>
       </div>
 
-      <template v-else>
-        <div class="text-sidebar_section">
-          <span class="text-sidebar_section-title">Seiten</span>
-          <span v-if="store.organization?.CanEdit" class="text-sidebar_section-actions">
-            <button
-              type="button"
-              class="text-sidebar_section-add"
-              aria-label="Importieren"
-              title="Importieren (CSV, Markdown, Docmost, Notion, JSON)"
-              @click="importModal?.open(0)"
-            ><UploadIcon :size="14" /></button>
-            <button
-              type="button"
-              class="text-sidebar_section-add"
-              aria-label="Neue Seite"
-              title="Neue Seite"
-              @click="createPage($event.currentTarget, 0)"
-            ><PlusIcon :size="14" /></button>
-          </span>
-        </div>
-        <TextTree :active-id="store.currentPage?.ID ?? null" @navigate="sidebarOpen = false" />
-      </template>
+      <div class="text-sidebar_section">
+        <span class="text-sidebar_section-title">Seiten</span>
+        <span v-if="store.organization?.CanEdit" class="text-sidebar_section-actions">
+          <button
+            type="button"
+            class="text-sidebar_section-add"
+            aria-label="Importieren"
+            title="Importieren (CSV, Markdown, Docmost, Notion, JSON)"
+            @click="importModal?.open(0)"
+          ><UploadIcon :size="14" /></button>
+          <button
+            type="button"
+            class="text-sidebar_section-add"
+            aria-label="Neue Seite"
+            title="Neue Seite"
+            @click="createPage($event.currentTarget, 0)"
+          ><PlusIcon :size="14" /></button>
+        </span>
+      </div>
+      <TextTree :active-id="store.currentPage?.ID ?? null" @navigate="sidebarOpen = false" />
 
       <button v-if="store.organization?.CanEdit" type="button" class="text-sidebar_link" @click="trashModal?.open()">
         <Trash2Icon :size="14" /> Papierkorb
@@ -92,11 +76,12 @@
     <ContextMenu ref="typeMenu" />
     <TextTrashModal ref="trashModal" />
     <TextImportModal ref="importModal" />
+    <TextSearchModal ref="searchModal" />
   </div>
 </template>
 
 <script setup>
-import { ref, watch, provide, onMounted } from 'vue'
+import { ref, watch, provide, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { PlusIcon, Trash2Icon, PanelLeftIcon, SearchIcon, UploadIcon } from '@lucide/vue'
 import { useTextStore } from '@stores/text'
@@ -110,6 +95,7 @@ import TextPageIcon from '@components/text/TextPageIcon.vue'
 import TextPageView from '@components/text/TextPageView.vue'
 import TextTrashModal from '@components/text/TextTrashModal.vue'
 import TextImportModal from '@components/text/TextImportModal.vue'
+import TextSearchModal from '@components/text/TextSearchModal.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -120,6 +106,7 @@ pageHeaderStore.setHeader('Texte')
 const typeMenu = ref(null)
 const trashModal = ref(null)
 const importModal = ref(null)
+const searchModal = ref(null)
 const sidebarOpen = ref(false)
 const pageLoading = ref(false)
 const pageError = ref(null)
@@ -181,27 +168,15 @@ function createPage(anchor, parentId = 0) {
 }
 provide('textCreatePage', createPage)
 
-// ── Suche (Volltext über alle Seiten der Organisation) ──────────────────────
-const query = ref('')
-const results = ref([])
-const searching = ref(false)
-let searchTimer = null
-watch(query, value => {
-  clearTimeout(searchTimer)
-  if (!value.trim()) {
-    results.value = []
-    return
+// Strg+K / ⌘K öffnet die Suche (wie in Notion & Co.)
+function onKeydown(event) {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    searchModal.value?.open()
   }
-  searching.value = true
-  searchTimer = setTimeout(async () => {
-    try {
-      const response = await store.search(value.trim(), store.organizationId)
-      if (query.value === value) results.value = response.results || []
-    } finally {
-      searching.value = false
-    }
-  }, 250)
-})
+}
+window.addEventListener('keydown', onKeydown)
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 onMounted(async () => {
   if (!route.params.hash) {

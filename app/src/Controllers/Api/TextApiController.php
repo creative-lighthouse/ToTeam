@@ -952,7 +952,7 @@ class TextApiController extends ApiController
             }
             $results[] = $page->toTreeApi($access) + [
                 'OrganizationID' => (int) $page->OrganizationID,
-                'Snippet'        => $this->snippet((string) $page->PlainText, $words),
+                'Matches'        => self::matches((string) $page->PlainText, $words),
                 'Path'           => implode(' / ', array_map(fn ($p) => $p->Title, $page->ancestors())),
             ];
             if (count($results) >= 50) {
@@ -963,20 +963,81 @@ class TextApiController extends ApiController
         return $this->jsonResponse(['results' => $results]);
     }
 
-    /** Textausschnitt um den ersten Treffer */
-    private function snippet(string $text, array $words): string
+    /**
+     * Fundstellen im Suchtext einer Seite: Ausschnitte (je bis zu ±70 Zeichen,
+     * überlappende zusammengefasst, höchstens MAX_MATCHES) als Teile
+     * [{text, hit}] — das Frontend markiert `hit`-Teile, ohne HTML einzusetzen.
+     * `term` + `occurrence` (0-basiert, Groß-/Kleinschreibung egal) sagen dem
+     * Editor, welches Vorkommen er anspringen soll (siehe utils/textEditor/findInDoc.js).
+     *
+     * @param string[] $words kleingeschriebene Suchwörter
+     * @return array{count: int, snippets: array<int, array{parts: array, term: string, occurrence: int}>}
+     */
+    public static function matches(string $text, array $words, int $max = 6): array
     {
-        $text = preg_replace('/\s+/u', ' ', $text) ?? '';
-        $pos = false;
+        $words = array_values(array_filter(array_map(fn ($w) => trim(preg_replace('/[+\-><()~*"@]+/u', ' ', $w) ?? ''), $words)));
+        $lower = mb_strtolower($text);
+        $hits = [];
         foreach ($words as $word) {
-            $pos = mb_stripos($text, $word);
-            if ($pos !== false) {
-                break;
+            $offset = 0;
+            $n = 0;
+            while (($pos = mb_strpos($lower, $word, $offset)) !== false) {
+                $hits[] = ['start' => $pos, 'end' => $pos + mb_strlen($word), 'term' => $word, 'occurrence' => $n++];
+                $offset = $pos + max(1, mb_strlen($word));
+                if (count($hits) > 500) {
+                    break 2;
+                }
             }
         }
-        $start = max(0, ($pos ?: 0) - 60);
-        $snippet = mb_substr($text, $start, 180);
-        return ($start > 0 ? '…' : '') . $snippet . (mb_strlen($text) > $start + 180 ? '…' : '');
+        usort($hits, fn ($a, $b) => $a['start'] <=> $b['start']);
+
+        // Fenster um die Treffer, überlappende zusammenfassen
+        $windows = [];
+        foreach ($hits as $hit) {
+            $from = max(0, $hit['start'] - 70);
+            $to = min(mb_strlen($text), $hit['end'] + 70);
+            $last = count($windows) - 1;
+            if ($last >= 0 && $from <= $windows[$last]['to']) {
+                $windows[$last]['to'] = max($windows[$last]['to'], $to);
+                $windows[$last]['hits'][] = $hit;
+            } else {
+                $windows[] = ['from' => $from, 'to' => $to, 'hits' => [$hit]];
+            }
+        }
+
+        $snippets = [];
+        foreach (array_slice($windows, 0, $max) as $window) {
+            $parts = [];
+            $cursor = $window['from'];
+            foreach ($window['hits'] as $hit) {
+                if ($hit['start'] < $cursor) {
+                    continue; // überlappende Treffer verschiedener Wörter
+                }
+                if ($hit['start'] > $cursor) {
+                    $parts[] = ['text' => mb_substr($text, $cursor, $hit['start'] - $cursor), 'hit' => false];
+                }
+                $parts[] = ['text' => mb_substr($text, $hit['start'], $hit['end'] - $hit['start']), 'hit' => true];
+                $cursor = $hit['end'];
+            }
+            if ($cursor < $window['to']) {
+                $parts[] = ['text' => mb_substr($text, $cursor, $window['to'] - $cursor), 'hit' => false];
+            }
+            // Leerraum glätten, Anfang/Ende kennzeichnen
+            foreach ($parts as &$part) {
+                $part['text'] = preg_replace('/\s+/u', ' ', $part['text']) ?? $part['text'];
+            }
+            unset($part);
+            if ($window['from'] > 0) {
+                $parts[0]['text'] = '…' . ltrim($parts[0]['text']);
+            }
+            if ($window['to'] < mb_strlen($text)) {
+                $parts[count($parts) - 1]['text'] = rtrim($parts[count($parts) - 1]['text']) . '…';
+            }
+            $first = $window['hits'][0];
+            $snippets[] = ['parts' => $parts, 'term' => $first['term'], 'occurrence' => $first['occurrence']];
+        }
+
+        return ['count' => count($hits), 'snippets' => $snippets];
     }
 
     // ── Bilder ──────────────────────────────────────────────────────────

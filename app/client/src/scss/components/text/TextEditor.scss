@@ -262,3 +262,14 @@
         border-radius: 2px;
     }
 }
+
+// Fundstelle aus der Suche: kurz aufleuchten (findInDoc.js)
+.text-find-flash {
+    border-radius: 0.2em;
+    animation: text-find-flash 3s ease-out;
+}
+
+@keyframes text-find-flash {
+    0%, 60% { background: var(--ColorStatusWarning); box-shadow: 0 0 0 3px var(--ColorStatusWarning); }
+    100% { background: transparent; box-shadow: none; }
+}

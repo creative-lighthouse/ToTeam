@@ -2,6 +2,7 @@ import { Placeholder } from '@tiptap/extensions'
 import { textSchemaExtensions } from '@shared/textSchema'
 import { TextImage, PageLink, Callout } from '@utils/textEditor/nodes'
 import { SlashCommand, PageLinkSuggestion } from '@utils/textEditor/suggestions'
+import { FindFlash } from '@utils/textEditor/findInDoc'
 import {
   ScriptParagraphNode,
   ScriptHeadingNode,
@@ -35,6 +36,7 @@ export function buildTextExtensions({ ctx = {}, pages = () => [], script = false
     Placeholder.configure({ placeholder, includeChildren: false }),
     SlashCommand.configure({ ctx }),
     PageLinkSuggestion.configure({ pages }),
+    FindFlash,
     ...extra,
   ]
 }
