@@ -295,6 +295,20 @@ class TextPage extends DataObject
         return $version;
     }
 
+    /** dev/build: alte Skripte überführen (idempotent, siehe ScriptMigration) */
+    public function requireDefaultRecords()
+    {
+        parent::requireDefaultRecords();
+        $stats = ScriptMigration::run();
+        if ($stats['scripts'] || $stats['permissions']) {
+            DB::alteration_message(sprintf(
+                'Text-Totem: %d Skripte überführt, %d Rollen-Rechte angepasst',
+                $stats['scripts'],
+                $stats['permissions']
+            ), 'created');
+        }
+    }
+
     // ── Papierkorb ──────────────────────────────────────────────────────
 
     /** Seite samt Unterseiten (die noch nicht im Papierkorb sind) in den Papierkorb */

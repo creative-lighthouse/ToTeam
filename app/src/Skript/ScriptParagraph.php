@@ -7,9 +7,10 @@ use SilverStripe\ORM\DataObject;
 /**
  * Class \App\Skript\ScriptParagraph
  *
- * Ein einzelner nummerierter Absatz eines Skripts. Trägt Rich-Text-Inhalt
- * (auf ein einfaches Tag-Allowlist beschränkt, siehe sanitizeContent()) und
- * kann einer oder mehreren ScriptRole(n) zugeordnet werden.
+ * VERALTET: Absatz eines alten Skripts. Seit dem Text-Totem steht der Inhalt
+ * als TipTap-JSON in der Text-Seite; dieses Modell bleibt nur für die
+ * Migration ({@see \App\Text\ScriptMigration}), die das HTML neu aufbaut
+ * und bereinigt. Wird nirgends mehr ausgegeben.
  *
  * @property ?string $Content
  * @property int $SortOrder

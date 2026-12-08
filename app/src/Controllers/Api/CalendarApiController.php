@@ -1546,7 +1546,7 @@ class CalendarApiController extends ApiController
             $role = $assignment->Role();
             $result[] = array_merge($assignment->toApi(), [
                 'RoleTitle'   => $role->Title,
-                'ScriptTitle' => $role->Script()->Title,
+                'ScriptTitle' => $role->Page()->Title,
             ]);
         }
         // Nach Rolle, dann Uhrzeit (ganztägig zuerst)

@@ -2,9 +2,7 @@
 
 namespace App\Skript;
 
-use App\Teams\OrgEvent;
 use App\Teams\Organization;
-use App\Teams\OrgPermissions;
 use SilverStripe\ORM\DataObject;
 use SilverStripe\Security\Member;
 use SilverStripe\Security\Permission;
@@ -13,13 +11,18 @@ use SilverStripe\Security\PermissionProvider;
 /**
  * Class \App\Skript\Script
  *
+ * VERALTET: Skripte sind seit dem Text-Totem Text-Seiten vom Typ `script`
+ * ({@see \App\Text\TextPage}). Dieses Modell bleibt nur, damit
+ * {@see \App\Text\ScriptMigration} die alten Daten lesen kann; `MigratedPageID`
+ * zeigt auf die neue Seite.
+ *
  * @property ?string $Title
+ * @property int $MigratedPageID
  * @property ?string $Hash
  * @property int $OrganizationID
  * @method \App\Teams\Organization Organization()
  * @method \SilverStripe\ORM\DataList|\App\Skript\ScriptParagraph[] Paragraphs()
  * @method \SilverStripe\ORM\DataList|\App\Skript\ScriptRole[] Roles()
- * @method \SilverStripe\ORM\ManyManyList|\App\Teams\OrgEvent[] Events()
  * @mixin \SilverStripe\Assets\AssetControlExtension
  * @mixin \SilverStripe\Assets\Shortcodes\FileLinkTracking
  * @mixin \SilverStripe\CMS\Model\SiteTreeLinkTracking
@@ -31,6 +34,8 @@ class Script extends DataObject implements PermissionProvider
     private static $db = [
         "Title" => "Varchar(255)",
         "Hash"  => "Varchar(64)",
+        // Seite im Text-Totem, in die das Skript überführt wurde (0 = noch nicht)
+        "MigratedPageID" => "Int",
     ];
 
     private static $has_one = [
@@ -42,17 +47,11 @@ class Script extends DataObject implements PermissionProvider
         "Roles"      => ScriptRole::class,
     ];
 
-    // Ein Skript kann in mehreren Events verwendet werden (z.B. jedes Jahr dasselbe Stück)
-    private static $belongs_many_many = [
-        "Events" => OrgEvent::class . '.Scripts',
-    ];
-
     private static $field_labels = [
         "Title"        => "Titel",
         "Organization" => "Organisation",
         "Paragraphs"   => "Absätze",
         "Roles"        => "Rollen",
-        "Events"       => "Events",
     ];
 
     private static $summary_fields = [
@@ -115,34 +114,5 @@ class Script extends DataObject implements PermissionProvider
     public function canDelete($member = null, $context = [])
     {
         return Permission::checkMember($member, 'DELETE_SCRIPTS');
-    }
-
-    /**
-     * Ob der Nutzer dieses Skript im Frontend überhaupt sehen darf: jedes aktive
-     * Mitglied der zugehörigen Organisation. Unabhängig von den CMS-Permissions
-     * oben, die für den SilverStripe-Admin-Bereich gelten.
-     */
-    public function isViewableBy(Member $member): bool
-    {
-        $org = $this->Organization();
-        return $org && $org->exists() && $member->isActiveMemberOfOrg($org);
-    }
-
-    /**
-     * Ob der Nutzer dieses Skript (Absätze, Rollen, Rollen-Zuweisungen) bearbeiten darf.
-     */
-    public function isEditableBy(Member $member): bool
-    {
-        $org = $this->Organization();
-        return $org && $org->exists() && $member->hasOrgPermission($org, OrgPermissions::SCRIPT_EDIT);
-    }
-
-    /**
-     * Ob der Nutzer dieses Skript löschen darf.
-     */
-    public function isDeletableBy(Member $member): bool
-    {
-        $org = $this->Organization();
-        return $org && $org->exists() && $member->hasOrgPermission($org, OrgPermissions::SCRIPT_EDIT);
     }
 }

@@ -153,8 +153,8 @@ class DashboardApiController extends ApiController
         ]);
         foreach ($assignments as $assignment) {
             $role   = $assignment->Role();
-            $script = $role->Script();
-            if (!$role->exists() || !$script->exists()) {
+            $script = $role->Page();
+            if (!$role->exists() || !$script->exists() || $script->isTrashed()) {
                 continue;
             }
             $myRolesToday[] = [

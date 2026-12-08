@@ -10,6 +10,7 @@ use App\Teams\OrgRole;
 use App\Text\TextAccess;
 use SilverStripe\Control\Director;
 use SilverStripe\Dev\SapphireTest;
+use SilverStripe\ORM\DB;
 use SilverStripe\Security\Member;
 
 /**
@@ -39,6 +40,7 @@ abstract class TextApiTestCase extends SapphireTest
     {
         parent::setUp();
         TextAccess::reset();
+        self::ensureLegacyTables();
 
         $this->org = Organization::create(['Title' => 'Theaterverein']);
         $this->org->write();
@@ -57,6 +59,28 @@ abstract class TextApiTestCase extends SapphireTest
         $other->write();
         $otherAdmin = OrgRole::get()->filter(['OrganizationID' => $other->ID, 'Title' => 'Administrator'])->first();
         $this->outsider = $this->createOrgMember('Otto', 'Außen', $other, $otherAdmin);
+    }
+
+    /**
+     * Alte Skript-Verknüpfungstabelle, wie sie in Datenbanken von vor dem
+     * Text-Totem liegt (für die Migrationstests). CREATE TABLE beendet in MySQL
+     * die Test-Transaktion, daher kurz außerhalb davon anlegen — es ist noch nichts geschrieben.
+     */
+    private static function ensureLegacyTables(): void
+    {
+        if (isset(DB::get_schema()->tableList()['orgevent_scripts'])) {
+            return;
+        }
+        $conn = DB::get_conn();
+        $inTransaction = $conn->transactionDepth() > 0;
+        if ($inTransaction) {
+            $conn->transactionRollback();
+        }
+        DB::query('CREATE TABLE IF NOT EXISTS "OrgEvent_Scripts" ("ID" INT AUTO_INCREMENT PRIMARY KEY, "OrgEventID" INT NOT NULL DEFAULT 0, "ScriptID" INT NOT NULL DEFAULT 0)');
+        DB::get_schema()->tableList(); // Cache auffrischen
+        if ($inTransaction) {
+            $conn->transactionStart();
+        }
     }
 
     protected function createOrgMember(string $firstName, string $surname, Organization $org, OrgRole $role): Member
