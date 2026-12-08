@@ -16,11 +16,11 @@
       <ul v-else class="script-toc_list">
         <li
           v-for="entry in entries"
-          :key="entry.paragraphId"
+          :key="entry.index"
           class="script-toc_item"
           :class="`script-toc_item--level-${entry.level}`"
         >
-          <button type="button" class="script-toc_link" @click="jumpTo(entry.paragraphId)">
+          <button type="button" class="script-toc_link" @click="jumpTo(entry.index)">
             {{ entry.text || '(ohne Titel)' }}
           </button>
         </li>
@@ -51,8 +51,9 @@ function toggle() {
   setCookie(COLLAPSE_COOKIE, collapsed.value ? '1' : '0')
 }
 
-function jumpTo(paragraphId) {
-  const el = document.getElementById(`paragraph-${paragraphId}`)
+// entries: { index, level, text } — index = Position des Blocks im Dokument (data-toc-index der Node-View)
+function jumpTo(index) {
+  const el = document.querySelector(`[data-toc-index="${index}"]`)
   el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 </script>

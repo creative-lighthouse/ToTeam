@@ -5,7 +5,7 @@
     <li v-for="role in roles" :key="role.ID">
       <component
         :is="linkScripts ? 'router-link' : 'div'"
-        :to="linkScripts ? { name: 'SkriptDetail', params: { hash: role.ScriptHash } } : undefined"
+        :to="linkScripts ? { name: 'TextPage', params: { hash: role.ScriptHash } } : undefined"
         class="event-my-role"
       >
         <span class="event-my-role_time">{{ timeLabel(role) }}</span>

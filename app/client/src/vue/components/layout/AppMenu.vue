@@ -132,12 +132,12 @@
                     </router-link>
                 </li>
 
-                <li v-if="authStore.hasTotem('skript')">
-                    <router-link data-secondary-item to="/skript" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Skript' || $route.name === 'SkriptDetail' }" @click="closeAllMenus">
+                <li v-if="authStore.hasTotem('text')">
+                    <router-link data-secondary-item to="/text" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Text' || $route.name === 'TextPage' }" @click="closeAllMenus">
                         <div class="nav_icon">
                             <img :src="skriptTotem" alt="" class="nav_image">
                         </div>
-                        <p class="nav_title">Skript</p>
+                        <p class="nav_title">Texte</p>
                     </router-link>
                 </li>
 

@@ -5,17 +5,17 @@
     verwalten darf, richtet ihn direkt von hier aus ein (dasselbe Formular wie
     im Foto-Totem); alle anderen erfahren, an wen sie sich wenden können.
   -->
-  <AppModal ref="modal" class="board-image-storage-modal" title="Bilder auf dem Board" @close="close">
+  <AppModal ref="modal" class="board-image-storage-modal" :title="title" @close="close">
     <div class="board-image-storage-modal_body">
       <p>
         ToTeam stellt über die normalen Funktionen hinaus keinen eigenen Speicherplatz bereit.
-        Bilder auf Boards landen deshalb – genau wie die Fotos im Foto-Totem – im
+        {{ subject }} landen deshalb – genau wie die Fotos im Foto-Totem – im
         <strong>eigenen Bunny-Speicher eurer Organisation</strong>. Ihr behaltet so die Kontrolle
         über eure Dateien, und die Kosten richten sich nach dem, was ihr tatsächlich nutzt.
       </p>
       <p v-if="storage?.canManage">
         Für <strong>{{ storage.organizationTitle }}</strong> ist noch kein Bunny-Speicher verknüpft.
-        Das Einrichten dauert ein paar Minuten und gilt danach für Boards und Fotos.
+        Das Einrichten dauert ein paar Minuten und gilt danach für Boards, Texte und Fotos.
       </p>
       <p v-else>
         Für <strong>{{ storage?.organizationTitle || 'diese Organisation' }}</strong> ist noch kein
@@ -47,6 +47,9 @@ import PhotoStorageSettingsModal from '@components/photos/PhotoStorageSettingsMo
 const props = defineProps({
   // imageStorage aus maps/view: { configured, canManage, organizationId, organizationTitle }
   storage: { type: Object, default: null },
+  // Auch für Bilder in Text-Seiten genutzt
+  title: { type: String, default: 'Bilder auf dem Board' },
+  subject: { type: String, default: 'Bilder auf Boards' },
 })
 
 const emit = defineEmits(['configured'])

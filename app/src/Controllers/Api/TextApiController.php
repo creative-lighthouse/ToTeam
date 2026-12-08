@@ -5,6 +5,7 @@ namespace App\Controllers\Api;
 use App\Controllers\ApiController;
 use App\Photos\PhotoStorageConfig;
 use App\Teams\Organization;
+use App\Teams\OrgPermissions;
 use App\Teams\OrgRole;
 use App\Text\TextAccess;
 use App\Text\TextContent;
@@ -30,6 +31,7 @@ class TextApiController extends ApiController
     private static $allowed_actions = [
         'index',
         'page',
+        'status',
         'store',
         'update',
         'move',
@@ -76,6 +78,9 @@ class TextApiController extends ApiController
             'CanEdit'        => $access->canEdit,
             'CanManageRoles' => $access->canManageRoles,
             'IsAdmin'        => $access->isAdmin,
+            // Bunny-Speicher für Bilder (PhotoStorageConfig) einrichten
+            'CanManageStorage' => $access->isMember && $access->member->hasOrgPermission($access->org, OrgPermissions::ORG_MANAGE_SETTINGS),
+            'HasStorage'     => (bool) PhotoStorageConfig::forOrganization((int) $access->org->ID)?->isComplete(),
         ];
     }
 
@@ -267,6 +272,28 @@ class TextApiController extends ApiController
             return $error;
         }
         return $this->jsonResponse(['page' => $this->formatPage($page, $access)]);
+    }
+
+    /**
+     * GET /api/v1/text/status/$ID — nur Version und letzte Änderung, damit offene
+     * Editoren günstig merken, dass jemand anderes gespeichert hat.
+     */
+    public function status(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        [$page, , $error] = $this->loadPage($request, $member, true);
+        if ($error) {
+            return $error;
+        }
+        return $this->jsonResponse([
+            'Version'      => (int) $page->Version,
+            'LastEdited'   => $page->LastEdited,
+            'LastEditedBy' => $this->formatMember($page->LastEditedBy()),
+            'Trashed'      => $page->isTrashed(),
+        ]);
     }
 
     /**

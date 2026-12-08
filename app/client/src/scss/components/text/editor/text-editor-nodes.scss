@@ -1,0 +1,193 @@
+@use "../../../base/variables" as *;
+
+// Node-Views des Text-Editors (Bild, Seitenlink, Hinweis) und das Vorschlagsmenü
+.text-image {
+    margin: 1rem 0;
+
+    &--selected .text-image_figure {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 2px;
+    }
+}
+
+.text-image_figure {
+    width: var(--TextImageWidth, 100%);
+    margin: 0 auto;
+    border-radius: 0.4rem;
+}
+
+.text-image_img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 0.4rem;
+}
+
+.text-image_missing {
+    padding: 2rem 1rem;
+    text-align: center;
+    background: var(--ColorVeryLightGray);
+    border-radius: 0.4rem;
+    font-size: 0.9rem;
+    opacity: 0.7;
+}
+
+.text-image_caption {
+    margin-top: 0.3rem;
+    text-align: center;
+    font-size: 0.85rem;
+    opacity: 0.7;
+}
+
+.text-image_toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.25rem;
+    margin-top: 0.4rem;
+}
+
+.text-image_btn {
+    border: 1px solid var(--ColorLightGray);
+    border-radius: 0.3rem;
+    background: var(--ColorWhite);
+    color: var(--ColorBlack);
+    padding: 0.15rem 0.5rem;
+    font-size: 0.8rem;
+    cursor: pointer;
+
+    &--active {
+        border-color: var(--ColorPrimary);
+        color: var(--ColorPrimary);
+    }
+
+    &--danger {
+        color: var(--ColorStatusBad);
+    }
+}
+
+.text-page-link_link {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.2rem;
+    padding: 0 0.3rem;
+    border-radius: 0.3rem;
+    background: var(--ColorVeryLightGray);
+    color: var(--ColorPrimary);
+    text-decoration: none;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.text-page-link--missing .text-page-link_link {
+    color: var(--ColorGray);
+    text-decoration: line-through;
+}
+
+.text-callout {
+    display: flex;
+    gap: 0.6rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+    border-left: 4px solid var(--ColorPrimary);
+    background: var(--ColorVeryLightGray);
+
+    &--warning {
+        border-color: var(--ColorStatusWarning);
+        background: var(--ColorStatusWarningAccent);
+    }
+
+    &--success {
+        border-color: var(--ColorStatusGood);
+        background: var(--ColorStatusGoodAccent);
+    }
+
+    &--danger {
+        border-color: var(--ColorStatusBad);
+        background: var(--ColorStatusBadAccent);
+    }
+}
+
+.text-callout_icon {
+    flex: 0 0 auto;
+    border: none;
+    background: none;
+    padding: 0;
+    font-size: 1.1rem;
+    line-height: 1.5;
+    cursor: pointer;
+}
+
+.text-callout_content {
+    flex: 1;
+    min-width: 0;
+}
+
+.text-suggestion-menu {
+    display: flex;
+    flex-direction: column;
+    width: 17rem;
+    max-height: 20rem;
+    overflow-y: auto;
+    padding: 0.3rem;
+    background: var(--ColorWhite);
+    color: var(--ColorBlack);
+    border: 1px solid var(--ColorLightGray);
+    border-radius: 0.6rem;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+
+.text-suggestion-menu_empty {
+    margin: 0;
+    padding: 0.5rem;
+    opacity: 0.6;
+    font-size: 0.9rem;
+}
+
+.text-suggestion-menu_item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.35rem 0.5rem;
+    border: none;
+    border-radius: 0.4rem;
+    background: none;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &--active {
+        background: var(--ColorVeryLightGray);
+    }
+}
+
+.text-suggestion-menu_icon {
+    flex: 0 0 1.8rem;
+    height: 1.8rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: 0.35rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.text-suggestion-menu_text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.text-suggestion-menu_title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.text-suggestion-menu_hint {
+    font-size: 0.75rem;
+    opacity: 0.6;
+}

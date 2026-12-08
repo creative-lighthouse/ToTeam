@@ -31,8 +31,7 @@ import Money from '@views/Money.vue'
 import MoneyAccountDetail from '@views/MoneyAccountDetail.vue'
 import MoneyBudgetDetail from '@views/MoneyBudgetDetail.vue'
 import MoneyEntryDetail from '@views/MoneyEntryDetail.vue'
-import Skript from '@views/Skript.vue'
-import SkriptDetail from '@views/SkriptDetail.vue'
+import Text from '@views/Text.vue'
 import OrgFeedback from '@views/OrgFeedback.vue'
 import Photos from '@views/Photos.vue'
 import PhotoSlideshow from '@views/PhotoSlideshow.vue'
@@ -243,17 +242,20 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
-    path: '/skript',
-    name: 'Skript',
-    component: Skript,
-    meta: { requiresAuth: true, totem: 'skript' }
+    path: '/text',
+    name: 'Text',
+    component: Text,
+    meta: { requiresAuth: true, totem: 'text' }
   },
   {
-    path: '/skript/:hash',
-    name: 'SkriptDetail',
-    component: SkriptDetail,
-    meta: { requiresAuth: true, totem: 'skript' }
+    path: '/text/:hash',
+    name: 'TextPage',
+    component: Text,
+    meta: { requiresAuth: true, totem: 'text' }
   },
+  // Früheres Skript-Totem: Skripte sind jetzt Text-Seiten mit demselben Hash
+  { path: '/skript', redirect: '/text' },
+  { path: '/skript/:hash', redirect: to => ({ name: 'TextPage', params: { hash: to.params.hash } }) },
   {
     path: '/feedback',
     name: 'OrgFeedback',

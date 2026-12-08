@@ -1,0 +1,171 @@
+@use "../../base/variables" as *;
+
+// Seitenbaum des Text-Totems (TextTree + TextTreeNode)
+.text-tree-panel {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    margin: 0 -0.25rem;
+}
+
+.text-tree-panel_empty {
+    margin: 0;
+    opacity: 0.6;
+    font-size: 0.9rem;
+}
+
+.text-tree-panel_root-drop {
+    margin-top: 0.5rem;
+    padding: 0.5rem;
+    border: 2px dashed var(--ColorLightGray);
+    border-radius: 0.5rem;
+    text-align: center;
+    font-size: 0.85rem;
+    opacity: 0.8;
+
+    &--over {
+        border-color: var(--ColorPrimary);
+        color: var(--ColorPrimary);
+    }
+}
+
+.text-tree {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.text-tree-node {
+    &--dragging > .text-tree-node_row {
+        opacity: 0.4;
+    }
+
+    &--drop-inside > .text-tree-node_row {
+        background: var(--ColorPrimaryLight);
+        outline: 2px solid var(--ColorPrimary);
+    }
+}
+
+.text-tree-node_row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.1rem;
+    padding: 0.15rem 0.25rem 0.15rem calc(0.25rem + var(--TextTreeDepth, 0) * 0.9rem);
+    border-radius: 0.4rem;
+
+    &:hover {
+        background: var(--ColorVeryLightGray);
+
+        .text-tree-node_add,
+        .text-tree-node_handle {
+            opacity: 0.6;
+        }
+    }
+
+    &--active {
+        background: var(--ColorVeryLightGray);
+
+        .text-tree-node_title {
+            font-weight: 600;
+        }
+    }
+
+    &--drop-before::before,
+    &--drop-after::after {
+        content: "";
+        position: absolute;
+        left: 0.25rem;
+        right: 0.25rem;
+        height: 2px;
+        background: var(--ColorPrimary);
+    }
+
+    &--drop-before::before {
+        top: -1px;
+    }
+
+    &--drop-after::after {
+        bottom: -1px;
+    }
+}
+
+.text-tree-node_handle {
+    width: 0.5rem;
+    align-self: stretch;
+    opacity: 0;
+    cursor: grab;
+    touch-action: none;
+    background-image: radial-gradient(currentColor 1px, transparent 1.2px);
+    background-size: 4px 4px;
+
+    @media (pointer: coarse) {
+        opacity: 0.4;
+    }
+}
+
+.text-tree-node_toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    border-radius: 0.25rem;
+    transition: transform 0.15s ease;
+
+    &[aria-expanded="true"] {
+        transform: rotate(90deg);
+    }
+
+    &--empty {
+        visibility: hidden;
+    }
+}
+
+.text-tree-node_link {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.1rem;
+    color: inherit;
+    text-decoration: none;
+}
+
+.text-tree-node_title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.text-tree-node_lock {
+    flex-shrink: 0;
+    opacity: 0.5;
+}
+
+.text-tree-node_add {
+    display: inline-flex;
+    padding: 0.15rem;
+    border: none;
+    border-radius: 0.25rem;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    opacity: 0;
+
+    &:hover,
+    &:focus-visible {
+        opacity: 1;
+        background: var(--ColorLightGray);
+    }
+
+    @media (pointer: coarse) {
+        opacity: 0.5;
+    }
+}

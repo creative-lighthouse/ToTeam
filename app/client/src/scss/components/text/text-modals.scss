@@ -1,0 +1,174 @@
+@use "../../base/variables" as *;
+
+// Modals des Text-Totems (neue Seite, Sichtbarkeit, Versionen, Papierkorb)
+.text-page-create-modal_types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.text-page-create-modal_type {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 0.9rem;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: 0.5rem;
+    background: var(--ColorWhite);
+    color: var(--ColorBlack);
+    cursor: pointer;
+
+    &--active {
+        border-color: var(--ColorPrimary);
+        box-shadow: inset 0 0 0 1px var(--ColorPrimary);
+    }
+}
+
+.text-page-create-modal_type-icon {
+    font-size: 1.2rem;
+}
+
+.text-visibility-modal_note {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.4rem;
+    background: var(--ColorStatusWarningAccent);
+}
+
+.text-visibility-modal_option {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    padding: 0.5rem 0;
+    cursor: pointer;
+
+    span {
+        display: flex;
+        flex-direction: column;
+    }
+
+    small {
+        opacity: 0.7;
+    }
+}
+
+.text-visibility-modal_roles {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding-left: 1.8rem;
+}
+
+.text-visibility-modal_role {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.text-versions-modal {
+    width: min(64rem, 95vw);
+}
+
+.text-versions-modal_layout {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    gap: 1rem;
+    min-height: 50vh;
+
+    @include media(max-medium) {
+        grid-template-columns: 1fr;
+    }
+}
+
+.text-versions-modal_list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 60vh;
+    overflow-y: auto;
+    border-right: 1px solid var(--ColorVeryLightGray);
+}
+
+.text-versions-modal_item {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 0.4rem 0.6rem;
+    border: none;
+    border-radius: 0.4rem;
+    background: none;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover,
+    &--active {
+        background: var(--ColorVeryLightGray);
+    }
+}
+
+.text-versions-modal_date {
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.text-versions-modal_author {
+    font-size: 0.8rem;
+    opacity: 0.7;
+}
+
+.text-versions-modal_preview {
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+.text-versions-modal_title {
+    margin-top: 0;
+}
+
+.text-versions-modal_empty,
+.text-trash-modal_empty {
+    opacity: 0.6;
+}
+
+.text-trash-modal_note {
+    font-size: 0.9rem;
+    opacity: 0.8;
+}
+
+.text-trash-modal_list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.text-trash-modal_item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--ColorVeryLightGray);
+}
+
+.text-trash-modal_icon {
+    font-size: 1.3rem;
+}
+
+.text-trash-modal_info {
+    flex: 1;
+    min-width: 12rem;
+    display: flex;
+    flex-direction: column;
+
+    small {
+        opacity: 0.7;
+    }
+}
+
+.text-trash-modal_actions {
+    display: flex;
+    gap: 0.4rem;
+}

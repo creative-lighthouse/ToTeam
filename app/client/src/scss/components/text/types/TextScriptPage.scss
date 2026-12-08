@@ -1,0 +1,82 @@
+@use "../../../base/variables" as *;
+
+// Seitentyp Skript: Modus-Umschalter, Gliederung links, Skripttext rechts
+.text-script-page_toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.text-script-page_events {
+    font-size: 0.9rem;
+    opacity: 0.8;
+
+    a {
+        margin-left: 0.3rem;
+    }
+}
+
+.skript-detail_modes {
+    display: flex;
+    gap: 0.25rem;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: 0.5rem;
+    padding: 0.15rem;
+
+    @include media(max-medium) {
+        display: none;
+    }
+}
+
+.skript-detail_modes-select {
+    display: none;
+    width: auto;
+
+    @include media(max-medium) {
+        display: block;
+    }
+}
+
+.skript-detail_mode-btn {
+    border: none;
+    background: none;
+    color: var(--ColorBlack);
+    padding: 0.3rem 0.75rem;
+    border-radius: 0.4rem;
+    cursor: pointer;
+
+    &--active {
+        background: var(--ColorPrimary);
+        color: var(--ColorWhite);
+    }
+}
+
+.skript-detail_layout {
+    display: flex;
+    gap: 1.5rem;
+    align-items: flex-start;
+
+    @include media(max-medium) {
+        display: block;
+    }
+}
+
+.skript-detail_toc {
+    position: sticky;
+    top: calc(var(--AppHeaderHeight) + 1rem);
+}
+
+.skript-detail_main {
+    flex: 1;
+    min-width: 0;
+}
+
+// Im Skript sitzt der Text neben einer Spalte mit Rolle und Zeilennummer
+.text-editor--script .ProseMirror {
+    > .script-block + .script-block {
+        margin-top: 0;
+    }
+}
