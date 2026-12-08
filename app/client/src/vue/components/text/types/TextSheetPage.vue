@@ -150,6 +150,7 @@
 
 <script setup>
 import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { PlusIcon } from '@lucide/vue'
 import ContextMenu from '@components/ui/ContextMenu.vue'
 import SheetToolbar from '@components/text/sheet/SheetToolbar.vue'
@@ -270,6 +271,7 @@ function cellClass(r, c) {
     'is-wrap': s.wr,
     'is-number': !s.al && typeof value === 'number',
     'is-error': isFormulaError(value),
+    'is-flash': flashRef.value === cellRef(r, c),
     'is-selected': r >= range.value.r1 && r <= range.value.r2 && c >= range.value.c1 && c <= range.value.c2 && !isSingle.value,
     [`is-align-${s.al}`]: !!s.al,
   }
@@ -787,6 +789,46 @@ function onKeydown(event) {
 
 // Ansicht → Bearbeiten: offene Bearbeitung beenden
 watch(editable, value => { if (!value && editing.value) commitEdit(0, 0, false) })
+
+// ── Fundstelle aus der Suche anspringen (?find=begriff&n=vorkommen) ─────
+// Gezählt wird wie im Suchtext des Servers: Zeile für Zeile, Zelle für Zelle.
+const route = useRoute()
+const router = useRouter()
+const flashRef = ref(null)
+
+function jumpToFind() {
+  const term = String(route.query.find || '').toLowerCase()
+  if (!term) return
+  const wanted = Number(route.query.n) || 0
+  const refs = Object.keys(sheet.cells)
+    .map(ref => ({ ref, ...refToPos(ref) }))
+    .filter(cell => cell.r !== undefined)
+    .sort((a, b) => a.r - b.r || a.c - b.c)
+  let count = 0
+  let target = null
+  for (const cell of refs) {
+    const text = display(cell.r, cell.c).toLowerCase()
+    let index = text.indexOf(term)
+    while (index !== -1 && !target) {
+      if (count === wanted) target = cell
+      count++
+      index = text.indexOf(term, index + term.length)
+    }
+    if (target) break
+  }
+  target ??= refs.find(cell => display(cell.r, cell.c).toLowerCase().includes(term))
+  if (target) {
+    select(target.r, target.c)
+    flashRef.value = target.ref
+    setTimeout(() => { flashRef.value = null }, 3000)
+    container.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }
+  const { find: _f, n: _n, ...rest } = route.query
+  router.replace({ query: rest })
+}
+
+watch(() => [route.query.find, route.query.n], () => nextTick(jumpToFind))
+onMounted(() => nextTick(jumpToFind))
 
 /** Inhalt von außen ersetzen (Konflikt, Version wiederhergestellt) */
 function setContent(data) {

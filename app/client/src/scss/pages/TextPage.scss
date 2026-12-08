@@ -30,12 +30,11 @@ body .area_content .section.section--TextPage.section--TextPage {
         height: calc(100dvh - var(--AppHeaderHeight));
         display: flex;
         flex-direction: column;
-        gap: 0.25rem;
-        padding: 0.5rem 0.4rem 100px; // unten frei für die schwebende Menüleiste
+        padding: 0.5rem 0.4rem 0;
         box-sizing: border-box;
         background: var(--ColorVeryLightGray);
         border-right: 1px solid var(--ColorLightGray);
-        overflow-y: auto;
+        overflow: hidden;
         font-size: 0.875rem;
 
         @include media(max-medium) {
@@ -71,31 +70,75 @@ body .area_content .section.section--TextPage.section--TextPage {
         }
     }
 
-    .text-sidebar_search {
+    // Organisationswechsel und Lupe (Suche im Modal, TextSearchModal) in einer Zeile —
+    // bleibt stehen, darunter scrollt .text-sidebar_scroll
+    .text-sidebar_top {
+        flex: 0 0 auto;
         display: flex;
         align-items: center;
-        gap: 0.4rem;
-        margin: 0.25rem 0.25rem 0.5rem;
-        padding: 0.25rem 0.5rem;
-        border-radius: 0.375rem;
-        background: var(--ColorWhite);
-        border: 1px solid var(--ColorLightGray);
-        opacity: 0.85;
+        gap: 0.2rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 1px solid var(--ColorLightGray);
 
-        input {
+        .text-org-switcher {
             flex: 1;
             min-width: 0;
-            border: none;
-            background: none;
-            padding: 0.1rem 0;
-            font: inherit;
-            color: var(--ColorBlack);
-            outline: none;
         }
+    }
 
-        &:focus-within {
+    // Startseite und Favoriten bleiben stehen; lange Favoritenlisten scrollen in sich
+    .text-sidebar_fixed {
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding: 0.4rem 0;
+        border-bottom: 1px solid var(--ColorLightGray);
+    }
+
+    .text-sidebar_favorites {
+        max-height: 33dvh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+
+        @include media(max-medium) {
+            max-height: none;
+        }
+    }
+
+    .text-sidebar_scroll {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        overflow-y: auto;
+        padding: 0.4rem 0 100px; // unten frei für die schwebende Menüleiste
+        overscroll-behavior: contain;
+
+        @include media(max-medium) {
+            overflow: visible;
+            padding-bottom: 0.75rem;
+        }
+    }
+
+    .text-sidebar_search-btn {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2rem;
+        height: 2rem;
+        border: none;
+        border-radius: 0.375rem;
+        background: none;
+        color: var(--ColorBlack);
+        opacity: 0.7;
+        cursor: pointer;
+
+        &:hover {
             opacity: 1;
-            border-color: var(--ColorPrimary);
+            background: var(--ColorLightGray);
         }
     }
 
@@ -104,6 +147,50 @@ body .area_content .section.section--TextPage.section--TextPage {
         align-items: center;
         justify-content: space-between;
         padding: 0.25rem 0.4rem 0.1rem 0.5rem;
+    }
+
+    .text-sidebar_home {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.3rem 0.5rem;
+        border-radius: 0.375rem;
+        color: var(--ColorBlack);
+        text-decoration: none;
+
+        &:hover,
+        &.is-active {
+            background: var(--ColorLightGray);
+        }
+
+        &.is-active {
+            font-weight: 600;
+        }
+    }
+
+    // Einklappbare Abschnitte (Favoriten, Notizbücher, Seiten)
+    .text-sidebar_section-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.2rem;
+        padding: 0.1rem 0.2rem 0.1rem 0;
+        border: none;
+        background: none;
+        color: var(--ColorBlack);
+        cursor: pointer;
+
+        &[aria-expanded="true"] .text-sidebar_section-chevron {
+            transform: rotate(90deg);
+        }
+    }
+
+    .text-sidebar_section-chevron {
+        opacity: 0.5;
+        transition: transform 0.15s ease;
+    }
+
+    .text-sidebar_section {
+        margin-top: 0.4rem;
     }
 
     .text-sidebar_section-title {
@@ -145,45 +232,6 @@ body .area_content .section.section--TextPage.section--TextPage {
         font: inherit;
     }
 
-    .text-sidebar_results {
-        display: flex;
-        flex-direction: column;
-        gap: 0.1rem;
-    }
-
-    .text-sidebar_hint {
-        margin: 0;
-        padding: 0 0.5rem;
-        opacity: 0.6;
-    }
-
-    .text-sidebar_result {
-        display: flex;
-        flex-direction: column;
-        gap: 0.1rem;
-        padding: 0.35rem 0.5rem;
-        border-radius: 0.375rem;
-        color: inherit;
-        text-decoration: none;
-
-        &:hover {
-            background: var(--ColorLightGray);
-        }
-    }
-
-    .text-sidebar_result-title {
-        display: flex;
-        align-items: center;
-        gap: 0.35rem;
-        font-weight: 600;
-    }
-
-    .text-sidebar_result-path,
-    .text-sidebar_result-snippet {
-        font-size: 0.75rem;
-        opacity: 0.7;
-    }
-
     .text-main {
         min-width: 0;
         min-height: calc(100dvh - var(--AppHeaderHeight));
@@ -196,26 +244,6 @@ body .area_content .section.section--TextPage.section--TextPage {
         opacity: 0.7;
     }
 
-    .text-welcome {
-        max-width: 50rem;
-        margin: 0 auto;
-        padding: 3rem clamp(1rem, 5vw, 4rem);
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-        align-items: flex-start;
-
-        .app-button {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.3rem;
-        }
-    }
-
-    .text-welcome_title {
-        margin: 0;
-        font-size: 2rem;
-    }
 }
 
 @media print {

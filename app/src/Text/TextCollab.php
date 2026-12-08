@@ -21,7 +21,7 @@ use SilverStripe\Security\Member;
 class TextCollab
 {
     /** Seitentypen, deren Inhalt live über Yjs läuft (die übrigen nur mit Anwesenheit) */
-    public const LIVE_TYPES = ['document', 'script'];
+    public const LIVE_TYPES = ['document', 'script', 'notebook'];
 
     /** Farben für Cursor und Profilbild-Ringe (gut lesbar auf hell und dunkel) */
     private const COLORS = ['#e8590c', '#1c7ed6', '#2f9e44', '#c2255c', '#7048e8', '#0c8599', '#e67700', '#5c940d', '#d6336c', '#4263eb'];

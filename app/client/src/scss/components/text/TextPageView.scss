@@ -60,7 +60,8 @@
         background: var(--ColorVeryLightGray);
     }
 
-    &:not(:last-child)::after {
+    // Trenner nach jedem Pfad-Element außer der aktuellen Seite (dahinter kommt der Stern)
+    &:not(&--current)::after {
         content: "/";
         margin-left: 0.35rem;
         opacity: 0.5;
@@ -167,6 +168,7 @@
 .text-page > .text-document-page,
 .text-page > .text-script-page,
 .text-page > .text-sheet-page,
+.text-page > .text-notebook-page,
 .text-page_children {
     max-width: var(--TextColumn);
     margin-left: auto;
@@ -304,7 +306,8 @@
 
 .text-page > .text-document-page,
 .text-page > .text-script-page,
-.text-page > .text-sheet-page {
+.text-page > .text-sheet-page,
+.text-page > .text-notebook-page {
     padding-top: 1rem;
 }
 
@@ -387,4 +390,32 @@
 .text-presence_more {
     background: var(--ColorVeryLightGray);
     color: var(--ColorBlack);
+}
+
+// Favoriten-Stern hinter dem Titel in der Kopfzeile
+.text-page_star {
+    flex: 0 0 auto;
+    display: inline-flex;
+    padding: 0.2rem;
+    margin-left: 0.15rem;
+    border: none;
+    border-radius: 0.3rem;
+    background: none;
+    color: var(--ColorBlack);
+    opacity: 0.45;
+    cursor: pointer;
+
+    &:hover {
+        opacity: 1;
+        background: var(--ColorVeryLightGray);
+    }
+
+    &.is-active {
+        opacity: 1;
+        color: #f2b705;
+
+        svg {
+            fill: currentColor;
+        }
+    }
 }

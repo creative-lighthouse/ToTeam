@@ -23,6 +23,8 @@
 
 <script setup>
 import { ref, reactive, computed, provide, watch, onBeforeUnmount } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { jumpToOccurrence } from '@utils/textEditor/findInDoc'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
 import { DragHandle } from '@tiptap/extension-drag-handle-vue-3'
 import Collaboration from '@tiptap/extension-collaboration'
@@ -123,6 +125,30 @@ const editor = useEditor({
 })
 
 watch(() => props.editable, value => editor.value?.setEditable(value, false))
+
+// ── Fundstelle aus der Suche anspringen (?find=begriff&n=vorkommen) ─────
+// Bei Echtzeit-Seiten kommt der Inhalt erst nach dem Verbinden — daher ein paar Versuche.
+const route = useRoute()
+const router = useRouter()
+let findTimer = null
+
+function tryJump(attempt = 0) {
+  const term = route.query.find
+  if (!term || !editor.value) return
+  if (jumpToOccurrence(editor.value, String(term), Number(route.query.n) || 0) || attempt >= 24) {
+    const { find: _f, n: _n, ...rest } = route.query
+    router.replace({ query: rest })
+    return
+  }
+  findTimer = setTimeout(() => tryJump(attempt + 1), 250)
+}
+
+watch(() => [route.query.find, route.query.n, !!editor.value], () => {
+  clearTimeout(findTimer)
+  if (route.query.find && editor.value) findTimer = setTimeout(() => tryJump(), 150)
+}, { immediate: true })
+
+onBeforeUnmount(() => clearTimeout(findTimer))
 
 /**
  * Klick unter den Text: ist der letzte Block schon ein leerer Absatz, dorthin

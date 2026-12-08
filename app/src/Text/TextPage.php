@@ -10,6 +10,7 @@ use App\Teams\OrgRole;
 use App\Text\Types\DocumentType;
 use App\Text\Types\ScriptType;
 use App\Text\Types\SheetType;
+use App\Text\Types\NotebookType;
 use App\Text\Types\TextPageType;
 use SilverStripe\ORM\DataObject;
 use SilverStripe\ORM\DataList;
@@ -76,6 +77,7 @@ class TextPage extends DataObject
         'document' => DocumentType::class,
         'script'   => ScriptType::class,
         'sheet'    => SheetType::class,
+        'notebook' => NotebookType::class,
     ];
 
     private static $table_name = 'TextPage';
@@ -239,6 +241,9 @@ class TextPage extends DataObject
         }
         if (!self::typeFor((string) $this->Type)) {
             $result->addError('Unbekannter Seitentyp');
+        }
+        if ($this->Type === 'notebook' && $this->ParentID) {
+            $result->addError('Notizbücher stehen immer auf der obersten Ebene');
         }
         if ($this->ParentID) {
             $parent = self::get()->byID($this->ParentID);
@@ -417,6 +422,9 @@ class TextPage extends DataObject
         }
         foreach ($this->ProtocolAttendees() as $attendee) {
             $attendee->delete();
+        }
+        foreach (TextPageFavorite::get()->filter('PageID', $this->ID) as $favorite) {
+            $favorite->delete();
         }
         $this->VisibleForRoles()->removeAll();
         $this->Events()->removeAll();

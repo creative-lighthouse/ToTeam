@@ -1,34 +1,75 @@
 <template>
   <div class="section section--TextPage" :class="{ 'text-layout--sidebar-open': sidebarOpen }">
     <aside class="text-sidebar no-print" aria-label="Seiten">
-      <TextOrgSwitcher @change="switchOrganization" />
-
-      <label class="text-sidebar_search">
-        <SearchIcon :size="14" aria-hidden="true" />
-        <input v-model="query" type="search" placeholder="Suchen" aria-label="Seiten durchsuchen" />
-      </label>
-
-      <div v-if="query.trim()" class="text-sidebar_results">
-        <p v-if="searching" class="text-sidebar_hint">Suche…</p>
-        <p v-else-if="!results.length" class="text-sidebar_hint">Keine Treffer.</p>
-        <router-link
-          v-for="result in results"
-          :key="result.ID"
-          :to="`/text/${result.Hash}`"
-          class="text-sidebar_result"
-          @click="sidebarOpen = false"
-        >
-          <span class="text-sidebar_result-title">
-            <TextPageIcon :icon="result.Icon" :type="result.Type" :size="14" /> {{ result.Title }}
-          </span>
-          <span v-if="result.Path" class="text-sidebar_result-path">{{ result.Path }}</span>
-          <span v-if="result.Snippet" class="text-sidebar_result-snippet">{{ result.Snippet }}</span>
-        </router-link>
+      <div class="text-sidebar_top">
+        <TextOrgSwitcher @change="switchOrganization" />
+        <button
+          type="button"
+          class="text-sidebar_search-btn"
+          aria-label="Suchen"
+          title="Suchen (Strg+K)"
+          @click="searchModal?.open()"
+        ><SearchIcon :size="16" /></button>
       </div>
 
-      <template v-else>
+      <!-- Bleibt stehen: Startseite und Favoriten -->
+      <div class="text-sidebar_fixed">
+        <router-link to="/text" class="text-sidebar_home" :class="{ 'is-active': !route.params.hash }" @click="sidebarOpen = false">
+          <HouseIcon :size="15" /> Startseite
+        </router-link>
+
+        <!-- Favoriten (persönlich, mit Unterseiten) -->
+        <template v-if="store.favoritePages.length">
+          <div class="text-sidebar_section">
+            <button type="button" class="text-sidebar_section-toggle" :aria-expanded="!collapsed.favorites" @click="toggleSection('favorites')">
+              <ChevronRightIcon :size="12" class="text-sidebar_section-chevron" />
+              <span class="text-sidebar_section-title">Favoriten</span>
+            </button>
+          </div>
+          <TextTree
+            v-show="!collapsed.favorites"
+            class="text-sidebar_favorites"
+            section="favorites"
+            :roots="store.favoritePages"
+            :root-drop="false"
+            :active-id="store.currentPage?.ID ?? null"
+            @navigate="sidebarOpen = false"
+          />
+        </template>
+      </div>
+
+      <!-- Nur dieser Teil scrollt: Notizbücher, Seiten, Papierkorb -->
+      <div class="text-sidebar_scroll">
+        <!-- Notizbücher: Seiten der obersten Ebene, die weitere Seiten enthalten -->
+        <div v-if="store.notebooks.length || store.organization?.CanEdit" class="text-sidebar_section">
+          <button type="button" class="text-sidebar_section-toggle" :aria-expanded="!collapsed.notebooks" @click="toggleSection('notebooks')">
+            <ChevronRightIcon :size="12" class="text-sidebar_section-chevron" />
+            <span class="text-sidebar_section-title">Notizbücher</span>
+          </button>
+          <span v-if="store.organization?.CanEdit" class="text-sidebar_section-actions">
+            <button
+              type="button"
+              class="text-sidebar_section-add"
+              aria-label="Neues Notizbuch"
+              title="Neues Notizbuch"
+              @click="createNotebook"
+            ><PlusIcon :size="14" /></button>
+          </span>
+        </div>
+        <TextTree
+          v-show="!collapsed.notebooks"
+          section="notebooks"
+          :roots="store.notebooks"
+          empty-text="Noch keine Notizbücher."
+          :active-id="store.currentPage?.ID ?? null"
+          @navigate="sidebarOpen = false"
+        />
+
         <div class="text-sidebar_section">
-          <span class="text-sidebar_section-title">Seiten</span>
+          <button type="button" class="text-sidebar_section-toggle" :aria-expanded="!collapsed.pages" @click="toggleSection('pages')">
+            <ChevronRightIcon :size="12" class="text-sidebar_section-chevron" />
+            <span class="text-sidebar_section-title">Seiten</span>
+          </button>
           <span v-if="store.organization?.CanEdit" class="text-sidebar_section-actions">
             <button
               type="button"
@@ -46,12 +87,18 @@
             ><PlusIcon :size="14" /></button>
           </span>
         </div>
-        <TextTree :active-id="store.currentPage?.ID ?? null" @navigate="sidebarOpen = false" />
-      </template>
+        <TextTree
+          v-show="!collapsed.pages"
+          section="pages"
+          :roots="store.plainRootPages"
+          :active-id="store.currentPage?.ID ?? null"
+          @navigate="sidebarOpen = false"
+        />
 
-      <button v-if="store.organization?.CanEdit" type="button" class="text-sidebar_link" @click="trashModal?.open()">
-        <Trash2Icon :size="14" /> Papierkorb
-      </button>
+        <button v-if="store.organization?.CanEdit" type="button" class="text-sidebar_link" @click="trashModal?.open()">
+          <Trash2Icon :size="14" /> Papierkorb
+        </button>
+      </div>
     </aside>
 
     <button type="button" class="text-sidebar-toggle no-print" @click="sidebarOpen = !sidebarOpen">
@@ -72,33 +119,20 @@
       <div v-else-if="!store.loading && !store.organizations.length" class="text-main_info">
         <p>Keine deiner Organisationen nutzt das Text-Totem.</p>
       </div>
-      <div v-else class="text-welcome">
-        <h1 class="text-welcome_title">{{ store.organization?.Title || 'Texte' }}</h1>
-        <p>Wissen, Anleitungen, Skripte und Protokolle eurer Organisation an einem Ort. Seiten lassen sich beliebig verschachteln.</p>
-        <ul v-if="store.rootPages.length" class="text-page_children-list">
-          <li v-for="page in store.rootPages" :key="page.ID">
-            <router-link :to="`/text/${page.Hash}`" class="text-page_child">
-              <TextPageIcon :icon="page.Icon" :type="page.Type" :size="18" />
-              <span>{{ page.Title }}</span>
-            </router-link>
-          </li>
-        </ul>
-        <AppButton v-if="store.organization?.CanEdit" @click="createPage($event.currentTarget, 0)">
-          <PlusIcon :size="14" /> Neue Seite
-        </AppButton>
-      </div>
+      <TextHome v-else @create="anchor => createPage(anchor, 0)" />
     </main>
 
     <ContextMenu ref="typeMenu" />
     <TextTrashModal ref="trashModal" />
     <TextImportModal ref="importModal" />
+    <TextSearchModal ref="searchModal" />
   </div>
 </template>
 
 <script setup>
-import { ref, watch, provide, onMounted } from 'vue'
+import { ref, watch, provide, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { PlusIcon, Trash2Icon, PanelLeftIcon, SearchIcon, UploadIcon } from '@lucide/vue'
+import { PlusIcon, Trash2Icon, PanelLeftIcon, SearchIcon, UploadIcon, HouseIcon, ChevronRightIcon } from '@lucide/vue'
 import { useTextStore } from '@stores/text'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import { PAGE_TYPES, pageIcon } from '@utils/textIcons'
@@ -110,6 +144,8 @@ import TextPageIcon from '@components/text/TextPageIcon.vue'
 import TextPageView from '@components/text/TextPageView.vue'
 import TextTrashModal from '@components/text/TextTrashModal.vue'
 import TextImportModal from '@components/text/TextImportModal.vue'
+import TextSearchModal from '@components/text/TextSearchModal.vue'
+import TextHome from '@components/text/TextHome.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -120,6 +156,7 @@ pageHeaderStore.setHeader('Texte')
 const typeMenu = ref(null)
 const trashModal = ref(null)
 const importModal = ref(null)
+const searchModal = ref(null)
 const sidebarOpen = ref(false)
 const pageLoading = ref(false)
 const pageError = ref(null)
@@ -163,45 +200,51 @@ async function switchOrganization(orgId) {
  * "+": Seitentyp auswählen, die Seite sofort als "Neue Seite" anlegen und öffnen.
  * Umbenannt wird über den Titel der Seite.
  */
+// Eingeklappte Abschnitte der Seitenleiste (pro Gerät gemerkt)
+const SECTIONS_KEY = 'toteam_text_sections'
+const collapsed = ref((() => {
+  try { return JSON.parse(localStorage.getItem(SECTIONS_KEY) || '{}') } catch { return {} }
+})())
+function toggleSection(name) {
+  collapsed.value = { ...collapsed.value, [name]: !collapsed.value[name] }
+  localStorage.setItem(SECTIONS_KEY, JSON.stringify(collapsed.value))
+}
+
+async function createOfType(type, parentId) {
+  const response = await store.createPage({ Type: type, ParentID: parentId || 0, Title: type === 'notebook' ? 'Neues Notizbuch' : 'Neue Seite' })
+  if (!response.success) {
+    alert('Fehler: ' + (response.error || 'Seite konnte nicht angelegt werden.'))
+    return
+  }
+  newPageId.value = response.data.page.ID
+  sidebarOpen.value = false
+  router.push(`/text/${response.data.page.Hash}`)
+}
+
+function createNotebook() {
+  createOfType('notebook', 0)
+}
+
 function createPage(anchor, parentId = 0) {
-  typeMenu.value?.open({ anchor }, PAGE_TYPES.map(type => ({
+  // Notizbücher gibt es nur auf der obersten Ebene
+  const types = PAGE_TYPES.filter(type => !parentId || type.key !== 'notebook')
+  typeMenu.value?.open({ anchor }, types.map(type => ({
     label: type.label,
     icon: pageIcon(type.icon),
-    onClick: async () => {
-      const response = await store.createPage({ Type: type.key, ParentID: parentId || 0, Title: 'Neue Seite' })
-      if (!response.success) {
-        alert('Fehler: ' + (response.error || 'Seite konnte nicht angelegt werden.'))
-        return
-      }
-      newPageId.value = response.data.page.ID
-      sidebarOpen.value = false
-      router.push(`/text/${response.data.page.Hash}`)
-    },
+    onClick: () => createOfType(type.key, parentId),
   })))
 }
 provide('textCreatePage', createPage)
 
-// ── Suche (Volltext über alle Seiten der Organisation) ──────────────────────
-const query = ref('')
-const results = ref([])
-const searching = ref(false)
-let searchTimer = null
-watch(query, value => {
-  clearTimeout(searchTimer)
-  if (!value.trim()) {
-    results.value = []
-    return
+// Strg+K / ⌘K öffnet die Suche (wie in Notion & Co.)
+function onKeydown(event) {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    searchModal.value?.open()
   }
-  searching.value = true
-  searchTimer = setTimeout(async () => {
-    try {
-      const response = await store.search(value.trim(), store.organizationId)
-      if (query.value === value) results.value = response.results || []
-    } finally {
-      searching.value = false
-    }
-  }, 250)
-})
+}
+window.addEventListener('keydown', onKeydown)
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 onMounted(async () => {
   if (!route.params.hash) {

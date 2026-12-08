@@ -1,0 +1,112 @@
+@use "../../../base/variables" as *;
+
+// Seitentyp Notizbuch: Event-Zeile über dem Text
+.text-notebook-page_events {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 1rem;
+    font-size: 0.85rem;
+}
+
+.text-notebook-page_label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    opacity: 0.6;
+}
+
+.text-notebook-page_event {
+    padding: 0.1rem 0.55rem;
+    border-radius: 999px;
+    background: var(--ColorPrimaryLight);
+    color: var(--ColorBlack);
+    text-decoration: none;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.text-notebook-page_none {
+    opacity: 0.5;
+}
+
+.text-notebook-page_edit {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border: none;
+    background: none;
+    color: var(--ColorPrimary);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.text-notebook-events-modal_list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 50vh;
+    overflow-y: auto;
+    text-align: left;
+
+    label {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.35rem 0.25rem;
+        border-radius: 0.3rem;
+        cursor: pointer;
+
+        &:hover {
+            background: var(--ColorVeryLightGray);
+        }
+    }
+
+    small {
+        margin-left: auto;
+        opacity: 0.6;
+    }
+}
+
+// Karte "Notizbücher" auf der Event-Seite (OrgEventNotebooks)
+.org-event-notebooks_list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.org-event-notebooks_item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--ColorLightGray);
+    border-left: 4px solid var(--ColorPrimary);
+    border-radius: 0.4rem;
+    color: inherit;
+    text-decoration: none;
+
+    &:hover {
+        border-color: var(--ColorPrimary);
+    }
+}
+
+.org-event-notebooks_title {
+    flex: 1;
+    font-weight: 600;
+}
+
+.org-event-notebooks_meta {
+    font-size: 0.8rem;
+    opacity: 0.6;
+}

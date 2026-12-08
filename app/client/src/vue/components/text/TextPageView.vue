@@ -11,6 +11,17 @@
           <TextPageIcon :icon="page.Icon" :type="page.Type" :size="13" />
           <span>{{ page.Title }}</span>
         </span>
+        <!-- Persönlicher Favorit (Abschnitt "Favoriten" in der Seitenleiste) -->
+        <button
+          v-if="!page.Trashed"
+          type="button"
+          class="text-page_star"
+          :class="{ 'is-active': page.IsFavorite }"
+          :aria-pressed="!!page.IsFavorite"
+          :title="page.IsFavorite ? 'Aus den Favoriten entfernen' : 'Zu den Favoriten'"
+          :aria-label="page.IsFavorite ? 'Aus den Favoriten entfernen' : 'Zu den Favoriten'"
+          @click="toggleFavorite"
+        ><StarIcon :size="15" /></button>
       </nav>
 
       <div class="text-page_bar-actions">
@@ -115,7 +126,7 @@
     />
 
     <section v-if="page.Children?.length" class="text-page_children no-print">
-      <h2 class="text-page_children-title">Unterseiten</h2>
+      <h2 class="text-page_children-title">{{ page.Type === 'notebook' ? 'Seiten in diesem Notizbuch' : 'Unterseiten' }}</h2>
       <ul class="text-page_children-list">
         <li v-for="child in page.Children" :key="child.ID">
           <router-link :to="`/text/${child.Hash}`" class="text-page_child">
@@ -134,7 +145,7 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
-import { LockIcon, EyeIcon, PencilIcon, CrosshairIcon, GraduationCapIcon, UsersIcon, DownloadIcon, UploadIcon, FileTextIcon, FileDownIcon, FileJsonIcon, SheetIcon, FileCodeIcon } from '@lucide/vue'
+import { StarIcon, LockIcon, EyeIcon, PencilIcon, CrosshairIcon, GraduationCapIcon, UsersIcon, DownloadIcon, UploadIcon, FileTextIcon, FileDownIcon, FileJsonIcon, SheetIcon, FileCodeIcon } from '@lucide/vue'
 import { apiDownload } from '@utils/api'
 import ContextMenu from '@components/ui/ContextMenu.vue'
 import { useTextStore } from '@stores/text'
@@ -152,6 +163,7 @@ import TextVersionsModal from '@components/text/TextVersionsModal.vue'
 import TextDocumentPage from '@components/text/types/TextDocumentPage.vue'
 import TextScriptPage from '@components/text/types/TextScriptPage.vue'
 import TextSheetPage from '@components/text/types/TextSheetPage.vue'
+import TextNotebookPage from '@components/text/types/TextNotebookPage.vue'
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -165,6 +177,7 @@ const TYPE_COMPONENTS = {
   document: TextDocumentPage,
   script: TextScriptPage,
   sheet: TextSheetPage,
+  notebook: TextNotebookPage,
 }
 
 const store = useTextStore()
@@ -245,6 +258,11 @@ function setIcon(key) {
   autosave.queue({ Icon: key })
 }
 
+async function toggleFavorite() {
+  const response = await store.toggleFavorite(props.page.ID, !props.page.IsFavorite)
+  if (!response.success) alert('Fehler: ' + (response.error || 'Favorit konnte nicht gespeichert werden.'))
+}
+
 function takeTheirs() {
   autosave.takeTheirs()
 }
@@ -292,21 +310,25 @@ const menuItems = computed(() => [
   props.page.CanEdit && { label: 'Unterseite anlegen', onClick: () => emit('create-child', menuButtonAnchor()) },
   props.page.CanEdit && { label: 'Sichtbarkeit…', onClick: () => visibilityModal.value?.open(props.page) },
   props.page.CanEdit && props.page.Type === 'document' && { label: 'In Skript umwandeln', onClick: () => convert('script') },
-  props.page.CanEdit && props.page.Type === 'script' && { label: 'In Dokument umwandeln', onClick: () => convert('document') },
+  props.page.CanEdit && props.page.Type === 'document' && !props.page.ParentID && { label: 'In Notizbuch umwandeln', onClick: () => convert('notebook') },
+  props.page.CanEdit && ['script', 'notebook'].includes(props.page.Type) && { label: 'In Dokument umwandeln', onClick: () => convert('document') },
   { label: 'Versionen…', onClick: () => versionsModal.value?.open(props.page) },
   { label: 'Drucken', onClick: () => window.print() },
   props.page.CanDelete && { label: 'In den Papierkorb', onClick: trash, danger: true },
 ])
 
 // Was beim Umwandeln verloren geht (Hinweis in der Rückfrage)
-const CONVERT_LOSSES = {
-  script: 'Eine Termin-Verknüpfung samt Datum und Anwesenheit geht dabei verloren.',
-  document: 'Rollen, Rollenverteilung (Besetzungen), Event-Verknüpfungen, Rollen-Angaben an den Absätzen und Charakter-Markierungen auf Fotos gehen dabei verloren.',
+function convertLoss(type) {
+  if (type === 'script') return 'Eine Termin-Verknüpfung samt Datum und Anwesenheit geht dabei verloren.'
+  if (type === 'notebook') return 'Eine Termin-Verknüpfung samt Datum und Anwesenheit geht dabei verloren. Die Unterseiten stehen danach im Notizbuch.'
+  return props.page.Type === 'notebook'
+    ? 'Die Event-Zuordnungen des Notizbuchs gehen dabei verloren; die Seiten bleiben als Unterseiten erhalten.'
+    : 'Rollen, Rollenverteilung (Besetzungen), Event-Verknüpfungen, Rollen-Angaben an den Absätzen und Charakter-Markierungen auf Fotos gehen dabei verloren.'
 }
 
 async function convert(type) {
-  const label = type === 'script' ? 'Skript' : 'Dokument'
-  if (!confirm(`„${props.page.Title}“ in ein ${label} umwandeln?\n\n${CONVERT_LOSSES[type]} Der Text bleibt erhalten, der alte Stand auch unter „Versionen“.`)) return
+  const label = { script: 'Skript', notebook: 'Notizbuch', document: 'Dokument' }[type]
+  if (!confirm(`„${props.page.Title}“ in ein ${label} umwandeln?\n\n${convertLoss(type)} Der Text bleibt erhalten, der alte Stand auch unter „Versionen“.`)) return
   await autosave.flush()
   const response = await store.convertPage(props.page.ID, type)
   if (!response.success) {

@@ -71,6 +71,8 @@ export const PAGE_TYPES = [
   { key: 'document', label: 'Dokument', icon: 'file-text' },
   { key: 'script', label: 'Skript', icon: 'drama' },
   { key: 'sheet', label: 'Tabelle', icon: 'sheet' },
+  // Nur auf oberster Ebene (enthält Seiten, steht in eigenem Abschnitt)
+  { key: 'notebook', label: 'Notizbuch', icon: 'book-open' },
 ]
 
 const TYPE_DEFAULTS = Object.fromEntries(PAGE_TYPES.map(t => [t.key, t.icon]))

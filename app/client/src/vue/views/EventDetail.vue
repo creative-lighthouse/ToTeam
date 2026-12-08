@@ -146,6 +146,8 @@
               <OrgEventScripts :event="event" :state="visibleScriptState" @update="scriptState = $event" />
             </section>
 
+            <OrgEventNotebooks :event="event" />
+
             <section v-if="planState?.plans.length" class="event-page_section">
               <h2 class="hl3 event-page_subtitle">{{ planState.plans.length === 1 ? 'Lageplan' : 'Lagepläne' }}</h2>
               <OrgEventSitePlans :event="event" :state="planState" :editable="editing && planState.CanManage" @update="planState = $event" />
@@ -298,6 +300,7 @@ import OrgEventInterestButtons from '@components/events/OrgEventInterestButtons.
 import OrgEventFeedback from '@components/events/OrgEventFeedback.vue'
 import { useOrgFeedbackStore } from '@stores/orgFeedback'
 import OrgEventPhotos from '@components/events/OrgEventPhotos.vue'
+import OrgEventNotebooks from '@components/events/OrgEventNotebooks.vue'
 import { usePhotosStore } from '@stores/photos'
 import OrgEventTickets from '@components/events/OrgEventTickets.vue'
 import { useTicketsStore } from '@stores/tickets'
