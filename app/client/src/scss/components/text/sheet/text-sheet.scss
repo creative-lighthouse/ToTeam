@@ -1,0 +1,397 @@
+@use "../../../base/variables" as *;
+
+// Tabellen-Seite (TextSheetPage + SheetToolbar), Aufmachung angelehnt an Google Tabellen
+.text-sheet-page {
+    --SheetGrid: #e2e3e3;
+    --SheetHeader: #f8f9fa;
+    --SheetHeaderActive: #d3e3fd;
+    --SheetSelect: #1a73e8;
+    --SheetSelectFill: rgba(26, 115, 232, 0.1);
+
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+body.theme--dark .text-sheet-page {
+    --SheetGrid: #3c4043;
+    --SheetHeader: #2a2b2e;
+    --SheetHeaderActive: #394457;
+    --SheetSelect: #8ab4f8;
+    --SheetSelectFill: rgba(138, 180, 248, 0.15);
+}
+
+.sheet-toolbar {
+    position: sticky;
+    top: calc(var(--AppHeaderHeight) + var(--TextBarHeight, 3rem));
+    z-index: 6;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: #edf2fa;
+    color: var(--ColorBlack);
+}
+
+body.theme--dark .sheet-toolbar {
+    background: var(--ColorVeryLightGray);
+}
+
+.sheet-toolbar_btn {
+    position: relative;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 4px;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        background: rgba(0, 0, 0, 0.08);
+    }
+
+    &:disabled {
+        opacity: 0.35;
+        cursor: default;
+    }
+
+    &.is-active {
+        background: var(--SheetHeaderActive);
+    }
+}
+
+.sheet-toolbar_swatch {
+    width: 16px;
+    height: 3px;
+    margin-top: 1px;
+    border-radius: 1px;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.sheet-toolbar_select {
+    height: 28px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 0 4px;
+    cursor: pointer;
+
+    &:hover {
+        background: rgba(0, 0, 0, 0.08);
+    }
+}
+
+.sheet-toolbar_sep {
+    width: 1px;
+    height: 20px;
+    margin: 0 4px;
+    background: var(--ColorLightGray);
+}
+
+.sheet-toolbar_color {
+    position: relative;
+    display: inline-flex;
+}
+
+.sheet-toolbar_palette {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 30;
+    padding: 8px;
+    background: var(--ColorWhite);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.sheet-toolbar_reset {
+    width: 100%;
+    margin-bottom: 6px;
+    padding: 4px;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: 4px;
+    background: none;
+    color: var(--ColorBlack);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.sheet-toolbar_colors {
+    display: grid;
+    grid-template-columns: repeat(8, 18px);
+    gap: 4px;
+}
+
+.sheet-toolbar_color-option {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    border-radius: 50%;
+    cursor: pointer;
+
+    &:hover {
+        transform: scale(1.15);
+    }
+}
+
+.sheet-formula-bar {
+    display: flex;
+    align-items: stretch;
+    border: 1px solid var(--SheetGrid);
+    background: var(--ColorWhite);
+    font-size: 0.85rem;
+}
+
+.sheet-formula-bar_ref {
+    width: 6rem;
+    padding: 4px 8px;
+    border-right: 1px solid var(--SheetGrid);
+    font-variant-numeric: tabular-nums;
+}
+
+.sheet-formula-bar_fx {
+    padding: 4px 8px;
+    font-style: italic;
+    opacity: 0.5;
+}
+
+.sheet-formula-bar_input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: none;
+    color: var(--ColorBlack);
+    font: inherit;
+    padding: 4px;
+    outline: none;
+}
+
+.sheet-grid {
+    position: relative;
+    height: max(400px, calc(100dvh - var(--AppHeaderHeight) - var(--TextBarHeight, 3rem) - 18rem));
+    border: 1px solid var(--SheetGrid);
+    background: var(--ColorWhite);
+    overflow: hidden;
+    font-size: 13px;
+    outline: none;
+    user-select: none;
+}
+
+.sheet-grid_corner,
+.sheet-grid_colheads,
+.sheet-grid_rowheads {
+    position: absolute;
+    background: var(--SheetHeader);
+    z-index: 3;
+    overflow: hidden;
+}
+
+.sheet-grid_corner {
+    top: 0;
+    left: 0;
+    z-index: 4;
+    border-right: 1px solid var(--SheetGrid);
+    border-bottom: 3px solid var(--SheetGrid);
+    box-sizing: border-box;
+    cursor: pointer;
+}
+
+.sheet-grid_colheads {
+    top: 0;
+    right: 0;
+    border-bottom: 1px solid var(--SheetGrid);
+}
+
+.sheet-grid_colheads-inner,
+.sheet-grid_rowheads-inner {
+    position: relative;
+    height: 100%;
+}
+
+.sheet-grid_colhead,
+.sheet-grid_rowhead {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    color: #5f6368;
+    font-size: 11px;
+    cursor: default;
+
+    &.is-active {
+        background: var(--SheetHeaderActive);
+        color: var(--ColorBlack);
+        font-weight: 600;
+    }
+}
+
+body.theme--dark .sheet-grid_colhead,
+body.theme--dark .sheet-grid_rowhead {
+    color: #9aa0a6;
+}
+
+.sheet-grid_colhead {
+    top: 0;
+    height: 100%;
+    border-right: 1px solid var(--SheetGrid);
+}
+
+.sheet-grid_resize {
+    position: absolute;
+    top: 0;
+    right: -3px;
+    width: 6px;
+    height: 100%;
+    cursor: col-resize;
+    z-index: 2;
+
+    &:hover {
+        background: var(--SheetSelect);
+    }
+}
+
+.sheet-grid_rowheads {
+    left: 0;
+    bottom: 0;
+    border-right: 1px solid var(--SheetGrid);
+}
+
+.sheet-grid_rowhead {
+    left: 0;
+    width: 100%;
+    border-bottom: 1px solid var(--SheetGrid);
+
+    &.is-frozen {
+        z-index: 1;
+        background: var(--SheetHeader);
+    }
+}
+
+.sheet-grid_body {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    overflow: auto;
+}
+
+.sheet-grid_spacer {
+    position: relative;
+}
+
+.sheet-grid_frozen {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--ColorWhite);
+    border-bottom: 3px solid var(--SheetGrid);
+    box-sizing: content-box;
+}
+
+.sheet-cell {
+    position: absolute;
+    box-sizing: border-box;
+    padding: 0 4px;
+    border-right: 1px solid var(--SheetGrid);
+    border-bottom: 1px solid var(--SheetGrid);
+    line-height: 24px;
+    white-space: pre;
+    overflow: hidden;
+    text-overflow: clip;
+    color: var(--ColorBlack);
+    cursor: cell;
+
+    &.is-number {
+        text-align: right;
+    }
+
+    &.is-align-left { text-align: left; }
+    &.is-align-center { text-align: center; }
+    &.is-align-right { text-align: right; }
+    &.is-bold { font-weight: 700; }
+    &.is-italic { font-style: italic; }
+    &.is-underline { text-decoration: underline; }
+    &.is-strike { text-decoration: line-through; }
+    &.is-underline.is-strike { text-decoration: underline line-through; }
+
+    &.is-wrap {
+        white-space: pre-wrap;
+        line-height: 1.25;
+        padding-top: 3px;
+    }
+
+    &.is-error {
+        color: var(--ColorStatusBad);
+    }
+
+    &.is-selected {
+        background-image: linear-gradient(var(--SheetSelectFill), var(--SheetSelectFill));
+    }
+}
+
+.sheet-selection {
+    position: absolute;
+    box-sizing: border-box;
+    border: 2px solid var(--SheetSelect);
+    pointer-events: none;
+    z-index: 1;
+}
+
+.sheet-cell-editor {
+    position: absolute;
+    z-index: 5;
+    box-sizing: border-box;
+    padding: 2px 4px;
+    border: 2px solid var(--SheetSelect);
+    background: var(--ColorWhite);
+    color: var(--ColorBlack);
+    font: inherit;
+    line-height: 19px;
+    resize: none;
+    outline: none;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    field-sizing: content;
+    max-width: 40rem;
+}
+
+.sheet-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.8rem;
+}
+
+.sheet-footer_add {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.25rem 0.6rem;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: 4px;
+    background: var(--ColorWhite);
+    color: var(--ColorBlack);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+        border-color: var(--SheetSelect);
+    }
+}
+
+.sheet-footer_size {
+    opacity: 0.6;
+}

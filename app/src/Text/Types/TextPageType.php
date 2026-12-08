@@ -3,6 +3,8 @@
 namespace App\Text\Types;
 
 use App\Text\TextAccess;
+use App\Text\TextContent;
+use App\Text\TextImage;
 use App\Text\TextPage;
 
 /**
@@ -29,6 +31,42 @@ abstract class TextPageType
     public function sanitizeContext(TextPage $page): array
     {
         return [];
+    }
+
+    // ── Inhalt ─────────────────────────────────────────────────────────
+    // Standard: TipTap-Dokument (TextContent). Typen mit eigenem Format
+    // (z.B. Tabellen) überschreiben diese vier Methoden.
+
+    /** Inhalt einer neuen, leeren Seite */
+    public function emptyContent(): array
+    {
+        return TextContent::emptyDoc();
+    }
+
+    /** Gespeicherten Inhalt (JSON) lesen; Unbrauchbares wird zum leeren Inhalt */
+    public function decodeContent(?string $json): array
+    {
+        return TextContent::decode($json);
+    }
+
+    /** Eingehenden Inhalt bereinigen (Allowlist) */
+    public function sanitizeContent(TextPage $page, array|string|null $raw): array
+    {
+        $context = $this->sanitizeContext($page) + [
+            'imageIds' => $page->ID ? array_map('intval', TextImage::get()->filter('PageID', $page->ID)->column('ID')) : [],
+            'pageIds'  => $page->OrganizationID
+                ? array_map('intval', TextPage::get()->filter('OrganizationID', $page->OrganizationID)->column('ID'))
+                : [],
+        ];
+        return TextContent::sanitize($raw, $context);
+    }
+
+    /** Reiner Text für die Volltextsuche */
+    public function plainText(TextPage $page, array $content): string
+    {
+        $linked = TextContent::collectIds($content, 'pageId');
+        $titles = $linked ? TextPage::get()->filter('ID', $linked)->map('ID', 'Title')->toArray() : [];
+        return TextContent::plainText($content, $titles);
     }
 
     /** Zusätzliche Daten für die Detailansicht (unter `TypeData`) */

@@ -54,7 +54,8 @@ class TextPageVersion extends DataObject
             ] : null,
         ];
         if ($withContent) {
-            $data['Content'] = TextContent::decode($this->Content);
+            $page = $this->Page();
+            $data['Content'] = $page && $page->exists() ? $page->pageType()->decodeContent($this->Content) : TextContent::decode($this->Content);
         }
         return $data;
     }

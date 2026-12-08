@@ -9,6 +9,7 @@ use App\Teams\Organization;
 use App\Teams\OrgRole;
 use App\Text\Types\DocumentType;
 use App\Text\Types\ScriptType;
+use App\Text\Types\SheetType;
 use App\Text\Types\TextPageType;
 use SilverStripe\ORM\DataObject;
 use SilverStripe\ORM\DataList;
@@ -73,6 +74,7 @@ class TextPage extends DataObject
     private static array $page_types = [
         'document' => DocumentType::class,
         'script'   => ScriptType::class,
+        'sheet'    => SheetType::class,
     ];
 
     private static $table_name = 'TextPage';
@@ -205,32 +207,23 @@ class TextPage extends DataObject
 
     public function contentDoc(): array
     {
-        return TextContent::decode($this->Content);
+        return $this->pageType()->decodeContent($this->Content);
     }
 
     /**
-     * Inhalt bereinigen und setzen (inkl. Suchtext). Bilder und Seitenlinks werden
-     * gegen die Bilder der Seite bzw. die Seiten der Organisation geprüft.
+     * Inhalt bereinigen und setzen (inkl. Suchtext) — Format und Allowlist
+     * bestimmt der Seitentyp (TipTap-Dokument, Tabelle …).
      */
     public function setContentDoc(array|string|null $doc): void
     {
-        $context = $this->pageType()->sanitizeContext($this) + [
-            'imageIds' => $this->ID ? array_map('intval', TextImage::get()->filter('PageID', $this->ID)->column('ID')) : [],
-            'pageIds'  => $this->OrganizationID
-                ? array_map('intval', self::get()->filter('OrganizationID', $this->OrganizationID)->column('ID'))
-                : [],
-        ];
-        $clean = TextContent::sanitize($doc, $context);
+        $clean = $this->pageType()->sanitizeContent($this, $doc);
         $this->Content = TextContent::encode($clean);
         $this->refreshPlainText($clean);
     }
 
     public function refreshPlainText(?array $doc = null): void
     {
-        $doc ??= $this->contentDoc();
-        $linked = TextContent::collectIds($doc, 'pageId');
-        $titles = $linked ? self::get()->filter('ID', $linked)->map('ID', 'Title')->toArray() : [];
-        $this->PlainText = TextContent::plainText($doc, $titles);
+        $this->PlainText = $this->pageType()->plainText($this, $doc ?? $this->contentDoc());
     }
 
     // ── Schreiben ───────────────────────────────────────────────────────
@@ -270,7 +263,7 @@ class TextPage extends DataObject
             $this->Hash = bin2hex(random_bytes(16));
         }
         if (!$this->Content) {
-            $this->Content = TextContent::encode(TextContent::emptyDoc());
+            $this->Content = TextContent::encode($this->pageType()->emptyContent());
         }
         if ($this->Icon === null || $this->Icon === '') {
             $this->Icon = $this->pageType()->defaultIcon();

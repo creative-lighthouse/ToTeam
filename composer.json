@@ -24,7 +24,10 @@
         "stevenpaw/stevens-silverstripe-icons": "dev-main",
         "symfony/var-exporter": "^7.4",
         "firebase/php-jwt": "^7.2",
-        "symbiote/silverstripe-queuedjobs": "^6.2"
+        "symbiote/silverstripe-queuedjobs": "^6.2",
+        "league/commonmark": "^2.10",
+        "dompdf/dompdf": "^3.1",
+        "openspout/openspout": "^5.15"
     },
     "require-dev": {
         "silverleague/ideannotator": "4.0.1",

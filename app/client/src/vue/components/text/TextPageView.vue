@@ -128,6 +128,7 @@ import TextVisibilityModal from '@components/text/TextVisibilityModal.vue'
 import TextVersionsModal from '@components/text/TextVersionsModal.vue'
 import TextDocumentPage from '@components/text/types/TextDocumentPage.vue'
 import TextScriptPage from '@components/text/types/TextScriptPage.vue'
+import TextSheetPage from '@components/text/types/TextSheetPage.vue'
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -140,6 +141,7 @@ const emit = defineEmits(['create-child'])
 const TYPE_COMPONENTS = {
   document: TextDocumentPage,
   script: TextScriptPage,
+  sheet: TextSheetPage,
 }
 
 const store = useTextStore()

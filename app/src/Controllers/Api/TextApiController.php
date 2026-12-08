@@ -539,6 +539,11 @@ class TextApiController extends ApiController
         if (!$newType) {
             return $this->errorResponse('Unbekannter Seitentyp', 400);
         }
+        // Nur Text-Seiten untereinander: Tabellen haben ein anderes Inhaltsformat
+        $convertible = ['document', 'script'];
+        if (!in_array($type, $convertible, true) || !in_array($page->Type, $convertible, true)) {
+            return $this->errorResponse('Diese Seite lässt sich nicht umwandeln', 400);
+        }
         if ($type === $page->Type) {
             return $this->successResponse(['page' => $this->formatPage($page, $access)]);
         }
@@ -780,7 +785,7 @@ class TextApiController extends ApiController
 
         $page->Title = $version->Title ?: $page->Title;
         // Erneut bereinigen: Rollen/Bilder könnten inzwischen gelöscht sein
-        $page->setContentDoc(TextContent::decode($version->Content));
+        $page->setContentDoc((string) $version->Content);
         $page->Version = (int) $page->Version + 1;
         $page->LastEditedByID = $member->ID;
         $page->write();

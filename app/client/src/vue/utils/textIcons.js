@@ -1,5 +1,5 @@
 import {
-  FileTextIcon, DramaIcon, NotebookPenIcon, BookOpenIcon, ClipboardListIcon, ListChecksIcon, ScrollTextIcon,
+  FileTextIcon, SheetIcon, DramaIcon, NotebookPenIcon, BookOpenIcon, ClipboardListIcon, ListChecksIcon, ScrollTextIcon,
   LightbulbIcon, InfoIcon, TriangleAlertIcon, WrenchIcon, HammerIcon, ZapIcon, CableIcon, LampIcon, FlashlightIcon,
   SpeakerIcon, MicIcon, MusicIcon, ClapperboardIcon, CameraIcon, PaletteIcon, SparklesIcon, GhostIcon, SkullIcon,
   TicketIcon, CalendarIcon, CircleCheckIcon, PinIcon, FolderIcon, CompassIcon, MapIcon, MapPinIcon, HouseIcon,
@@ -15,6 +15,7 @@ import {
 export const PAGE_ICONS = {
   'file-text': FileTextIcon,
   'drama': DramaIcon,
+  'sheet': SheetIcon,
   'notebook-pen': NotebookPenIcon,
   'book-open': BookOpenIcon,
   'clipboard-list': ClipboardListIcon,
@@ -69,6 +70,7 @@ export const PAGE_ICONS = {
 export const PAGE_TYPES = [
   { key: 'document', label: 'Dokument', icon: 'file-text' },
   { key: 'script', label: 'Skript', icon: 'drama' },
+  { key: 'sheet', label: 'Tabelle', icon: 'sheet' },
 ]
 
 const TYPE_DEFAULTS = Object.fromEntries(PAGE_TYPES.map(t => [t.key, t.icon]))

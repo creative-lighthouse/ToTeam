@@ -9,6 +9,11 @@
     --TextColumn: 72rem;
 }
 
+// Tabellen nutzen die volle Breite
+.text-page--sheet {
+    --TextColumn: 100%;
+}
+
 .text-page_bar {
     position: sticky;
     top: var(--AppHeaderHeight);
@@ -120,6 +125,7 @@
 .text-page_head,
 .text-page > .text-document-page,
 .text-page > .text-script-page,
+.text-page > .text-sheet-page,
 .text-page_children {
     max-width: var(--TextColumn);
     margin-left: auto;
@@ -256,7 +262,8 @@
 }
 
 .text-page > .text-document-page,
-.text-page > .text-script-page {
+.text-page > .text-script-page,
+.text-page > .text-sheet-page {
     padding-top: 1rem;
 }
 
