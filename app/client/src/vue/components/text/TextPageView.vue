@@ -92,7 +92,6 @@
       :page="page"
       :mode="mode"
       @change="onContentChange"
-      @request-mode="m => (mode = m)"
     />
 
     <section v-if="page.Children?.length" class="text-page_children no-print">
@@ -115,7 +114,7 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
-import { LockIcon, EyeIcon, PencilIcon, CrosshairIcon, GraduationCapIcon, UsersIcon, CalendarClockIcon } from '@lucide/vue'
+import { LockIcon, EyeIcon, PencilIcon, CrosshairIcon, GraduationCapIcon, UsersIcon } from '@lucide/vue'
 import { useTextStore } from '@stores/text'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import { usePageAutosave } from '@utils/textEditor/usePageAutosave'
@@ -128,7 +127,6 @@ import TextVisibilityModal from '@components/text/TextVisibilityModal.vue'
 import TextVersionsModal from '@components/text/TextVersionsModal.vue'
 import TextDocumentPage from '@components/text/types/TextDocumentPage.vue'
 import TextScriptPage from '@components/text/types/TextScriptPage.vue'
-import TextProtocolPage from '@components/text/types/TextProtocolPage.vue'
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -141,7 +139,6 @@ const emit = defineEmits(['create-child'])
 const TYPE_COMPONENTS = {
   document: TextDocumentPage,
   script: TextScriptPage,
-  protocol: TextProtocolPage,
 }
 
 const store = useTextStore()
@@ -165,8 +162,6 @@ const modes = computed(() => [
   props.page.Type === 'script' && { key: 'focus', label: 'Fokus', icon: CrosshairIcon },
   props.page.Type === 'script' && { key: 'learn', label: 'Lernen', icon: GraduationCapIcon },
   props.page.Type === 'script' && props.page.TypeData?.CanManageRoles && { key: 'roles', label: 'Rollen', icon: UsersIcon },
-  // Protokoll: Termin zuordnen, Datum, Anwesenheit
-  props.page.Type === 'protocol' && props.page.CanEdit && { key: 'assign', label: 'Zuordnung', icon: CalendarClockIcon },
 ].filter(Boolean))
 
 const autosave = usePageAutosave(() => store.currentPage, {

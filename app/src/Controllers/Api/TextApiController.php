@@ -13,7 +13,7 @@ use App\Text\TextImage;
 use App\Text\TextPage;
 use App\Text\TextPageVersion;
 use App\Text\TextProtocolAttendee;
-use App\Text\Types\ProtocolType;
+use App\Text\TextProtocol;
 use App\Calendar\Appointment;
 use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Control\HTTPResponse;
@@ -942,8 +942,9 @@ class TextApiController extends ApiController
         if ($error) {
             return [null, null, $error];
         }
-        if ($page->Type !== 'protocol') {
-            return [null, null, $this->errorResponse('Keine Protokoll-Seite', 400)];
+        // Termine lassen sich nur mit Dokumenten verknüpfen (Skripte haben ihre Events)
+        if ($page->Type !== 'document') {
+            return [null, null, $this->errorResponse('Nur Dokumente lassen sich mit einem Termin verknüpfen', 400)];
         }
         if (!$access->canEditPage($page)) {
             return [null, null, $this->errorResponse('Keine Berechtigung', 403)];
@@ -977,7 +978,7 @@ class TextApiController extends ApiController
 
         $appointments = [];
         foreach ($list->limit(60) as $appointment) {
-            $appointments[] = ProtocolType::formatAppointment($appointment);
+            $appointments[] = TextProtocol::formatAppointment($appointment);
         }
         return $this->jsonResponse(['appointments' => $appointments]);
     }
@@ -1000,19 +1001,21 @@ class TextApiController extends ApiController
         $body = $this->getJsonBody();
         if (array_key_exists('AppointmentID', $body)) {
             $appointmentID = (int) $body['AppointmentID'];
-            if ($appointmentID) {
+            if (!$appointmentID) {
+                TextProtocol::unlink($page);
+            } else {
                 $appointment = Appointment::get()->byID($appointmentID);
-                if (!ProtocolType::appointmentInOrg($appointment, (int) $page->OrganizationID)) {
+                if (!TextProtocol::appointmentInOrg($appointment, (int) $page->OrganizationID)) {
                     return $this->errorResponse('Termin nicht gefunden', 404);
                 }
                 // Ohne eigenes Datum gilt das des Termins
                 if (!$page->ProtocolDate && !array_key_exists('ProtocolDate', $body)) {
                     $page->ProtocolDate = $appointment->DateStart;
                 }
+                $page->AppointmentID = $appointmentID;
             }
-            $page->AppointmentID = $appointmentID;
         }
-        if (array_key_exists('ProtocolDate', $body)) {
+        if (array_key_exists('ProtocolDate', $body) && $page->AppointmentID) {
             $date = $body['ProtocolDate'];
             if ($date !== null && $date !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $date)) {
                 return $this->errorResponse('Ungültiges Datum', 400);
@@ -1041,11 +1044,11 @@ class TextApiController extends ApiController
         if ($error) {
             return $error;
         }
-        if (!ProtocolType::appointmentInOrg($page->AppointmentID ? $page->Appointment() : null, (int) $page->OrganizationID)) {
+        if (!TextProtocol::appointmentInOrg($page->AppointmentID ? $page->Appointment() : null, (int) $page->OrganizationID)) {
             return $this->errorResponse('Bitte zuerst einen Termin zuordnen', 400);
         }
 
-        $present = ProtocolType::syncFromRsvps($page);
+        $present = TextProtocol::syncFromRsvps($page);
 
         return $this->successResponse(
             ['page' => $this->formatPage($page, $access)],
@@ -1072,7 +1075,7 @@ class TextApiController extends ApiController
         $memberID = (int) ($body['MemberID'] ?? 0);
         $row = TextProtocolAttendee::get()->filter(['PageID' => $page->ID, 'MemberID' => $memberID])->first();
         if (!$row) {
-            if (!in_array($memberID, ProtocolType::eligibleMemberIDs($page), true)) {
+            if (!in_array($memberID, TextProtocol::eligibleMemberIDs($page), true)) {
                 return $this->errorResponse('Diese Person gehört nicht zur Organisation', 400);
             }
             $row = TextProtocolAttendee::create(['PageID' => $page->ID, 'MemberID' => $memberID]);
@@ -1112,7 +1115,6 @@ class TextApiController extends ApiController
             }
             $pages = TextPage::live()->filter([
                 'OrganizationID' => $org->ID,
-                'Type'           => 'protocol',
                 'AppointmentID'  => $appointment->ID,
             ])->sort('Created');
             foreach ($pages as $page) {
@@ -1164,7 +1166,7 @@ class TextApiController extends ApiController
         }
 
         $body = $this->getJsonBody();
-        $orgs = ProtocolType::creatableOrgs($appointment, $member);
+        $orgs = TextProtocol::creatableOrgs($appointment, $member);
         $wanted = (int) ($body['OrganizationID'] ?? 0);
         $access = null;
         foreach ($orgs as $candidate) {
@@ -1182,7 +1184,8 @@ class TextApiController extends ApiController
         $page = TextPage::create([
             'OrganizationID' => $access->org->ID,
             'ParentID'       => $parent ? $parent->ID : 0,
-            'Type'           => 'protocol',
+            'Type'           => 'document',
+            'Icon'           => 'notebook-pen',
             'Title'          => mb_substr(trim('Protokoll ' . $appointment->Title . ($date ? ' – ' . $date : '')), 0, 255),
             'AppointmentID'  => $appointment->ID,
             'ProtocolDate'   => $appointment->DateStart,

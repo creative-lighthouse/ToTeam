@@ -8,8 +8,8 @@ use App\Teams\Organization;
 use App\Text\TextPage;
 
 /**
- * Protokoll-Seiten: Termin zuordnen, Zusagen einmalig übernehmen, Anwesenheit
- * von Hand ändern, Protokoll vom Termin aus anlegen.
+ * Protokolle (Dokumente mit verknüpftem Termin): Termin verknüpfen, Zusagen
+ * einmalig übernehmen, Anwesenheit von Hand ändern, vom Termin aus anlegen.
  */
 class ProtocolTest extends TextApiTestCase
 {
@@ -32,7 +32,7 @@ class ProtocolTest extends TextApiTestCase
 
     private function attendee(array $page, int $memberID): ?array
     {
-        foreach ($page['TypeData']['Attendees'] as $row) {
+        foreach ($page['TypeData']['Protocol']['Attendees'] as $row) {
             if ($row['MemberID'] === $memberID) {
                 return $row;
             }
@@ -42,15 +42,16 @@ class ProtocolTest extends TextApiTestCase
 
     public function testAssignAppointmentAndSyncOnce(): void
     {
-        $page = $this->createPage('Sitzung', 0, 'protocol');
+        $page = $this->createPage('Sitzung');
 
         $appointments = $this->apiOk($this->editor, 'GET', 'protocolAppointments/' . $page['ID'])['appointments'];
         $this->assertContains((int) $this->appointment->ID, array_column($appointments, 'ID'));
 
+        $this->assertNull($page['TypeData']['Protocol'], 'Ohne Termin keine Protokoll-Leiste');
         $page = $this->apiOk($this->editor, 'PUT', 'protocol/' . $page['ID'], ['AppointmentID' => $this->appointment->ID])['data']['page'];
-        $this->assertSame('Vorstandssitzung', $page['TypeData']['Appointment']['Title']);
-        $this->assertSame('2026-12-10', $page['TypeData']['ProtocolDate']);
-        $this->assertSame([], $page['TypeData']['Attendees'], 'Kein automatisches Übernehmen');
+        $this->assertSame('Vorstandssitzung', $page['TypeData']['Protocol']['Appointment']['Title']);
+        $this->assertSame('2026-12-10', $page['TypeData']['Protocol']['ProtocolDate']);
+        $this->assertSame([], $page['TypeData']['Protocol']['Attendees'], 'Kein automatisches Übernehmen');
 
         $page = $this->apiOk($this->editor, 'POST', 'protocolSync/' . $page['ID'])['data']['page'];
         $this->assertTrue($this->attendee($page, $this->editor->ID)['Present']);
@@ -82,7 +83,7 @@ class ProtocolTest extends TextApiTestCase
 
     public function testRightsAndValidation(): void
     {
-        $page = $this->createPage('Sitzung', 0, 'protocol');
+        $page = $this->createPage('Sitzung');
         $this->assertSame(403, $this->api($this->reader, 'PUT', 'protocol/' . $page['ID'], ['AppointmentID' => $this->appointment->ID])['_status']);
         $this->assertSame(400, $this->api($this->editor, 'POST', 'protocolSync/' . $page['ID'])['_status'], 'Ohne Termin');
 
@@ -93,8 +94,8 @@ class ProtocolTest extends TextApiTestCase
 
         $this->assertSame(400, $this->api($this->editor, 'PUT', 'protocolAttendee/' . $page['ID'], ['MemberID' => $this->outsider->ID, 'Present' => true])['_status']);
 
-        $doc = $this->createPage('Kein Protokoll');
-        $this->assertSame(400, $this->api($this->editor, 'PUT', 'protocol/' . $doc['ID'], ['AppointmentID' => $this->appointment->ID])['_status']);
+        $script = $this->createPage('Skript', 0, 'script');
+        $this->assertSame(400, $this->api($this->editor, 'PUT', 'protocol/' . $script['ID'], ['AppointmentID' => $this->appointment->ID])['_status']);
     }
 
     public function testCreateFromAppointment(): void
@@ -105,9 +106,10 @@ class ProtocolTest extends TextApiTestCase
 
         $this->assertSame(403, $this->api($this->reader, 'POST', 'appointmentProtocol/' . $this->appointment->ID, [])['_status']);
         $page = $this->apiOk($this->editor, 'POST', 'appointmentProtocol/' . $this->appointment->ID, [])['data']['page'];
-        $this->assertSame('protocol', $page['Type']);
+        $this->assertSame('document', $page['Type']);
+        $this->assertSame('notebook-pen', $page['Icon']);
         $this->assertSame('Protokoll Vorstandssitzung – 10.12.2026', $page['Title']);
-        $this->assertSame((int) $this->appointment->ID, $page['TypeData']['Appointment']['ID']);
+        $this->assertSame((int) $this->appointment->ID, $page['TypeData']['Protocol']['Appointment']['ID']);
         $this->assertSame('Protokolle', $page['Breadcrumbs'][0]['Title']);
 
         // Zweites Protokoll landet in derselben Sammelseite
@@ -126,7 +128,7 @@ class ProtocolTest extends TextApiTestCase
 
     public function testPurgeRemovesAttendees(): void
     {
-        $page = $this->createPage('Sitzung', 0, 'protocol');
+        $page = $this->createPage('Sitzung');
         $this->apiOk($this->editor, 'PUT', 'protocol/' . $page['ID'], ['AppointmentID' => $this->appointment->ID]);
         $this->apiOk($this->editor, 'POST', 'protocolSync/' . $page['ID']);
         $this->apiOk($this->editor, 'DELETE', 'remove/' . $page['ID']);
@@ -145,5 +147,26 @@ class ProtocolTest extends TextApiTestCase
         $this->assertFalse($info['enabled']);
         $this->assertSame([], $info['organizations'], 'Ausgeblendet: kein Anlegen');
         $this->assertSame(400, $this->api($this->editor, 'POST', 'appointmentProtocol/' . $this->appointment->ID, [])['_status']);
+    }
+
+    public function testUnlinkRemovesProtocolData(): void
+    {
+        $page = $this->createPage('Sitzung');
+        $this->apiOk($this->editor, 'PUT', 'protocol/' . $page['ID'], ['AppointmentID' => $this->appointment->ID]);
+        $this->apiOk($this->editor, 'POST', 'protocolSync/' . $page['ID']);
+
+        $page = $this->apiOk($this->editor, 'PUT', 'protocol/' . $page['ID'], ['AppointmentID' => 0])['data']['page'];
+        $this->assertNull($page['TypeData']['Protocol']);
+        $record = TextPage::get()->byID($page['ID']);
+        $this->assertNull($record->ProtocolDate);
+        $this->assertSame(0, $record->ProtocolAttendees()->count());
+    }
+
+    public function testOldProtocolPagesBecomeDocuments(): void
+    {
+        $page = $this->createPage('Altes Protokoll');
+        \SilverStripe\ORM\DB::prepared_query('UPDATE "TextPage" SET "Type" = ? WHERE "ID" = ?', ['protocol', $page['ID']]);
+        singleton(TextPage::class)->requireDefaultRecords();
+        $this->assertSame('document', TextPage::get()->byID($page['ID'])->Type);
     }
 }

@@ -69,7 +69,6 @@ export const PAGE_ICONS = {
 export const PAGE_TYPES = [
   { key: 'document', label: 'Dokument', icon: 'file-text' },
   { key: 'script', label: 'Skript', icon: 'drama' },
-  { key: 'protocol', label: 'Protokoll', icon: 'notebook-pen' },
 ]
 
 const TYPE_DEFAULTS = Object.fromEntries(PAGE_TYPES.map(t => [t.key, t.icon]))

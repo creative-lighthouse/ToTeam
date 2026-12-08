@@ -8,7 +8,6 @@ use App\Teams\OrgEvent;
 use App\Teams\Organization;
 use App\Teams\OrgRole;
 use App\Text\Types\DocumentType;
-use App\Text\Types\ProtocolType;
 use App\Text\Types\ScriptType;
 use App\Text\Types\TextPageType;
 use SilverStripe\ORM\DataObject;
@@ -74,7 +73,6 @@ class TextPage extends DataObject
     private static array $page_types = [
         'document' => DocumentType::class,
         'script'   => ScriptType::class,
-        'protocol' => ProtocolType::class,
     ];
 
     private static $table_name = 'TextPage';
@@ -311,6 +309,8 @@ class TextPage extends DataObject
     public function requireDefaultRecords()
     {
         parent::requireDefaultRecords();
+        // Den Seitentyp "protocol" gibt es nicht mehr: Protokolle sind Dokumente mit Termin
+        DB::query('UPDATE "TextPage" SET "Type" = \'document\' WHERE "Type" = \'protocol\'');
         $stats = ScriptMigration::run();
         if ($stats['scripts'] || $stats['permissions']) {
             DB::alteration_message(sprintf(
@@ -418,6 +418,9 @@ class TextPage extends DataObject
         }
         foreach ($this->ScriptRoles() as $role) {
             $role->delete();
+        }
+        foreach ($this->ProtocolAttendees() as $attendee) {
+            $attendee->delete();
         }
         $this->VisibleForRoles()->removeAll();
         $this->Events()->removeAll();

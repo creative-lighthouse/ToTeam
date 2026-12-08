@@ -1,10 +1,11 @@
 @use "../../../base/variables" as *;
 
-// Protokoll-Seiten: Übersicht (Datum, Termin, Anwesende) und Modus "Zuordnung"
+// Protokolle (Dokumente mit Termin): Leiste, Terminauswahl, Anwesenheits-Modal
 .text-protocol-summary {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    align-items: flex-start;
+    gap: 0.6rem;
     margin-bottom: 1.5rem;
     padding: 0.9rem 1rem;
     border: 1px solid var(--ColorLightGray);
@@ -54,100 +55,10 @@
     color: var(--ColorPrimary);
 }
 
-.text-protocol-summary_people {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-
-.text-protocol-summary_person {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.15rem 0.6rem 0.15rem 0.2rem;
-    border-radius: 999px;
-    background: var(--ColorWhite);
-    border: 1px solid var(--ColorLightGray);
-    font-size: 0.8rem;
-}
-
-.text-protocol-summary_avatar,
-.text-protocol-assign_avatar {
-    width: 1.3rem;
-    height: 1.3rem;
-    border-radius: 50%;
-    object-fit: cover;
-}
-
-.text-protocol-summary_cta {
-    align-self: flex-start;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    border: none;
-    background: none;
-    padding: 0;
-    color: var(--ColorPrimary);
-    font: inherit;
-    cursor: pointer;
-
-    &:hover {
-        text-decoration: underline;
-    }
-}
-
-.text-protocol-assign {
-    display: flex;
-    flex-direction: column;
-    gap: 1.5rem;
-}
-
-.text-protocol-assign_block {
-    display: flex;
-    flex-direction: column;
-    gap: 0.6rem;
-    align-items: flex-start;
-
-    .app-button {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-    }
-}
-
-.text-protocol-assign_title {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin: 0;
-    font-size: 1.05rem;
-}
-
 .text-protocol-assign_hint {
     margin: 0;
     font-size: 0.85rem;
     opacity: 0.7;
-}
-
-.text-protocol-assign_current {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 1rem;
-    padding: 0.6rem 0.8rem;
-    border-radius: 0.5rem;
-    background: var(--ColorPrimaryLight);
-}
-
-.text-protocol-assign_picker {
-    width: 100%;
-    max-width: 34rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
 }
 
 .text-protocol-assign_search {
@@ -217,34 +128,6 @@
     font: inherit;
 }
 
-.text-protocol-assign_people {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-    gap: 0.25rem 1rem;
-
-    label {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.3rem 0.4rem;
-        border-radius: 0.375rem;
-        cursor: pointer;
-
-        &:hover {
-            background: var(--ColorVeryLightGray);
-        }
-    }
-}
-
-.text-protocol-assign_name {
-    flex: 1;
-    min-width: 0;
-}
-
 .text-protocol-assign_rsvp {
     font-size: 0.7rem;
     padding: 0.05rem 0.4rem;
@@ -262,16 +145,6 @@
     &--Maybe {
         background: var(--ColorStatusWarningAccent);
     }
-}
-
-.text-protocol-assign_error {
-    color: var(--ColorStatusBad);
-}
-
-.text-protocol-assign_actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
 }
 
 // Modal "Anwesenheit"
@@ -383,5 +256,55 @@
             font-size: 0;
             gap: 0;
         }
+    }
+}
+
+.text-protocol-summary_link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.7rem;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: 999px;
+    background: var(--ColorWhite);
+    color: var(--ColorBlack);
+    font-size: 0.8rem;
+    text-decoration: none;
+
+    &:hover {
+        border-color: var(--ColorPrimary);
+        color: var(--ColorPrimary);
+    }
+}
+
+// Bearbeiten-Modus ohne Termin: dezenter Einstieg zum Verknüpfen
+.text-document-page_link-appointment {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 1rem;
+    padding: 0.2rem 0.5rem;
+    border: none;
+    border-radius: 0.35rem;
+    background: none;
+    color: var(--ColorBlack);
+    font: inherit;
+    font-size: 0.85rem;
+    opacity: 0.6;
+    cursor: pointer;
+
+    &:hover {
+        opacity: 1;
+        background: var(--ColorVeryLightGray);
+    }
+}
+
+.text-appointment-picker-modal {
+    .text-protocol-assign_search {
+        margin-bottom: 0.5rem;
+    }
+
+    .text-protocol-assign_list {
+        max-height: 50vh;
     }
 }

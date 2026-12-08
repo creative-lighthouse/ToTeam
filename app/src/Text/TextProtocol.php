@@ -1,37 +1,24 @@
 <?php
 
-namespace App\Text\Types;
+namespace App\Text;
 
 use App\Calendar\Appointment;
 use App\Teams\Organization;
 use App\Teams\OrganizationMembership;
-use App\Text\TextAccess;
-use App\Text\TextPage;
-use App\Text\TextProtocolAttendee;
 use SilverStripe\Security\Member;
 
 /**
- * Protokoll einer Sitzung: Datum, zugeordneter Termin (Appointment),
- * Anwesende ({@see TextProtocolAttendee}) und Beschlüsse (Block `decision`
- * im Inhalt). Die Anwesenheit ist nicht live mit dem Kalender verknüpft —
+ * Protokoll-Funktionen einer Text-Seite (Dokument): ein verknüpfter Termin
+ * (`TextPage.Appointment`), Datum der Sitzung und Anwesende
+ * ({@see TextProtocolAttendee}); Beschlüsse stehen als Block `decision` im
+ * Inhalt. Die Anwesenheit ist nicht live mit dem Kalender verknüpft —
  * {@see self::syncFromRsvps()} übernimmt die Zusagen nur auf Knopfdruck.
+ *
+ * Früher ein eigener Seitentyp `protocol`; solche Seiten sind jetzt Dokumente
+ * (umgestellt in {@see TextPage::requireDefaultRecords()}).
  */
-class ProtocolType extends TextPageType
+class TextProtocol
 {
-    public function key(): string
-    {
-        return 'protocol';
-    }
-
-    public function label(): string
-    {
-        return 'Protokoll';
-    }
-
-    public function defaultIcon(): string
-    {
-        return 'notebook-pen';
-    }
 
     /** Ob der Termin in einer Organisation liegt — nur solche Termine lassen sich zuordnen */
     public static function appointmentInOrg(?Appointment $appointment, int $orgID): bool
@@ -114,8 +101,12 @@ class ProtocolType extends TextPageType
         return $present;
     }
 
-    public function apiData(TextPage $page, TextAccess $access): array
+    /** Daten für `TypeData.Protocol`; null, solange kein Termin verknüpft ist */
+    public static function apiData(TextPage $page): ?array
     {
+        if (!$page->AppointmentID) {
+            return null;
+        }
         $appointment = $page->AppointmentID ? $page->Appointment() : null;
         $attendees = [];
         foreach ($page->ProtocolAttendees() as $row) {
@@ -134,11 +125,15 @@ class ProtocolType extends TextPageType
         ];
     }
 
-    public function onPurge(TextPage $page): void
+    /** Verknüpfung lösen: Termin, Datum und Anwesenheit entfernen */
+    public static function unlink(TextPage $page): void
     {
         foreach ($page->ProtocolAttendees() as $row) {
             $row->delete();
         }
+        $page->AppointmentID = 0;
+        $page->ProtocolDate = null;
+        $page->ProtocolSyncedAt = null;
     }
 
     /** Organisationen eines Termins, in denen der Nutzer Protokolle anlegen darf */

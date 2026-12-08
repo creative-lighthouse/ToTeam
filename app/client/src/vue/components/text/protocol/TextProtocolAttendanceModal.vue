@@ -48,7 +48,7 @@
     <p v-if="error" class="app-modal_error">{{ error }}</p>
 
     <template #actions>
-      <AppButton v-if="canEdit && page.TypeData?.Appointment" variant="secondary" :disabled="syncing" @click="sync">
+      <AppButton v-if="canEdit && page.TypeData?.Protocol?.Appointment" variant="secondary" :disabled="syncing" @click="sync">
         <RefreshCwIcon :size="14" /> Aus Zusagen übernehmen
       </AppButton>
       <AppButton variant="primary" @click="close">Fertig</AppButton>
@@ -86,7 +86,7 @@ const orgMembers = ref([])
 const canEdit = computed(() => !!props.page.CanEdit)
 
 const rows = computed(() => {
-  const list = [...(props.page.TypeData?.Attendees || [])]
+  const list = [...(props.page.TypeData?.Protocol?.Attendees || [])]
   if (canEdit.value) {
     const known = new Set(list.map(r => r.MemberID))
     for (const m of orgMembers.value) {
@@ -115,7 +115,7 @@ async function set(person, present) {
 }
 
 async function sync() {
-  if (props.page.TypeData?.Attendees?.length && !confirm('Anwesenheit neu aus den Zusagen übernehmen? Änderungen von Hand gehen dabei verloren.')) return
+  if (props.page.TypeData?.Protocol?.Attendees?.length && !confirm('Anwesenheit neu aus den Zusagen übernehmen? Änderungen von Hand gehen dabei verloren.')) return
   syncing.value = true
   error.value = null
   try {
