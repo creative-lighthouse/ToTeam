@@ -88,6 +88,7 @@
 
     <component
       :is="typeComponent"
+      :key="page.Type"
       ref="body"
       :page="page"
       :mode="mode"
@@ -246,10 +247,30 @@ const menuButtonAnchor = () => document.querySelector('.text-page_bar .app-modal
 const menuItems = computed(() => [
   props.page.CanEdit && { label: 'Unterseite anlegen', onClick: () => emit('create-child', menuButtonAnchor()) },
   props.page.CanEdit && { label: 'Sichtbarkeit…', onClick: () => visibilityModal.value?.open(props.page) },
+  props.page.CanEdit && props.page.Type === 'document' && { label: 'In Skript umwandeln', onClick: () => convert('script') },
+  props.page.CanEdit && props.page.Type === 'script' && { label: 'In Dokument umwandeln', onClick: () => convert('document') },
   { label: 'Versionen…', onClick: () => versionsModal.value?.open(props.page) },
   { label: 'Drucken', onClick: () => window.print() },
   props.page.CanDelete && { label: 'In den Papierkorb', onClick: trash, danger: true },
 ])
+
+// Was beim Umwandeln verloren geht (Hinweis in der Rückfrage)
+const CONVERT_LOSSES = {
+  script: 'Eine Termin-Verknüpfung samt Datum und Anwesenheit geht dabei verloren.',
+  document: 'Rollen, Rollenverteilung (Besetzungen), Event-Verknüpfungen, Rollen-Angaben an den Absätzen und Charakter-Markierungen auf Fotos gehen dabei verloren.',
+}
+
+async function convert(type) {
+  const label = type === 'script' ? 'Skript' : 'Dokument'
+  if (!confirm(`„${props.page.Title}“ in ein ${label} umwandeln?\n\n${CONVERT_LOSSES[type]} Der Text bleibt erhalten, der alte Stand auch unter „Versionen“.`)) return
+  await autosave.flush()
+  const response = await store.convertPage(props.page.ID, type)
+  if (!response.success) {
+    alert('Fehler: ' + (response.error || 'Umwandeln fehlgeschlagen.'))
+    return
+  }
+  mode.value = 'view'
+}
 
 async function trash() {
   const count = store.descendantIds(props.page.ID).size

@@ -139,6 +139,16 @@ export const useTextStore = defineStore('text', () => {
     return response
   }
 
+  /** Seitentyp wechseln (Dokument ⇄ Skript); ersetzt die geöffnete Seite samt Inhalt */
+  async function convertPage(id, type) {
+    const response = await apiPost(`/text/convert/${id}`, { Type: type })
+    if (response.success && response.data?.page) {
+      syncTreeEntry(response.data.page)
+      if (currentPage.value?.ID === id) currentPage.value = response.data.page
+    }
+    return response
+  }
+
   async function setVisibility(id, roleIds) {
     const response = await apiPut(`/text/visibility/${id}`, { RoleIDs: roleIds })
     if (response.success && response.data?.page) {
@@ -276,6 +286,7 @@ export const useTextStore = defineStore('text', () => {
     createPage,
     savePage,
     movePage,
+    convertPage,
     setVisibility,
     trashPage,
     fetchTrash,

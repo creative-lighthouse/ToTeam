@@ -38,6 +38,7 @@ class TextApiController extends ApiController
         'store',
         'update',
         'move',
+        'convert',
         'visibility',
         'remove',
         'trash',
@@ -508,6 +509,69 @@ class TextApiController extends ApiController
         TextAccess::reset();
         $access = TextAccess::for($member, (int) $page->OrganizationID);
         return $this->successResponse(['pages' => $this->treeFor($access)], 'Seite verschoben');
+    }
+
+    /**
+     * POST /api/v1/text/convert/$ID {Type} — Seitentyp wechseln (Dokument ⇄ Skript).
+     * Was der neue Typ nicht kennt, geht verloren: beim Skript → Dokument die Rollen
+     * (samt Besetzungen und Foto-Charakteren), Event-Verknüpfungen und Rollen-Angaben
+     * an den Absätzen; beim Dokument → Skript Termin, Datum und Anwesenheit.
+     */
+    public function convert(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member);
+        if ($error) {
+            return $error;
+        }
+        if (!$access->canEditPage($page)) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+
+        $type = (string) ($this->getJsonBody()['Type'] ?? '');
+        $newType = TextPage::typeFor($type);
+        if (!$newType) {
+            return $this->errorResponse('Unbekannter Seitentyp', 400);
+        }
+        if ($type === $page->Type) {
+            return $this->successResponse(['page' => $this->formatPage($page, $access)]);
+        }
+
+        $oldType = $page->pageType();
+        if ($page->isScript()) {
+            foreach ($page->ScriptRoles() as $role) {
+                $role->delete(); // Besetzungen, Foto-Charaktere und Absatz-Verweise gehen mit
+            }
+            $page->Events()->removeAll();
+        }
+        if ($page->AppointmentID || $page->ProtocolAttendees()->exists()) {
+            TextProtocol::unlink($page);
+        }
+
+        // Standard-Icon des alten Typs gegen das des neuen tauschen, eigene Icons bleiben
+        if (!$page->Icon || $page->Icon === $oldType->defaultIcon() || $page->Icon === 'notebook-pen') {
+            $page->Icon = $newType->defaultIcon();
+        }
+        $page->Type = $type;
+        // Neu bereinigen: Rollen/Regieanweisungen gibt es nur im Skript
+        $page->setContentDoc($page->contentDoc());
+        $page->Version = (int) $page->Version + 1;
+        $page->LastEditedByID = $member->ID;
+        if ($error = $this->writePage($page)) {
+            return $this->errorResponse($error, 400);
+        }
+        $page->snapshot($member, true);
+
+        return $this->successResponse(
+            ['page' => $this->formatPage($page, $access)],
+            'Umgewandelt in ' . $newType->label()
+        );
     }
 
     /** PUT /api/v1/text/visibility/$ID {RoleIDs: int[]} — leer = alle Mitglieder */
