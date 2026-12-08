@@ -2,6 +2,7 @@
 
 namespace App\Text;
 
+use App\Calendar\Appointment;
 use App\Skript\ScriptRole;
 use App\Teams\OrgEvent;
 use App\Teams\Organization;
@@ -44,6 +45,11 @@ use SilverStripe\Security\Member;
  * @property int $LastEditedByID
  * @property int $DeletedByID
  * @property int $TrashRootID
+ * @property ?string $ProtocolDate
+ * @property ?string $ProtocolSyncedAt
+ * @property int $AppointmentID
+ * @method Appointment Appointment()
+ * @method DataList|TextProtocolAttendee[] ProtocolAttendees()
  * @method Organization Organization()
  * @method TextPage Parent()
  * @method Member CreatedBy()
@@ -85,6 +91,9 @@ class TextPage extends DataObject
         'SortOrder' => 'Int',
         'Version'   => 'Int',
         'DeletedAt' => 'Datetime',
+        // Protokoll: Datum der Sitzung und wann zuletzt "Aus Zusagen übernehmen" lief
+        'ProtocolDate'     => 'Date',
+        'ProtocolSyncedAt' => 'Datetime',
     ];
 
     private static $has_one = [
@@ -94,12 +103,15 @@ class TextPage extends DataObject
         'LastEditedBy' => Member::class,
         'DeletedBy'    => Member::class,
         'TrashRoot'    => TextPage::class,
+        // Protokoll: der Termin, zu dem es gehört (ein Termin kann mehrere Protokolle haben)
+        'Appointment'  => Appointment::class,
     ];
 
     private static $has_many = [
         'Children'    => TextPage::class . '.Parent',
         'Versions'    => TextPageVersion::class,
         'ScriptRoles' => ScriptRole::class . '.Page',
+        'ProtocolAttendees' => TextProtocolAttendee::class . '.Page',
     ];
 
     private static $many_many = [

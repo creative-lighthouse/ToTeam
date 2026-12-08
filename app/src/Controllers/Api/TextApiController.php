@@ -12,6 +12,9 @@ use App\Text\TextContent;
 use App\Text\TextImage;
 use App\Text\TextPage;
 use App\Text\TextPageVersion;
+use App\Text\TextProtocolAttendee;
+use App\Text\Types\ProtocolType;
+use App\Calendar\Appointment;
 use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Control\HTTPResponse;
 use SilverStripe\ORM\DB;
@@ -46,6 +49,12 @@ class TextApiController extends ApiController
         'search',
         'image',
         'images',
+        'protocolAppointments',
+        'protocol',
+        'protocolSync',
+        'protocolAttendee',
+        'appointmentProtocols',
+        'appointmentProtocol',
     ];
 
     protected function getDefaultAction()
@@ -919,5 +928,286 @@ class TextApiController extends ApiController
             return $error;
         }
         return $this->jsonResponse(['images' => (object) TextImage::urlsForPage($page)]);
+    }
+
+    // ── Protokolle ──────────────────────────────────────────────────────
+
+    /**
+     * Protokoll-Seite laden, die der Nutzer bearbeiten darf.
+     * @return array{0: ?TextPage, 1: ?TextAccess, 2: ?HTTPResponse}
+     */
+    private function editableProtocol(HTTPRequest $request, Member $member): array
+    {
+        [$page, $access, $error] = $this->loadPage($request, $member);
+        if ($error) {
+            return [null, null, $error];
+        }
+        if ($page->Type !== 'protocol') {
+            return [null, null, $this->errorResponse('Keine Protokoll-Seite', 400)];
+        }
+        if (!$access->canEditPage($page)) {
+            return [null, null, $this->errorResponse('Keine Berechtigung', 403)];
+        }
+        return [$page, $access, null];
+    }
+
+    /**
+     * GET /api/v1/text/protocolAppointments/$ID?q= — Termine der Organisation zur
+     * Auswahl: die kommenden 60 Tage und vergangene (neueste zuerst), max. 60.
+     */
+    public function protocolAppointments(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        [$page, , $error] = $this->editableProtocol($request, $member);
+        if ($error) {
+            return $error;
+        }
+
+        $list = Appointment::get()
+            ->filter('Organisations.ID', (int) $page->OrganizationID)
+            ->filter('DateStart:LessThanOrEqual', date('Y-m-d', strtotime('+60 days')))
+            ->sort(['DateStart' => 'DESC', 'TimeStart' => 'DESC']);
+        $q = trim((string) $request->getVar('q'));
+        if ($q !== '') {
+            $list = $list->filter('Title:PartialMatch', $q);
+        }
+
+        $appointments = [];
+        foreach ($list->limit(60) as $appointment) {
+            $appointments[] = ProtocolType::formatAppointment($appointment);
+        }
+        return $this->jsonResponse(['appointments' => $appointments]);
+    }
+
+    /** PUT /api/v1/text/protocol/$ID {AppointmentID?: int (0 = keiner), ProtocolDate?: 'Y-m-d'|null} */
+    public function protocol(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'PUT') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$page, $access, $error] = $this->editableProtocol($request, $member);
+        if ($error) {
+            return $error;
+        }
+
+        $body = $this->getJsonBody();
+        if (array_key_exists('AppointmentID', $body)) {
+            $appointmentID = (int) $body['AppointmentID'];
+            if ($appointmentID) {
+                $appointment = Appointment::get()->byID($appointmentID);
+                if (!ProtocolType::appointmentInOrg($appointment, (int) $page->OrganizationID)) {
+                    return $this->errorResponse('Termin nicht gefunden', 404);
+                }
+                // Ohne eigenes Datum gilt das des Termins
+                if (!$page->ProtocolDate && !array_key_exists('ProtocolDate', $body)) {
+                    $page->ProtocolDate = $appointment->DateStart;
+                }
+            }
+            $page->AppointmentID = $appointmentID;
+        }
+        if (array_key_exists('ProtocolDate', $body)) {
+            $date = $body['ProtocolDate'];
+            if ($date !== null && $date !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $date)) {
+                return $this->errorResponse('Ungültiges Datum', 400);
+            }
+            $page->ProtocolDate = $date ?: null;
+        }
+        $page->write();
+
+        return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Gespeichert');
+    }
+
+    /**
+     * POST /api/v1/text/protocolSync/$ID — "Aus Zusagen übernehmen": Anwesenheit
+     * einmalig aus den Antworten auf den Termin setzen (überschreibt Änderungen von Hand).
+     */
+    public function protocolSync(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$page, $access, $error] = $this->editableProtocol($request, $member);
+        if ($error) {
+            return $error;
+        }
+        if (!ProtocolType::appointmentInOrg($page->AppointmentID ? $page->Appointment() : null, (int) $page->OrganizationID)) {
+            return $this->errorResponse('Bitte zuerst einen Termin zuordnen', 400);
+        }
+
+        $present = ProtocolType::syncFromRsvps($page);
+
+        return $this->successResponse(
+            ['page' => $this->formatPage($page, $access)],
+            sprintf('%d Zusage%s übernommen', $present, $present === 1 ? '' : 'n')
+        );
+    }
+
+    /** PUT /api/v1/text/protocolAttendee/$ID {MemberID, Present} — Anwesenheit von Hand setzen */
+    public function protocolAttendee(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'PUT') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$page, $access, $error] = $this->editableProtocol($request, $member);
+        if ($error) {
+            return $error;
+        }
+
+        $body = $this->getJsonBody();
+        $memberID = (int) ($body['MemberID'] ?? 0);
+        $row = TextProtocolAttendee::get()->filter(['PageID' => $page->ID, 'MemberID' => $memberID])->first();
+        if (!$row) {
+            if (!in_array($memberID, ProtocolType::eligibleMemberIDs($page), true)) {
+                return $this->errorResponse('Diese Person gehört nicht zur Organisation', 400);
+            }
+            $row = TextProtocolAttendee::create(['PageID' => $page->ID, 'MemberID' => $memberID]);
+        }
+        if (!empty($body['Remove'])) {
+            $row->delete();
+        } else {
+            $row->Present = !empty($body['Present']);
+            $row->write();
+        }
+
+        return $this->successResponse(['page' => $this->formatPage($page, $access)]);
+    }
+
+    /**
+     * GET /api/v1/text/appointmentProtocols/$ID — Protokolle eines Termins (ID =
+     * Termin), die der Nutzer sehen darf, und die Organisationen, in denen er
+     * eins anlegen darf. Für den Termin-Dialog im Kalender.
+     */
+    public function appointmentProtocols(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        $appointment = Appointment::get()->byID((int) $request->param('ID'));
+        if (!$appointment) {
+            return $this->errorResponse('Termin nicht gefunden', 404);
+        }
+
+        $protocols = [];
+        $creatable = [];
+        foreach ($appointment->Organisations() as $org) {
+            $access = TextAccess::for($member, $org);
+            if (!$access || !$access->isMember) {
+                continue;
+            }
+            $pages = TextPage::live()->filter([
+                'OrganizationID' => $org->ID,
+                'Type'           => 'protocol',
+                'AppointmentID'  => $appointment->ID,
+            ])->sort('Created');
+            foreach ($pages as $page) {
+                if ($access->canView($page)) {
+                    $protocols[] = $page->toTreeApi($access) + [
+                        'OrganizationTitle' => $org->Title,
+                        'PresentCount'      => $page->ProtocolAttendees()->filter('Present', true)->count(),
+                    ];
+                }
+            }
+            if ($access->canEdit) {
+                $creatable[] = ['ID' => (int) $org->ID, 'Title' => $org->Title];
+            }
+        }
+
+        return $this->jsonResponse(['protocols' => $protocols, 'organizations' => $creatable]);
+    }
+
+    /**
+     * POST /api/v1/text/appointmentProtocol/$ID {OrganizationID?} — neues Protokoll
+     * für den Termin (ID = Termin). Es landet unter der Seite "Protokolle" der
+     * Organisation (wird bei Bedarf angelegt); Titel und Datum kommen vom Termin.
+     */
+    public function appointmentProtocol(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        $appointment = Appointment::get()->byID((int) $request->param('ID'));
+        if (!$appointment) {
+            return $this->errorResponse('Termin nicht gefunden', 404);
+        }
+
+        $body = $this->getJsonBody();
+        $orgs = ProtocolType::creatableOrgs($appointment, $member);
+        $wanted = (int) ($body['OrganizationID'] ?? 0);
+        $access = null;
+        foreach ($orgs as $candidate) {
+            if (!$wanted || (int) $candidate->org->ID === $wanted) {
+                $access = $candidate;
+                break;
+            }
+        }
+        if (!$access) {
+            return $this->errorResponse('Keine Berechtigung, hier Protokolle anzulegen', 403);
+        }
+
+        $parent = $this->protocolContainer($access, $member);
+        $date = $appointment->DateStart ? date('d.m.Y', strtotime($appointment->DateStart)) : '';
+        $page = TextPage::create([
+            'OrganizationID' => $access->org->ID,
+            'ParentID'       => $parent ? $parent->ID : 0,
+            'Type'           => 'protocol',
+            'Title'          => mb_substr(trim('Protokoll ' . $appointment->Title . ($date ? ' – ' . $date : '')), 0, 255),
+            'AppointmentID'  => $appointment->ID,
+            'ProtocolDate'   => $appointment->DateStart,
+            'CreatedByID'    => $member->ID,
+            'LastEditedByID' => $member->ID,
+        ]);
+        $page->write();
+        $page->snapshot($member, true);
+
+        TextAccess::reset();
+        $access = TextAccess::for($member, (int) $page->OrganizationID);
+
+        return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Protokoll angelegt');
+    }
+
+    /** Seite "Protokolle" auf oberster Ebene (sichtbar und unbeschränkt), sonst neu anlegen */
+    private function protocolContainer(TextAccess $access, Member $member): ?TextPage
+    {
+        $candidates = TextPage::live()->filter([
+            'OrganizationID' => $access->org->ID,
+            'ParentID'       => 0,
+            'Title'          => 'Protokolle',
+        ]);
+        foreach ($candidates as $candidate) {
+            if ($access->canView($candidate) && !$access->isRestricted((int) $candidate->ID)) {
+                return $candidate;
+            }
+        }
+        $container = TextPage::create([
+            'OrganizationID' => $access->org->ID,
+            'Title'          => 'Protokolle',
+            'Type'           => 'document',
+            'Icon'           => 'folder',
+            'CreatedByID'    => $member->ID,
+            'LastEditedByID' => $member->ID,
+        ]);
+        $container->write();
+        $container->snapshot($member, true);
+        return $container;
     }
 }

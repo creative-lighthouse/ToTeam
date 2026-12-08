@@ -96,6 +96,7 @@
 @use "components/food/FoodSuggestionsModal.scss";
 @use "components/food/FoodFormModal.scss";
 @use "components/calendar/event-dialog/EventAgendaModal.scss";
+@use "components/calendar/event-dialog/EventProtocolSection.scss";
 @use "components/food/MealFormModal.scss";
 @use "components/food/FoodSuggestModal.scss";
 @use "components/ui/AppFileUpload.scss";
@@ -222,6 +223,7 @@
 @use "components/text/text-modals.scss";
 @use "components/text/editor/text-editor-nodes.scss";
 @use "components/text/types/TextScriptPage.scss";
+@use "components/text/protocol/text-protocol.scss";
 @use "components/skript/ScriptRoleDropdown.scss";
 @use "components/skript/ScriptTocSidebar.scss";
 @use "components/skript/ScriptRolesView.scss";

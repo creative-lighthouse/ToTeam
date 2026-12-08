@@ -210,7 +210,51 @@ export const useTextStore = defineStore('text', () => {
     return response
   }
 
+  // ── Protokolle ──────────────────────────────────────────────────────
+
+  function applyPage(response) {
+    if (response.success && response.data?.page && currentPage.value?.ID === response.data.page.ID) {
+      // Inhalt nicht anfassen (der Editor ist evtl. weiter), nur Typ-Daten/Metadaten
+      const { Content, ...rest } = response.data.page
+      Object.assign(currentPage.value, rest)
+    }
+    return response
+  }
+
+  function fetchProtocolAppointments(pageId, q = '') {
+    return apiGet(`/text/protocolAppointments/${pageId}${q ? `?q=${encodeURIComponent(q)}` : ''}`, false)
+  }
+
+  /** data: { AppointmentID?, ProtocolDate? } */
+  async function saveProtocol(pageId, data) {
+    return applyPage(await apiPut(`/text/protocol/${pageId}`, data))
+  }
+
+  /** "Aus Zusagen übernehmen" — überschreibt die Anwesenheit */
+  async function syncProtocol(pageId) {
+    return applyPage(await apiPost(`/text/protocolSync/${pageId}`, {}))
+  }
+
+  async function setAttendee(pageId, memberId, present) {
+    return applyPage(await apiPut(`/text/protocolAttendee/${pageId}`, { MemberID: memberId, Present: present }))
+  }
+
+  /** Für den Termin-Dialog: { protocols, organizations } */
+  function fetchAppointmentProtocols(appointmentId) {
+    return apiGet(`/text/appointmentProtocols/${appointmentId}`, false)
+  }
+
+  function createAppointmentProtocol(appointmentId, organizationId = null) {
+    return apiPost(`/text/appointmentProtocol/${appointmentId}`, organizationId ? { OrganizationID: organizationId } : {})
+  }
+
   return {
+    fetchProtocolAppointments,
+    saveProtocol,
+    syncProtocol,
+    setAttendee,
+    fetchAppointmentProtocols,
+    createAppointmentProtocol,
     organizations,
     organizationId,
     organization,

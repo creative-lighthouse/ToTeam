@@ -57,7 +57,7 @@
         v-else-if="store.currentPage"
         :key="store.currentPage.ID"
         :page="store.currentPage"
-        :initial-mode="newPageId === store.currentPage.ID ? 'edit' : 'view'"
+        :initial-mode="newPageId === store.currentPage.ID || route.query.edit === '1' ? 'edit' : 'view'"
         @create-child="(anchor) => createPage(anchor, store.currentPage.ID)"
       />
       <div v-else-if="!store.loading && !store.organizations.length" class="text-main_info">

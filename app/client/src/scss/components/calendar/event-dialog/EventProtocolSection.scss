@@ -1,0 +1,43 @@
+@use "../../../base/variables" as *;
+
+// Protokolle eines Termins im Termin-Dialog (Text-Totem)
+.protocol-section {
+    border-bottom: 1px solid var(--ColorLightGray);
+    padding: 15px 0;
+}
+
+.protocol-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.protocol-list_item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: var(--BorderRadiusSmall);
+    color: inherit;
+    text-decoration: none;
+
+    &:hover {
+        background: var(--ColorVeryLightGray);
+    }
+}
+
+.protocol-list_title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.protocol-list_meta {
+    font-size: 0.8rem;
+    opacity: 0.6;
+}
