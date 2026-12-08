@@ -12,7 +12,7 @@
       @mousedown.prevent="choose(index)"
       @mouseenter="selected = index"
     >
-      <span class="text-suggestion-menu_icon">{{ item.icon }}</span>
+      <span class="text-suggestion-menu_icon"><component :is="item.icon" :size="16" /></span>
       <span class="text-suggestion-menu_text">
         <span class="text-suggestion-menu_title">{{ item.title }}</span>
         <span v-if="item.hint" class="text-suggestion-menu_hint">{{ item.hint }}</span>

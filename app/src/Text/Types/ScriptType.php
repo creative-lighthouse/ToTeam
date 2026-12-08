@@ -27,7 +27,7 @@ class ScriptType extends TextPageType
 
     public function defaultIcon(): string
     {
-        return '🎭';
+        return 'drama';
     }
 
     public function sanitizeContext(TextPage $page): array

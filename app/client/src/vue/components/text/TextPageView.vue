@@ -1,19 +1,25 @@
 <template>
   <article class="text-page" :class="`text-page--${page.Type}`">
-    <header class="text-page_header no-print">
-      <nav v-if="page.Breadcrumbs?.length" class="text-page_breadcrumbs" aria-label="Pfad">
+    <!-- Kopfzeile: bleibt beim Scrollen oben stehen -->
+    <header class="text-page_bar no-print">
+      <nav class="text-page_breadcrumbs" aria-label="Pfad">
         <router-link v-for="crumb in page.Breadcrumbs" :key="crumb.ID" :to="`/text/${crumb.Hash}`" class="text-page_crumb">
-          {{ crumb.Icon }} {{ crumb.Title }}
+          <TextPageIcon :icon="crumb.Icon" :size="13" />
+          <span>{{ crumb.Title }}</span>
         </router-link>
+        <span class="text-page_crumb text-page_crumb--current">
+          <TextPageIcon :icon="page.Icon" :type="page.Type" :size="13" />
+          <span>{{ page.Title }}</span>
+        </span>
       </nav>
 
-      <div class="text-page_meta">
+      <div class="text-page_bar-actions">
         <span v-if="page.Trashed" class="text-page_badge text-page_badge--danger">Im Papierkorb</span>
         <span v-if="page.VisibleForRoleIDs?.length || page.RestrictedByAncestor" class="text-page_badge" :title="visibilityTitle">
           <LockIcon :size="12" /> Eingeschränkt
         </span>
-        <span class="text-page_edited">{{ editedText }}</span>
-        <span v-if="page.CanEdit" class="text-page_save" :class="`text-page_save--${autosave.state.value}`">{{ saveLabel }}</span>
+        <span v-if="page.CanEdit && saveLabel" class="text-page_save" :class="`text-page_save--${autosave.state.value}`">{{ saveLabel }}</span>
+        <TextModeToggle v-model="mode" :modes="modes" />
         <AppModalMenu label="Seitenaktionen" :items="menuItems" />
       </div>
     </header>
@@ -30,44 +36,62 @@
       <button type="button" class="text-page_retry" @click="autosave.flush()">Erneut versuchen</button>
     </p>
 
-    <div class="text-page_title-row">
-      <button
-        v-if="page.CanEdit"
-        type="button"
-        class="text-page_icon"
-        title="Icon ändern"
-        @click="iconPickerOpen = !iconPickerOpen"
-      >{{ page.Icon || '📄' }}</button>
-      <span v-else class="text-page_icon" aria-hidden="true">{{ page.Icon || '📄' }}</span>
+    <div class="text-page_head">
+      <div class="text-page_title-row">
+        <button
+          v-if="page.CanEdit"
+          type="button"
+          class="text-page_icon"
+          title="Icon ändern"
+          :aria-expanded="iconPickerOpen"
+          @click="iconPickerOpen = !iconPickerOpen"
+        ><TextPageIcon :icon="page.Icon" :type="page.Type" :size="30" /></button>
+        <span v-else class="text-page_icon"><TextPageIcon :icon="page.Icon" :type="page.Type" :size="30" /></span>
 
-      <input
-        v-if="page.CanEdit"
-        v-model="title"
-        class="text-page_title text-page_title--input"
-        aria-label="Titel"
-        maxlength="255"
-        @input="onTitleInput"
-        @keydown.enter.prevent="$event.target.blur()"
-      />
-      <h1 v-else class="text-page_title">{{ page.Title }}</h1>
-    </div>
+        <input
+          v-if="renaming"
+          ref="titleInput"
+          v-model="title"
+          class="text-page_title text-page_title--input"
+          aria-label="Titel"
+          maxlength="255"
+          @input="onTitleInput"
+          @blur="renaming = false"
+          @keydown.enter.prevent="$event.target.blur()"
+          @keydown.esc.prevent="$event.target.blur()"
+        />
+        <h1
+          v-else
+          class="text-page_title"
+          :class="{ 'text-page_title--editable': page.CanEdit }"
+          :title="page.CanEdit ? 'Klicken zum Umbenennen' : undefined"
+          @click="startRename"
+        >{{ title }}</h1>
+      </div>
 
-    <div v-if="iconPickerOpen" class="text-page_icon-picker no-print">
-      <button v-for="icon in ICONS" :key="icon" type="button" class="text-page_icon-option" @click="setIcon(icon)">{{ icon }}</button>
-      <input
-        class="text-page_icon-input"
-        placeholder="Eigenes Emoji"
-        maxlength="8"
-        @keydown.enter.prevent="setIcon($event.target.value)"
-      />
+      <div v-if="iconPickerOpen" class="text-page_icon-picker no-print" role="listbox" aria-label="Icon auswählen">
+        <button
+          v-for="(component, key) in PAGE_ICONS"
+          :key="key"
+          type="button"
+          role="option"
+          class="text-page_icon-option"
+          :class="{ 'text-page_icon-option--active': key === page.Icon }"
+          :aria-selected="key === page.Icon"
+          :title="key"
+          @click="setIcon(key)"
+        ><component :is="component" :size="18" /></button>
+      </div>
+
+      <p class="text-page_edited">{{ editedText }}</p>
     </div>
 
     <component
       :is="typeComponent"
       ref="body"
       :page="page"
+      :mode="mode"
       @change="onContentChange"
-      @before-mode-change="autosave.flush()"
     />
 
     <section v-if="page.Children?.length" class="text-page_children no-print">
@@ -75,7 +99,7 @@
       <ul class="text-page_children-list">
         <li v-for="child in page.Children" :key="child.ID">
           <router-link :to="`/text/${child.Hash}`" class="text-page_child">
-            <span class="text-page_child-icon">{{ child.Icon || '📄' }}</span>
+            <TextPageIcon :icon="child.Icon" :type="child.Type" :size="18" />
             <span>{{ child.Title }}</span>
           </router-link>
         </li>
@@ -88,13 +112,17 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
-import { LockIcon } from '@lucide/vue'
+import { LockIcon, EyeIcon, PencilIcon, CrosshairIcon, GraduationCapIcon, UsersIcon } from '@lucide/vue'
 import { useTextStore } from '@stores/text'
+import { usePageHeaderStore } from '@stores/pageHeader'
 import { usePageAutosave } from '@utils/textEditor/usePageAutosave'
+import { PAGE_ICONS } from '@utils/textIcons'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModalMenu from '@components/ui/AppModalMenu.vue'
+import TextPageIcon from '@components/text/TextPageIcon.vue'
+import TextModeToggle from '@components/text/TextModeToggle.vue'
 import TextVisibilityModal from '@components/text/TextVisibilityModal.vue'
 import TextVersionsModal from '@components/text/TextVersionsModal.vue'
 import TextDocumentPage from '@components/text/types/TextDocumentPage.vue'
@@ -103,6 +131,8 @@ import TextProtocolPage from '@components/text/types/TextProtocolPage.vue'
 
 const props = defineProps({
   page: { type: Object, required: true },
+  // 'view' (Standard) oder 'edit' (frisch angelegte Seite)
+  initialMode: { type: String, default: 'view' },
 })
 const emit = defineEmits(['create-child'])
 
@@ -113,17 +143,28 @@ const TYPE_COMPONENTS = {
   protocol: TextProtocolPage,
 }
 
-const ICONS = ['📄', '📘', '📝', '🎭', '🎬', '💡', '🔧', '⚡', '🎨', '📋', '📅', '✅', '📌', '🗂️', '🧭', '🎤', '🔦', '🏠', '👥', '💶']
-
 const store = useTextStore()
+const pageHeaderStore = usePageHeaderStore()
 const router = useRouter()
 const body = ref(null)
 const visibilityModal = ref(null)
 const versionsModal = ref(null)
+const titleInput = ref(null)
 const iconPickerOpen = ref(false)
+const renaming = ref(false)
 const title = ref(props.page.Title)
+const mode = ref(props.page.CanEdit ? props.initialMode : 'view')
 
 const typeComponent = computed(() => TYPE_COMPONENTS[props.page.Type] ?? TextDocumentPage)
+
+// Alle Seitentypen: Ansicht/Bearbeiten; Skripte zusätzlich Fokus, Lernen, Rollen
+const modes = computed(() => [
+  { key: 'view', label: 'Ansicht', icon: EyeIcon },
+  props.page.CanEdit && { key: 'edit', label: 'Bearbeiten', icon: PencilIcon },
+  props.page.Type === 'script' && { key: 'focus', label: 'Fokus', icon: CrosshairIcon },
+  props.page.Type === 'script' && { key: 'learn', label: 'Lernen', icon: GraduationCapIcon },
+  props.page.Type === 'script' && props.page.TypeData?.CanManageRoles && { key: 'roles', label: 'Rollen', icon: UsersIcon },
+].filter(Boolean))
 
 const autosave = usePageAutosave(() => store.currentPage, {
   onRemoteChange: fresh => {
@@ -132,8 +173,9 @@ const autosave = usePageAutosave(() => store.currentPage, {
   },
 })
 
-watch(() => props.page.ID, () => {
-  title.value = props.page.Title
+// Beim Verlassen des Bearbeiten-Modus sofort speichern
+watch(mode, (next, previous) => {
+  if (previous === 'edit' && next !== 'edit') autosave.flush()
 })
 
 onMounted(() => {
@@ -145,17 +187,29 @@ function onContentChange(doc) {
   autosave.queue({ Content: doc })
 }
 
-function onTitleInput() {
-  const value = title.value.trim()
-  if (value) autosave.queue({ Title: value })
+async function startRename() {
+  if (!props.page.CanEdit || props.page.Trashed) return
+  renaming.value = true
+  await nextTick()
+  titleInput.value?.focus()
+  titleInput.value?.select()
 }
 
-function setIcon(icon) {
-  const value = (icon || '').trim()
+function onTitleInput() {
+  const value = title.value.trim()
   if (!value) return
-  props.page.Icon = value
+  props.page.Title = value
+  store.byId.get(props.page.ID) && (store.byId.get(props.page.ID).Title = value)
+  pageHeaderStore.setTitle(value)
+  autosave.queue({ Title: value })
+}
+
+function setIcon(key) {
+  props.page.Icon = key
+  const entry = store.byId.get(props.page.ID)
+  if (entry) entry.Icon = key
   iconPickerOpen.value = false
-  autosave.queue({ Icon: value })
+  autosave.queue({ Icon: key })
 }
 
 function takeTheirs() {
@@ -189,8 +243,10 @@ const visibilityTitle = computed(() => {
   return names.length ? `Sichtbar für: ${names.join(', ')}` : 'Eine übergeordnete Seite ist eingeschränkt'
 })
 
+const menuButtonAnchor = () => document.querySelector('.text-page_bar .app-modal-menu')
+
 const menuItems = computed(() => [
-  props.page.CanEdit && { label: 'Unterseite anlegen', onClick: () => emit('create-child', props.page.ID) },
+  props.page.CanEdit && { label: 'Unterseite anlegen', onClick: () => emit('create-child', menuButtonAnchor()) },
   props.page.CanEdit && { label: 'Sichtbarkeit…', onClick: () => visibilityModal.value?.open(props.page) },
   { label: 'Versionen…', onClick: () => versionsModal.value?.open(props.page) },
   { label: 'Drucken', onClick: () => window.print() },

@@ -1,29 +1,8 @@
 <template>
   <div class="text-script-page">
-    <div class="text-script-page_toolbar no-print">
-      <div class="skript-detail_modes" role="group" aria-label="Modus">
-        <button
-          v-for="m in modes"
-          :key="m.key"
-          type="button"
-          class="skript-detail_mode-btn"
-          :class="{ 'skript-detail_mode-btn--active': mode === m.key }"
-          :aria-pressed="mode === m.key"
-          @click="switchMode(m.key)"
-        >{{ m.label }}</button>
-      </div>
-
-      <!-- Mobil: die Button-Leiste wird zu breit, daher ein Dropdown -->
-      <select class="skript-detail_modes-select input" :value="mode" aria-label="Ansicht wechseln" @change="switchMode($event.target.value)">
-        <option v-for="m in modes" :key="m.key" :value="m.key">{{ m.label }}</option>
-      </select>
-
-      <ScriptMemberPickerDropdown
-        v-if="mode === 'focus' || mode === 'learn'"
-        v-model="skriptStore.focusMemberId"
-        :members="orgMembers"
-        class="text-script-page_member"
-      />
+    <div v-if="mode === 'focus' || mode === 'learn'" class="text-script-page_member no-print">
+      <span>{{ mode === 'learn' ? 'Lernen als' : 'Fokus auf' }}</span>
+      <ScriptMemberPickerDropdown v-model="skriptStore.focusMemberId" :members="orgMembers" />
     </div>
 
     <p v-if="page.TypeData?.Events?.length" class="text-script-page_events no-print">
@@ -42,7 +21,7 @@
           ref="editor"
           :key="page.ID"
           :page="page"
-          :editable="mode === 'edit'"
+          :editable="page.CanEdit && mode === 'edit'"
           :toolbar="mode === 'edit'"
           script
           placeholder="Text des Skripts — Rolle links am Absatz wählen, „/“ für Befehle"
@@ -57,7 +36,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, provide, watch, onMounted } from 'vue'
+import { ref, reactive, computed, provide, onMounted } from 'vue'
 import { useSkriptStore } from '@stores/skript'
 import TextEditor from '@components/text/TextEditor.vue'
 import ScriptTocSidebar from '@components/skript/ScriptTocSidebar.vue'
@@ -73,8 +52,10 @@ import { scriptTocEntries } from '@utils/textEditor/scriptNodes'
  */
 const props = defineProps({
   page: { type: Object, required: true },
+  // view | edit | focus | learn | roles (Umschalter in TextPageView)
+  mode: { type: String, default: 'view' },
 })
-const emit = defineEmits(['change', 'before-mode-change'])
+const emit = defineEmits(['change'])
 
 const skriptStore = useSkriptStore()
 const editor = ref(null)
@@ -82,15 +63,7 @@ const roleInfoModal = ref(null)
 const orgMembers = ref([])
 const tocEntries = ref([])
 
-const mode = computed(() => skriptStore.activeMode)
-
-const modes = computed(() => [
-  { key: 'view', label: 'Ansicht' },
-  props.page.CanEdit && { key: 'edit', label: 'Bearbeiten' },
-  { key: 'focus', label: 'Fokus' },
-  { key: 'learn', label: 'Lernen' },
-  props.page.TypeData?.CanManageRoles && { key: 'roles', label: 'Rollen' },
-].filter(Boolean))
+const mode = computed(() => props.mode)
 
 // Rollen-IDs der Person im Fokus: alle Rollen, für die sie heute oder später besetzt ist
 const focusRoleIds = computed(() => {
@@ -106,11 +79,6 @@ provide('scriptContext', reactive({
   openRoles: roles => roleInfoModal.value?.open(roles),
 }))
 
-async function switchMode(next) {
-  if (mode.value === 'edit' && next !== 'edit') emit('before-mode-change')
-  skriptStore.setMode(next)
-}
-
 function refreshToc(tiptap) {
   tocEntries.value = tiptap ? scriptTocEntries(tiptap.state.doc) : []
 }
@@ -123,12 +91,6 @@ function onChange(doc) {
   refreshToc(editor.value?.editor)
   emit('change', doc)
 }
-
-// Neue Seite oder andere Seite: mit der Ansicht beginnen, außer bei leeren Skripten zum Bearbeiten
-watch(() => props.page.ID, () => {
-  const empty = !props.page.Content?.content?.some(n => n.content?.length)
-  skriptStore.setMode(empty && props.page.CanEdit ? 'edit' : 'view')
-}, { immediate: true })
 
 onMounted(async () => {
   if (props.page.Organization?.ID) {

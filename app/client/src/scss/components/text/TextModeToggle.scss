@@ -1,0 +1,44 @@
+@use "../../base/variables" as *;
+
+// Modus-Umschalter aller Seitentypen (Ansicht, Bearbeiten, beim Skript Fokus/Lernen/Rollen)
+.text-mode-toggle {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 0.5rem;
+    background: var(--ColorVeryLightGray);
+    border: 1px solid var(--ColorLightGray);
+}
+
+.text-mode-toggle_btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.55rem;
+    border: none;
+    border-radius: 0.375rem;
+    background: none;
+    color: var(--ColorBlack);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+    opacity: 0.75;
+
+    &:hover {
+        opacity: 1;
+    }
+
+    &--active {
+        background: var(--ColorWhite);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+        opacity: 1;
+        font-weight: 600;
+    }
+}
+
+// Schmale Bildschirme: nur Icons
+.text-mode-toggle_label {
+    @include media(max-medium) {
+        display: none;
+    }
+}

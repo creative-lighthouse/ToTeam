@@ -1,33 +1,6 @@
 @use "../../base/variables" as *;
 
-// Modals des Text-Totems (neue Seite, Sichtbarkeit, Versionen, Papierkorb)
-.text-page-create-modal_types {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-.text-page-create-modal_type {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.5rem 0.9rem;
-    border: 1px solid var(--ColorLightGray);
-    border-radius: 0.5rem;
-    background: var(--ColorWhite);
-    color: var(--ColorBlack);
-    cursor: pointer;
-
-    &--active {
-        border-color: var(--ColorPrimary);
-        box-shadow: inset 0 0 0 1px var(--ColorPrimary);
-    }
-}
-
-.text-page-create-modal_type-icon {
-    font-size: 1.2rem;
-}
-
+// Modals des Text-Totems (Sichtbarkeit, Versionen, Papierkorb)
 .text-visibility-modal_note {
     padding: 0.5rem 0.75rem;
     border-radius: 0.4rem;

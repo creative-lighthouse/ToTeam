@@ -20,6 +20,6 @@ class ProtocolType extends TextPageType
 
     public function defaultIcon(): string
     {
-        return '📝';
+        return 'notebook-pen';
     }
 }

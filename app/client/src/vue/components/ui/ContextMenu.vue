@@ -29,9 +29,9 @@
       role="menuitem"
       tabindex="-1"
       class="context-menu_item"
-      :class="{ 'context-menu_item--danger': item.danger }"
+      :class="{ 'context-menu_item--danger': item.danger, 'context-menu_item--icon': item.icon }"
       @click="select(item)"
-    >{{ item.label }}</button>
+    ><component :is="item.icon" v-if="item.icon" :size="16" class="context-menu_icon" aria-hidden="true" />{{ item.label }}</button>
   </div>
 </template>
 

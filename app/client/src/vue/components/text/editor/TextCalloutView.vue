@@ -7,20 +7,21 @@
       contenteditable="false"
       title="Art wechseln"
       @click="cycle"
-    >{{ ICONS[node.attrs.kind] }}</button>
-    <span v-else class="text-callout_icon" contenteditable="false" aria-hidden="true">{{ ICONS[node.attrs.kind] }}</span>
+    ><component :is="ICONS[node.attrs.kind]" :size="18" /></button>
+    <span v-else class="text-callout_icon" contenteditable="false" aria-hidden="true"><component :is="ICONS[node.attrs.kind]" :size="18" /></span>
     <NodeViewContent class="text-callout_content" />
   </NodeViewWrapper>
 </template>
 
 <script setup>
 import { inject } from 'vue'
+import { InfoIcon, TriangleAlertIcon, CircleCheckIcon, OctagonAlertIcon } from '@lucide/vue'
 import { NodeViewWrapper, NodeViewContent, nodeViewProps } from '@tiptap/vue-3'
 
 const props = defineProps(nodeViewProps)
 const ctx = inject('textEditorContext', {})
 
-const ICONS = { info: 'ℹ️', warning: '⚠️', success: '✅', danger: '⛔' }
+const ICONS = { info: InfoIcon, warning: TriangleAlertIcon, success: CircleCheckIcon, danger: OctagonAlertIcon }
 const KINDS = Object.keys(ICONS)
 
 function cycle() {

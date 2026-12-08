@@ -1,6 +1,10 @@
 <template>
   <div class="text-editor" :class="{ 'text-editor--editable': editable, 'text-editor--script': script }">
     <TextEditorToolbar v-if="editor && editable && toolbar" :editor="editor" class="text-editor_toolbar" @pick-image="pickImage" />
+    <!-- Griff links am Block (beim Hovern): Absatz, Liste, Tabelle, Bild … per Drag & Drop verschieben -->
+    <DragHandle v-if="editor && editable" :editor="editor" class="text-editor_drag-handle">
+      <GripVerticalIcon :size="16" />
+    </DragHandle>
     <EditorContent :editor="editor" class="text-editor_content text-content" />
     <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden @change="onFilesPicked" />
     <p v-if="uploading" class="text-editor_status">Bild wird hochgeladen…</p>
@@ -18,6 +22,8 @@
 <script setup>
 import { ref, reactive, computed, provide, watch, onBeforeUnmount } from 'vue'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
+import { DragHandle } from '@tiptap/extension-drag-handle-vue-3'
+import { GripVerticalIcon } from '@lucide/vue'
 import { buildTextExtensions } from '@utils/textEditor/extensions'
 import { useTextStore } from '@stores/text'
 import TextEditorToolbar from '@components/text/TextEditorToolbar.vue'

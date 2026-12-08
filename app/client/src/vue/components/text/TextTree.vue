@@ -1,6 +1,6 @@
 <template>
   <nav class="text-tree-panel" aria-label="Seiten">
-    <ul v-if="store.rootPages.length" class="text-tree text-tree--root">
+    <ul v-if="store.rootPages.length" class="text-tree text-tree--root" role="tree">
       <TextTreeNode
         v-for="page in store.rootPages"
         :key="page.ID"
@@ -9,7 +9,6 @@
         :expanded-ids="expandedIds"
         :can-edit="canEdit"
         @toggle="toggle"
-        @create="id => emit('create', id)"
         @navigate="emit('navigate')"
       />
     </ul>
@@ -34,7 +33,7 @@ import TextTreeNode from '@components/text/TextTreeNode.vue'
 const props = defineProps({
   activeId: { type: Number, default: null },
 })
-const emit = defineEmits(['create', 'navigate'])
+const emit = defineEmits(['navigate'])
 
 const store = useTextStore()
 const canEdit = computed(() => !!store.organization?.CanEdit)
@@ -96,7 +95,14 @@ function resolveTarget(page, zone, ratio) {
 
 const dropTarget = computed(() => (dragging.value ? resolveTarget(dragging.value, overZone.value, overRatio.value) : null))
 
-provide('textTreeDrag', { start, dragging, dropTarget })
+// Nach dem Loslassen feuert der Browser noch einen Klick auf die Zeile — der soll die Seite nicht öffnen
+let lastDragEnd = 0
+watch(dragging, (now, before) => {
+  if (before && !now) lastDragEnd = Date.now()
+})
+const justDragged = () => Date.now() - lastDragEnd < 300
+
+provide('textTreeDrag', { start, dragging, dropTarget, justDragged })
 
 // Über einer zugeklappten Seite verweilen ("hinein") klappt sie auf
 let expandTimer = null

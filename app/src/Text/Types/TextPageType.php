@@ -16,10 +16,10 @@ abstract class TextPageType
 
     abstract public function label(): string;
 
-    /** Standard-Icon (Emoji) neuer Seiten dieses Typs */
+    /** Standard-Icon neuer Seiten dieses Typs (Lucide-Name, siehe utils/textIcons.js) */
     public function defaultIcon(): string
     {
-        return '📄';
+        return 'file-text';
     }
 
     /**

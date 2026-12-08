@@ -1,94 +1,103 @@
 <template>
-  <div class="section section--TextPage">
-    <div class="section_content text-layout" :class="{ 'text-layout--sidebar-open': sidebarOpen }">
-      <aside class="text-sidebar no-print">
-        <div class="text-sidebar_head">
-          <select
-            v-if="store.organizations.length > 1"
-            class="text-sidebar_org input"
-            :value="store.organizationId"
-            aria-label="Organisation"
-            @change="switchOrganization(Number($event.target.value))"
-          >
-            <option v-for="org in store.organizations" :key="org.ID" :value="org.ID">{{ org.Title }}</option>
-          </select>
-          <p v-else-if="store.organization" class="text-sidebar_org-title">{{ store.organization.Title }}</p>
+  <div class="section section--TextPage" :class="{ 'text-layout--sidebar-open': sidebarOpen }">
+    <aside class="text-sidebar no-print" aria-label="Seiten">
+      <TextOrgSwitcher @change="switchOrganization" />
 
-          <input
-            v-model="query"
-            type="search"
-            class="text-sidebar_search input"
-            placeholder="Seiten durchsuchen…"
-            aria-label="Seiten durchsuchen"
-          />
+      <label class="text-sidebar_search">
+        <SearchIcon :size="14" aria-hidden="true" />
+        <input v-model="query" type="search" placeholder="Suchen" aria-label="Seiten durchsuchen" />
+      </label>
+
+      <div v-if="query.trim()" class="text-sidebar_results">
+        <p v-if="searching" class="text-sidebar_hint">Suche…</p>
+        <p v-else-if="!results.length" class="text-sidebar_hint">Keine Treffer.</p>
+        <router-link
+          v-for="result in results"
+          :key="result.ID"
+          :to="`/text/${result.Hash}`"
+          class="text-sidebar_result"
+          @click="sidebarOpen = false"
+        >
+          <span class="text-sidebar_result-title">
+            <TextPageIcon :icon="result.Icon" :type="result.Type" :size="14" /> {{ result.Title }}
+          </span>
+          <span v-if="result.Path" class="text-sidebar_result-path">{{ result.Path }}</span>
+          <span v-if="result.Snippet" class="text-sidebar_result-snippet">{{ result.Snippet }}</span>
+        </router-link>
+      </div>
+
+      <template v-else>
+        <div class="text-sidebar_section">
+          <span class="text-sidebar_section-title">Seiten</span>
+          <button
+            v-if="store.organization?.CanEdit"
+            type="button"
+            class="text-sidebar_section-add"
+            aria-label="Neue Seite"
+            title="Neue Seite"
+            @click="createPage($event.currentTarget, 0)"
+          ><PlusIcon :size="14" /></button>
         </div>
+        <TextTree :active-id="store.currentPage?.ID ?? null" @navigate="sidebarOpen = false" />
+      </template>
 
-        <div v-if="query.trim()" class="text-sidebar_results">
-          <p v-if="searching" class="text-sidebar_hint">Suche…</p>
-          <p v-else-if="!results.length" class="text-sidebar_hint">Keine Treffer.</p>
-          <router-link
-            v-for="result in results"
-            :key="result.ID"
-            :to="`/text/${result.Hash}`"
-            class="text-sidebar_result"
-            @click="sidebarOpen = false"
-          >
-            <span class="text-sidebar_result-title">{{ result.Icon }} {{ result.Title }}</span>
-            <span v-if="result.Path" class="text-sidebar_result-path">{{ result.Path }}</span>
-            <span v-if="result.Snippet" class="text-sidebar_result-snippet">{{ result.Snippet }}</span>
-          </router-link>
-        </div>
-
-        <TextTree v-else :active-id="store.currentPage?.ID ?? null" @create="openCreate" @navigate="sidebarOpen = false" />
-
-        <div v-if="store.organization?.CanEdit" class="text-sidebar_foot">
-          <AppButton size="small" @click="openCreate(0)"><PlusIcon :size="14" /> Neue Seite</AppButton>
-          <AppButton size="small" variant="secondary" @click="trashModal?.open()"><Trash2Icon :size="14" /> Papierkorb</AppButton>
-        </div>
-      </aside>
-
-      <button type="button" class="text-layout_sidebar-toggle no-print" @click="sidebarOpen = !sidebarOpen">
-        <PanelLeftIcon :size="16" /> Seiten
+      <button v-if="store.organization?.CanEdit" type="button" class="text-sidebar_link" @click="trashModal?.open()">
+        <Trash2Icon :size="14" /> Papierkorb
       </button>
+    </aside>
 
-      <main class="text-main">
-        <div v-if="pageLoading" class="section_infobox"><p>Lade Seite…</p></div>
-        <div v-else-if="pageError" class="section_infobox"><p>{{ pageError }}</p></div>
-        <TextPageView v-else-if="store.currentPage" :key="store.currentPage.ID" :page="store.currentPage" @create-child="openCreate" />
-        <div v-else-if="!store.loading && !store.organizations.length" class="section_infobox">
-          <p>Keine deiner Organisationen nutzt das Text-Totem.</p>
-        </div>
-        <div v-else class="text-welcome">
-          <h1 class="hl2">Texte {{ store.organization ? `– ${store.organization.Title}` : '' }}</h1>
-          <p>Wissen, Anleitungen, Skripte und Protokolle eurer Organisation an einem Ort. Seiten lassen sich beliebig verschachteln.</p>
-          <ul v-if="store.rootPages.length" class="text-page_children-list">
-            <li v-for="page in store.rootPages" :key="page.ID">
-              <router-link :to="`/text/${page.Hash}`" class="text-page_child">
-                <span class="text-page_child-icon">{{ page.Icon || '📄' }}</span>
-                <span>{{ page.Title }}</span>
-              </router-link>
-            </li>
-          </ul>
-          <AppButton v-if="store.organization?.CanEdit" @click="openCreate(0)">Erste Seite anlegen</AppButton>
-        </div>
-      </main>
-    </div>
+    <button type="button" class="text-sidebar-toggle no-print" @click="sidebarOpen = !sidebarOpen">
+      <PanelLeftIcon :size="16" /> Seiten
+    </button>
 
-    <TextPageCreateModal ref="createModal" @created="page => router.push(`/text/${page.Hash}`)" />
+    <main class="text-main">
+      <div v-if="pageLoading" class="text-main_info"><p>Lade Seite…</p></div>
+      <div v-else-if="pageError" class="text-main_info"><p>{{ pageError }}</p></div>
+      <TextPageView
+        v-else-if="store.currentPage"
+        :key="store.currentPage.ID"
+        :page="store.currentPage"
+        :initial-mode="newPageId === store.currentPage.ID ? 'edit' : 'view'"
+        @create-child="(anchor) => createPage(anchor, store.currentPage.ID)"
+      />
+      <div v-else-if="!store.loading && !store.organizations.length" class="text-main_info">
+        <p>Keine deiner Organisationen nutzt das Text-Totem.</p>
+      </div>
+      <div v-else class="text-welcome">
+        <h1 class="text-welcome_title">{{ store.organization?.Title || 'Texte' }}</h1>
+        <p>Wissen, Anleitungen, Skripte und Protokolle eurer Organisation an einem Ort. Seiten lassen sich beliebig verschachteln.</p>
+        <ul v-if="store.rootPages.length" class="text-page_children-list">
+          <li v-for="page in store.rootPages" :key="page.ID">
+            <router-link :to="`/text/${page.Hash}`" class="text-page_child">
+              <TextPageIcon :icon="page.Icon" :type="page.Type" :size="18" />
+              <span>{{ page.Title }}</span>
+            </router-link>
+          </li>
+        </ul>
+        <AppButton v-if="store.organization?.CanEdit" @click="createPage($event.currentTarget, 0)">
+          <PlusIcon :size="14" /> Neue Seite
+        </AppButton>
+      </div>
+    </main>
+
+    <ContextMenu ref="typeMenu" />
     <TextTrashModal ref="trashModal" />
   </div>
 </template>
 
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, provide, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { PlusIcon, Trash2Icon, PanelLeftIcon } from '@lucide/vue'
+import { PlusIcon, Trash2Icon, PanelLeftIcon, SearchIcon } from '@lucide/vue'
 import { useTextStore } from '@stores/text'
 import { usePageHeaderStore } from '@stores/pageHeader'
+import { PAGE_TYPES, pageIcon } from '@utils/textIcons'
 import AppButton from '@components/ui/AppButton.vue'
+import ContextMenu from '@components/ui/ContextMenu.vue'
 import TextTree from '@components/text/TextTree.vue'
+import TextOrgSwitcher from '@components/text/TextOrgSwitcher.vue'
+import TextPageIcon from '@components/text/TextPageIcon.vue'
 import TextPageView from '@components/text/TextPageView.vue'
-import TextPageCreateModal from '@components/text/TextPageCreateModal.vue'
 import TextTrashModal from '@components/text/TextTrashModal.vue'
 
 const route = useRoute()
@@ -97,11 +106,13 @@ const store = useTextStore()
 const pageHeaderStore = usePageHeaderStore()
 pageHeaderStore.setHeader('Texte')
 
-const createModal = ref(null)
+const typeMenu = ref(null)
 const trashModal = ref(null)
 const sidebarOpen = ref(false)
 const pageLoading = ref(false)
 const pageError = ref(null)
+// Gerade angelegte Seite: öffnet direkt im Bearbeiten-Modus
+const newPageId = ref(null)
 
 const ORG_KEY = 'toteam_text_organization'
 
@@ -136,9 +147,27 @@ async function switchOrganization(orgId) {
   }
 }
 
-function openCreate(parentId = 0) {
-  createModal.value?.open({ parentId })
+/**
+ * "+": Seitentyp auswählen, die Seite sofort als "Neue Seite" anlegen und öffnen.
+ * Umbenannt wird über den Titel der Seite.
+ */
+function createPage(anchor, parentId = 0) {
+  typeMenu.value?.open({ anchor }, PAGE_TYPES.map(type => ({
+    label: type.label,
+    icon: pageIcon(type.icon),
+    onClick: async () => {
+      const response = await store.createPage({ Type: type.key, ParentID: parentId || 0, Title: 'Neue Seite' })
+      if (!response.success) {
+        alert('Fehler: ' + (response.error || 'Seite konnte nicht angelegt werden.'))
+        return
+      }
+      newPageId.value = response.data.page.ID
+      sidebarOpen.value = false
+      router.push(`/text/${response.data.page.Hash}`)
+    },
+  })))
 }
+provide('textCreatePage', createPage)
 
 // ── Suche (Volltext über alle Seiten der Organisation) ──────────────────────
 const query = ref('')

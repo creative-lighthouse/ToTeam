@@ -8,9 +8,34 @@
 
 .text-editor_toolbar {
     position: sticky;
-    top: var(--AppHeaderHeight);
+    // direkt unter der klebenden Kopfzeile der Seite (TextPageView)
+    top: calc(var(--AppHeaderHeight) + var(--TextBarHeight, 3rem));
     z-index: 5;
     margin-bottom: 1rem;
+}
+
+// Griff links am Block (TipTap DragHandle) zum Verschieben
+.text-editor_drag-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.5rem;
+    margin-right: 0.25rem;
+    border-radius: 0.25rem;
+    color: var(--ColorBlack);
+    opacity: 0.35;
+    cursor: grab;
+    transition: opacity 0.1s ease, background 0.1s ease;
+
+    &:hover {
+        opacity: 0.9;
+        background: var(--ColorVeryLightGray);
+    }
+
+    &:active {
+        cursor: grabbing;
+    }
 }
 
 .text-editor_status {

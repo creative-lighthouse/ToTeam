@@ -329,7 +329,7 @@ class TextApiController extends ApiController
         $page = TextPage::create([
             'OrganizationID' => $access->org->ID,
             'ParentID'       => $parentID,
-            'Title'          => mb_substr(trim((string) ($body['Title'] ?? '')), 0, 255) ?: 'Unbenannt',
+            'Title'          => mb_substr(trim((string) ($body['Title'] ?? '')), 0, 255) ?: 'Neue Seite',
             'Type'           => $type,
             'Icon'           => $this->cleanIcon($body['Icon'] ?? null),
             'CreatedByID'    => $member->ID,
@@ -352,17 +352,14 @@ class TextApiController extends ApiController
         return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Seite angelegt');
     }
 
+    /** Lucide-Icon-Name (kebab-case, siehe utils/textIcons.js im Frontend) */
     private function cleanIcon(mixed $icon): ?string
     {
         if (!is_string($icon)) {
             return null;
         }
         $icon = trim($icon);
-        // Ein Emoji (bis zu ein paar Codepoints) oder ein Lucide-Name
-        if ($icon === '' || mb_strlen($icon) > 32 || preg_match('/[<>"\'&\s]/', $icon)) {
-            return null;
-        }
-        return $icon;
+        return preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $icon) && strlen($icon) <= 40 ? $icon : null;
     }
 
     /**

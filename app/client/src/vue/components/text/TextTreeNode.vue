@@ -15,38 +15,43 @@
       }"
       :style="{ '--TextTreeDepth': depth }"
       :data-drop-zone="`page:${page.ID}`"
+      role="treeitem"
+      :aria-selected="page.ID === activeId"
+      :aria-expanded="children.length ? isOpen : undefined"
+      tabindex="0"
       @pointerdown="canEdit && drag.start($event, page)"
+      @click="open"
+      @keydown.enter.prevent="open"
     >
-      <span v-if="canEdit" class="text-tree-node_handle" data-drag-handle title="Ziehen zum Verschieben" aria-hidden="true" />
       <button
         type="button"
         class="text-tree-node_toggle"
         :class="{ 'text-tree-node_toggle--empty': !children.length }"
-        :aria-expanded="children.length ? isOpen : undefined"
         :aria-label="isOpen ? 'Zuklappen' : 'Aufklappen'"
-        :tabindex="children.length ? 0 : -1"
-        @click="emit('toggle', page.ID)"
+        tabindex="-1"
+        @click.stop="emit('toggle', page.ID)"
       >
-        <ChevronRightIcon :size="14" />
+        <ChevronRightIcon :size="12" />
       </button>
-      <router-link :to="`/text/${page.Hash}`" class="text-tree-node_link" :title="page.Title" @click="emit('navigate')">
-        <span class="text-tree-node_icon">{{ page.Icon || '📄' }}</span>
-        <span class="text-tree-node_title">{{ page.Title }}</span>
-        <LockIcon v-if="page.Restricted" :size="12" class="text-tree-node_lock" aria-label="Eingeschränkt sichtbar" />
-      </router-link>
+      <TextPageIcon :icon="page.Icon" :type="page.Type" :size="15" class="text-tree-node_icon" />
+      <span class="text-tree-node_title">{{ page.Title }}</span>
+      <LockIcon v-if="page.Restricted" :size="11" class="text-tree-node_lock" aria-label="Eingeschränkt sichtbar" />
+      <span v-if="canEdit" class="text-tree-node_handle" data-drag-handle title="Ziehen zum Verschieben" aria-hidden="true">
+        <GripVerticalIcon :size="13" />
+      </span>
       <button
         v-if="canEdit"
         type="button"
         class="text-tree-node_add"
         :aria-label="`Unterseite in „${page.Title}“ anlegen`"
         title="Unterseite anlegen"
-        @click="emit('create', page.ID)"
+        @click.stop="create($event)"
       >
         <PlusIcon :size="14" />
       </button>
     </div>
 
-    <ul v-if="isOpen && children.length" class="text-tree">
+    <ul v-if="isOpen && children.length" class="text-tree" role="group">
       <TextTreeNode
         v-for="child in children"
         :key="child.ID"
@@ -56,7 +61,6 @@
         :expanded-ids="expandedIds"
         :can-edit="canEdit"
         @toggle="id => emit('toggle', id)"
-        @create="id => emit('create', id)"
         @navigate="emit('navigate')"
       />
     </ul>
@@ -65,8 +69,10 @@
 
 <script setup>
 import { computed, inject } from 'vue'
-import { ChevronRightIcon, LockIcon, PlusIcon } from '@lucide/vue'
+import { useRouter } from 'vue-router'
+import { ChevronRightIcon, LockIcon, PlusIcon, GripVerticalIcon } from '@lucide/vue'
 import { useTextStore } from '@stores/text'
+import TextPageIcon from '@components/text/TextPageIcon.vue'
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -75,10 +81,13 @@ const props = defineProps({
   expandedIds: { type: Set, required: true },
   canEdit: { type: Boolean, default: false },
 })
-const emit = defineEmits(['toggle', 'create', 'navigate'])
+const emit = defineEmits(['toggle', 'navigate'])
 
 const store = useTextStore()
+const router = useRouter()
 const drag = inject('textTreeDrag')
+// Von views/Text.vue: Typ-Auswahl am "+" öffnen und Seite anlegen
+const createPage = inject('textCreatePage')
 
 const children = computed(() => store.childrenOf(props.page.ID))
 const isOpen = computed(() => props.expandedIds.has(props.page.ID))
@@ -86,4 +95,14 @@ const dropPosition = computed(() => {
   const target = drag.dropTarget.value
   return target?.targetId === props.page.ID ? target.position : null
 })
+
+function open() {
+  if (drag.justDragged()) return
+  router.push(`/text/${props.page.Hash}`)
+  emit('navigate')
+}
+
+function create(event) {
+  createPage(event.currentTarget, props.page.ID)
+}
 </script>

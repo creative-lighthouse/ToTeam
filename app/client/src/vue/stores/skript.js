@@ -10,8 +10,7 @@ import { useTextStore } from '@stores/text'
  * Text-Store (`@stores/text`).
  */
 export const useSkriptStore = defineStore('skript', () => {
-  // 'view' | 'edit' | 'focus' | 'learn' | 'roles'
-  const activeMode = ref('view')
+  // Person im Fokus-/Lernmodus (bleibt beim Wechsel zwischen Skripten erhalten)
   const focusMemberId = ref(null)
 
   /** Rollen der geöffneten Skript-Seite (reaktiv im Text-Store) */
@@ -96,16 +95,11 @@ export const useSkriptStore = defineStore('skript', () => {
     return eventMutation(apiDelete(`/skript/eventAssignmentRemove/${assignmentId}`), 'Zuteilung konnte nicht entfernt werden')
   }
 
-  function setMode(mode) {
-    activeMode.value = mode
-  }
-
   function setFocusMember(memberId) {
     focusMemberId.value = memberId
   }
 
   return {
-    activeMode,
     focusMemberId,
     fetchOrgMembers,
     createRole,
@@ -116,7 +110,6 @@ export const useSkriptStore = defineStore('skript', () => {
     detachEventScript,
     createEventAssignment,
     deleteEventAssignment,
-    setMode,
     setFocusMember,
   }
 })

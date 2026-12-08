@@ -5,7 +5,7 @@
     <p v-else-if="!pages.length" class="text-trash-modal_empty">Der Papierkorb ist leer.</p>
     <ul v-else class="text-trash-modal_list">
       <li v-for="page in pages" :key="page.ID" class="text-trash-modal_item">
-        <span class="text-trash-modal_icon">{{ page.Icon || '📄' }}</span>
+        <TextPageIcon :icon="page.Icon" :type="page.Type" :size="20" class="text-trash-modal_icon" />
         <span class="text-trash-modal_info">
           <strong>{{ page.Title }}</strong>
           <small>
@@ -32,6 +32,7 @@ import { useRouter } from 'vue-router'
 import { useTextStore } from '@stores/text'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
+import TextPageIcon from '@components/text/TextPageIcon.vue'
 
 const store = useTextStore()
 const router = useRouter()

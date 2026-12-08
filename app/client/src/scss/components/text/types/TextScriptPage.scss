@@ -1,13 +1,13 @@
 @use "../../../base/variables" as *;
 
 // Seitentyp Skript: Modus-Umschalter, Gliederung links, Skripttext rechts
-.text-script-page_toolbar {
+.text-script-page_member {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
+    justify-content: flex-end;
+    gap: 0.5rem;
     margin-bottom: 1rem;
+    font-size: 0.9rem;
 }
 
 .text-script-page_events {
@@ -16,41 +16,6 @@
 
     a {
         margin-left: 0.3rem;
-    }
-}
-
-.skript-detail_modes {
-    display: flex;
-    gap: 0.25rem;
-    border: 1px solid var(--ColorLightGray);
-    border-radius: 0.5rem;
-    padding: 0.15rem;
-
-    @include media(max-medium) {
-        display: none;
-    }
-}
-
-.skript-detail_modes-select {
-    display: none;
-    width: auto;
-
-    @include media(max-medium) {
-        display: block;
-    }
-}
-
-.skript-detail_mode-btn {
-    border: none;
-    background: none;
-    color: var(--ColorBlack);
-    padding: 0.3rem 0.75rem;
-    border-radius: 0.4rem;
-    cursor: pointer;
-
-    &--active {
-        background: var(--ColorPrimary);
-        color: var(--ColorWhite);
     }
 }
 
@@ -66,7 +31,7 @@
 
 .skript-detail_toc {
     position: sticky;
-    top: calc(var(--AppHeaderHeight) + 1rem);
+    top: calc(var(--AppHeaderHeight) + var(--TextBarHeight, 3rem) + 1rem);
 }
 
 .skript-detail_main {
