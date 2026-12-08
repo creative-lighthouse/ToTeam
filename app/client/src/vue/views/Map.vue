@@ -46,7 +46,7 @@
           <li v-for="map in maps" :key="map.id" class="map-entry">
             <MapListTile
               :entry="map"
-              :to="map.type === 'board' ? `/board/${map.id}` : `/map/${map.id}`"
+              :to="planRoute(map.type, map.id)"
               :organization-title="map.organizationTitle"
               :organization-logo-url="map.organizationLogoUrl"
             />
@@ -71,6 +71,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import { apiGet } from '@utils/api'
+import { planRoute } from '@utils/mapLinks'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppCollapse from '@components/ui/AppCollapse.vue'
@@ -87,7 +88,7 @@ const router = useRouter()
 const createModal = ref(null)
 const roomIconStyle = { maskImage: `url("${actionRoom}")`, WebkitMaskImage: `url("${actionRoom}")` }
 
-usePageHeaderStore().setHeader('Pläne & Boards', 'Lagepläne und freie Boards für eure Organisationen und Events.')
+usePageHeaderStore().setHeader('Pläne & Boards', 'Lagepläne, freie Boards und Sitzpläne für eure Organisationen und Events.')
 
 const maps = ref([])
 // Lagepläne von Events der eigenen Organisationen: [{ mapId, title, thumbnailUrl, placedCount, event }]
@@ -143,7 +144,7 @@ const pastEventPlans = computed(() => eventPlans.value.filter(isPast).sort((a, b
 ))
 
 function onMapCreated(id, kind) {
-  router.push(kind === 'board' ? `/board/${id}` : `/map/${id}`)
+  router.push(planRoute(kind, id))
 }
 
 onMounted(loadMaps)

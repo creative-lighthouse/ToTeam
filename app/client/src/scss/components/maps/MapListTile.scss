@@ -73,6 +73,10 @@
         --TileAccent: var(--ColorBoardAccent);
     }
 
+    &.map-list-tile--seating {
+        --TileAccent: var(--ColorSeatingAccent);
+    }
+
     .map-list-tile_info {
         display: flex;
         flex-direction: column;

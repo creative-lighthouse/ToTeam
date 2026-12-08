@@ -1,5 +1,5 @@
 <template>
-  <AppModal ref="modal" class="map-create-modal" title="Neuen Lageplan oder ein Board erstellen" @close="close">
+  <AppModal ref="modal" class="map-create-modal" title="Neuen Plan, ein Board oder einen Sitzplan erstellen" @close="close">
     <AppSegmentedToggle v-model="kind" label="Was möchtest du erstellen?" :options="KINDS" :disabled="saving" />
 
     <form v-if="kind" id="map-create-form" class="modalform" @submit.prevent="submit">
@@ -60,7 +60,7 @@
 
       <template v-else>
         <p v-if="!organizations.length && !events.length" class="map-create-modal_status">
-          Du hast keine Berechtigung, in einer Organisation oder einem Event ein Board anzulegen.
+          Du hast keine Berechtigung, in einer Organisation oder einem Event {{ kind === 'seating' ? 'einen Sitzplan' : 'ein Board' }} anzulegen.
         </p>
         <template v-else>
           <label class="field">
@@ -80,8 +80,20 @@
 
           <label class="field">
             Titel *
-            <input v-model="form.title" type="text" maxlength="255" required placeholder="z.B. Ideen fürs Sommerfest" />
+            <input
+              v-model="form.title"
+              type="text"
+              maxlength="255"
+              required
+              :placeholder="kind === 'seating' ? 'z.B. Saal Gemeindehaus' : 'z.B. Ideen fürs Sommerfest'"
+            />
           </label>
+
+          <p v-if="kind === 'seating'" class="map-create-modal_status">
+            {{ target.startsWith('event:')
+              ? 'Auf dem Sitzplan legst du Sitze, Tische, Wände und einen Grundriss an. Danach legst du Vorstellungen an, für die Gäste ohne Konto Plätze buchen.'
+              : 'Ein Sitzplan der Organisation ist eine Vorlage, z.B. ein Saal, den ihr öfter nutzt. Für ein Event fügst du ihn auf der Event-Seite als Kopie hinzu — gebucht wird auf der Kopie.' }}
+          </p>
         </template>
       </template>
 
@@ -127,6 +139,7 @@ const target = ref('')
 const KINDS = [
   { value: 'map', label: 'Lageplan' },
   { value: 'board', label: 'Board' },
+  { value: 'seating', label: 'Sitzplan' },
 ]
 
 const defaultForm = () => ({
@@ -190,22 +203,28 @@ async function submit() {
   saving.value = true
   try {
     const isBoard = creationKind === 'board'
+    const isSeating = creationKind === 'seating'
     const [scope, targetId] = target.value.split(':')
-    const result = isBoard
+    const result = isSeating
+      ? await apiPost('/maps/createseating', {
+          title: form.value.title.trim(),
+          ...(scope === 'event' ? { eventId: Number(targetId) } : { organizationId: Number(targetId) }),
+        })
+      : isBoard
       ? await apiPost('/maps/createboard', {
           title: form.value.title.trim(),
           ...(scope === 'event' ? { eventId: Number(targetId) } : { organizationId: Number(targetId) }),
         })
       : await apiPost('/maps/createmap', { ...form.value, title: form.value.title.trim() })
     if (!result?.success) {
-      error.value = result?.error || `${isBoard ? 'Board' : 'Lageplan'} konnte nicht erstellt werden.`
+      error.value = result?.error || `${isSeating ? 'Sitzplan' : isBoard ? 'Board' : 'Lageplan'} konnte nicht erstellt werden.`
       return
     }
 
-    const createdId = isBoard ? result.data.boardId : result.data.mapId
+    const createdId = isSeating ? result.data.seatingId : isBoard ? result.data.boardId : result.data.mapId
     await clearCacheForEndpoint('/maps')
 
-    if (!isBoard && backgroundImage.value) {
+    if (creationKind === 'map' && backgroundImage.value) {
       const formData = new FormData()
       formData.append('image', backgroundImage.value)
       const upload = await apiPostForm(`/maps/uploadbackgroundimage/${createdId}`, formData)

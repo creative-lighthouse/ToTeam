@@ -35,3 +35,4 @@ SilverStripe\Control\Director:
     'api/v1/inventory//$Action/$ID': 'App\Controllers\Api\InventoryApiController'
     'api/v1/storage//$Action/$ID': 'App\Controllers\Api\StorageApiController'
     'api/v1/photos//$Action/$ID': 'App\Controllers\Api\PhotosApiController'
+    'api/v1/tickets//$Action/$ID': 'App\Controllers\Api\TicketsApiController'

@@ -5,9 +5,10 @@
     auf Punktraster), am Badge oben rechts und an der Meta-Zeile.
     Der Event-Tab hängt über den Slot `before-title` seine Event-Zeile ein.
   -->
-  <router-link :to="to" class="map-list-tile" :class="`map-list-tile--${isBoard ? 'board' : 'map'}`">
+  <router-link :to="to" class="map-list-tile" :class="`map-list-tile--${kind}`">
     <div class="map-list-tile_thumbnail">
       <BoardPreview v-if="isBoard" :preview="entry.preview" />
+      <SeatingPreview v-else-if="isSeating" :preview="entry.seatingPreview" />
       <img v-else-if="entry.thumbnailUrl" :src="entry.thumbnailUrl" :alt="entry.title" class="map-list-tile_image" />
       <div v-else class="map-list-tile_placeholder">
         <MapIcon :size="40" :stroke-width="1.5" aria-hidden="true" />
@@ -23,8 +24,8 @@
       />
 
       <span class="map-list-tile_badge">
-        <component :is="isBoard ? ShapesIcon : MapIcon" :size="14" :stroke-width="2" aria-hidden="true" />
-        {{ isBoard ? 'Board' : 'Lageplan' }}
+        <component :is="BADGES[kind].icon" :size="14" :stroke-width="2" aria-hidden="true" />
+        {{ BADGES[kind].label }}
       </span>
     </div>
 
@@ -55,10 +56,11 @@
 
 <script setup>
 import { computed } from 'vue'
-import { MapIcon, ShapesIcon } from '@lucide/vue'
+import { ArmchairIcon, MapIcon, ShapesIcon } from '@lucide/vue'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import BoardPreview from '@components/maps/BoardPreview.vue'
+import SeatingPreview from '@components/maps/SeatingPreview.vue'
 
 const MAX_AVATARS = 3
 
@@ -72,7 +74,15 @@ const props = defineProps({
   extraMeta: { type: Array, default: () => [] },
 })
 
-const isBoard = computed(() => props.entry.type === 'board')
+const BADGES = {
+  map: { label: 'Lageplan', icon: MapIcon },
+  board: { label: 'Board', icon: ShapesIcon },
+  seating: { label: 'Sitzplan', icon: ArmchairIcon },
+}
+
+const kind = computed(() => (BADGES[props.entry.type] ? props.entry.type : 'map'))
+const isBoard = computed(() => kind.value === 'board')
+const isSeating = computed(() => kind.value === 'seating')
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`
 
@@ -89,7 +99,12 @@ function relativeTime(iso) {
 
 const metaText = computed(() => {
   const entry = props.entry
-  const parts = isBoard.value
+  const parts = isSeating.value
+    ? [
+        entry.seatCount ? plural(entry.seatCount, 'Platz', 'Plätze') : 'Noch keine Plätze',
+        entry.showCount ? plural(entry.showCount, 'Vorstellung', 'Vorstellungen') : null,
+      ]
+    : isBoard.value
     ? [
         entry.itemCount ? plural(entry.itemCount, 'Element', 'Elemente') : 'Noch leer',
         entry.editedAt ? `bearbeitet ${relativeTime(entry.editedAt)}` : null,

@@ -1,0 +1,292 @@
+@use "../base/variables" as *;
+
+// Sitzplan-Editor (views/SeatingPlan.vue) — Aufbau wie das Board (BoardPage.scss):
+// volle Höhe unter der App-Kopfzeile, Höhe statt `bottom` wegen des
+// margin-bottom der letzten .section.
+.area_content .section.section--SeatingPlanView {
+    position: fixed;
+    top: var(--AppHeaderHeight);
+    right: 0;
+    left: 0;
+    height: calc(100dvh - var(--AppHeaderHeight));
+    max-width: var(--WidthFull);
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    background: var(--ColorWhite);
+
+    .seating-view_toolbar {
+        position: absolute;
+        z-index: 3;
+        inset: 0 0 auto;
+        min-height: 60px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 16px;
+        background: var(--ColorWhite);
+        box-shadow: var(--BoxShadowLight);
+        box-sizing: border-box;
+    }
+
+    .seating-view_title {
+        flex: 1;
+        min-width: 100px;
+
+        input {
+            width: 100%;
+            padding: 6px 8px;
+            border: 1px solid transparent;
+            border-radius: var(--BorderRadiusSmall);
+            background: transparent;
+            color: var(--ColorBlack);
+            font-size: 18px;
+            font-weight: 700;
+            box-sizing: border-box;
+
+            &:focus {
+                border-color: var(--ColorPrimary);
+                outline: none;
+            }
+        }
+
+        strong {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    }
+
+    .seating-view_count {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--ColorDarkGray);
+        font-size: 14px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .seating-view_actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .seating-view_message {
+        position: absolute;
+        inset: 60px 0 0;
+        display: grid;
+        place-content: center;
+        gap: 12px;
+        text-align: center;
+    }
+
+    .seating-view_message--error {
+        color: var(--ColorStatusBad);
+    }
+
+    .seating-viewport {
+        position: absolute;
+        inset: 60px 0 0;
+        overflow: hidden;
+        touch-action: none;
+        background-color: var(--ColorWhite);
+        // Punktraster: Größe und Ursprung setzt SeatingPlan.vue (gridStyle)
+        background-image: radial-gradient(var(--ColorLightGray) 1px, transparent 1px);
+        // Auswahl-Werkzeug: Ziehen auf der Fläche zieht einen Auswahlkasten
+        cursor: default;
+        user-select: none;
+
+        &.is-pan-tool,
+        &.is-pan-tool .seating-item.is-interactive,
+        &.is-pan-tool .seating-wall-hit {
+            cursor: grab;
+        }
+
+        &.is-panning,
+        &.is-panning .seating-item.is-interactive,
+        &.is-panning .seating-wall-hit {
+            cursor: grabbing;
+        }
+
+        &.is-wall-tool {
+            cursor: crosshair;
+        }
+
+        // Fixierte Grundriss-Bilder lassen Klicks auf die Fläche durch
+        &.is-images-locked .seating-item--image {
+            pointer-events: none;
+        }
+
+        &.is-file-over::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 3;
+            background: color-mix(in srgb, var(--ColorPrimary) 12%, transparent);
+            pointer-events: none;
+        }
+    }
+
+    .seating-viewport_svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+    }
+
+    // Wände: breite unsichtbare Trefferfläche über der sichtbaren Linie
+    .seating-wall-hit {
+        fill: none;
+        stroke: transparent;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        cursor: move;
+    }
+
+    .seating-wall-group.is-selected .seating-wall {
+        stroke: var(--ColorPrimary);
+    }
+
+    .seating-viewport.is-wall-tool .seating-wall-hit,
+    .seating-viewport.is-wall-tool .seating-item {
+        pointer-events: none;
+    }
+
+    .seating-selection_outline {
+        fill: none;
+        stroke: var(--ColorPrimary);
+        pointer-events: none;
+    }
+
+    .seating-selection_stem {
+        stroke: var(--ColorPrimary);
+        pointer-events: none;
+    }
+
+    .seating-selection_rotate,
+    .seating-selection_handle,
+    .seating-selection_vertex {
+        fill: var(--ColorWhite);
+        stroke: var(--ColorPrimary);
+    }
+
+    .seating-selection_rotate {
+        cursor: grab;
+    }
+
+    .seating-selection_vertex {
+        cursor: move;
+    }
+
+    .seating-selection_handle--n,
+    .seating-selection_handle--s {
+        cursor: ns-resize;
+    }
+
+    .seating-selection_handle--e,
+    .seating-selection_handle--w {
+        cursor: ew-resize;
+    }
+
+    .seating-selection_handle--ne,
+    .seating-selection_handle--sw {
+        cursor: nesw-resize;
+    }
+
+    .seating-selection_handle--nw,
+    .seating-selection_handle--se {
+        cursor: nwse-resize;
+    }
+
+    .seating-wall-draft {
+        pointer-events: none;
+
+        .seating-wall {
+            opacity: 0.7;
+        }
+
+        circle {
+            fill: var(--ColorPrimary);
+        }
+    }
+
+    .seating-wall-cursor {
+        fill: var(--ColorPrimary);
+        pointer-events: none;
+    }
+
+    .seating-marquee {
+        fill: color-mix(in srgb, var(--ColorPrimary) 10%, transparent);
+        stroke: var(--ColorPrimary);
+        pointer-events: none;
+    }
+
+    .seating-view_tool-hint,
+    .seating-view_drop-hint,
+    .seating-view_notice {
+        position: absolute;
+        z-index: 4;
+        left: 50%;
+        transform: translateX(-50%);
+        margin: 0;
+        padding: 8px 16px;
+        border-radius: 999px;
+        box-shadow: var(--BoxShadowLight);
+        font-size: 14px;
+    }
+
+    .seating-view_tool-hint {
+        top: 12px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        max-width: min(92%, var(--WidthWide));
+        background: var(--ColorWhite);
+        color: var(--ColorBlack);
+        text-align: center;
+
+        button {
+            padding: 4px 10px;
+            border: 0;
+            border-radius: 999px;
+            background: var(--ColorPrimary);
+            color: var(--ColorWhite);
+            font-weight: 700;
+            cursor: pointer;
+        }
+    }
+
+    .seating-view_drop-hint {
+        top: 16px;
+        background: var(--ColorPrimary);
+        color: var(--ColorWhite);
+        font-weight: 700;
+        pointer-events: none;
+    }
+
+    .seating-view_notice {
+        bottom: 110px;
+        max-width: min(90%, var(--WidthMedium));
+        background: var(--ColorWhite);
+        color: var(--ColorBlack);
+        text-align: center;
+        pointer-events: none;
+    }
+
+    @include media(desktop) {
+        .seating-view_add {
+            display: none;
+        }
+    }
+
+    @include media(max-medium) {
+        .seating-view_toolbar {
+            gap: 8px;
+            padding: 8px;
+        }
+    }
+}

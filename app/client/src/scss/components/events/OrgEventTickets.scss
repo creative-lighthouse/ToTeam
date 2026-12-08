@@ -1,0 +1,96 @@
+@use "../../base/variables" as *;
+
+// Sitzplätze & Tickets auf der Event-Seite (OrgEventTickets.vue)
+.org-event-tickets {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+
+    .org-event-tickets_plans,
+    .org-event-tickets_shows {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        align-self: stretch;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .org-event-tickets_plan {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px;
+        border-radius: var(--BorderRadiusSmall);
+        background: var(--ColorVeryLightGray);
+        color: inherit;
+        text-decoration: none;
+
+        &:hover .org-event-tickets_title {
+            text-decoration: underline;
+        }
+    }
+
+    .org-event-tickets_preview {
+        flex: none;
+        width: 72px;
+        height: 54px;
+        border-radius: var(--BorderRadiusSmall);
+        overflow: hidden;
+    }
+
+    .org-event-tickets_text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .org-event-tickets_title {
+        font-weight: 700;
+    }
+
+    .org-event-tickets_meta,
+    .org-event-tickets_hint {
+        margin: 0;
+        font-size: 13px;
+        color: var(--ColorGray);
+    }
+
+    .org-event-tickets_show {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 80px auto;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+
+        &.is-past {
+            opacity: 0.55;
+        }
+    }
+
+    .org-event-tickets_show-date {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .org-event-tickets_bar {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--SeatFree);
+        overflow: hidden;
+
+        span {
+            display: block;
+            height: 100%;
+            background: var(--SeatFreeBorder);
+        }
+    }
+
+    .org-event-tickets_show-count {
+        font-variant-numeric: tabular-nums;
+        color: var(--ColorDarkGray);
+    }
+}

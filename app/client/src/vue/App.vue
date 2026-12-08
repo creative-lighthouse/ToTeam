@@ -1,12 +1,13 @@
 <template>
   <div id="vue-app">
-    <!-- meta.bare: Seite ohne Kopfzeile und Menü (z.B. die Diashow im eigenen Tab) -->
+    <!-- meta.bare: Seite ohne Kopfzeile und Menü (z.B. die Diashow im eigenen Tab);
+         meta.remountOnParams: Seite bei anderem Pfad-Parameter neu aufbauen (Sitzplan-Editor) -->
     <AppHeader v-if="!route.meta.bare" :title="pageHeaderStore.title" :description="pageHeaderStore.description" />
 
     <main class="area_content main" :class="{ 'main--bare': route.meta.bare }">
       <router-view v-slot="{ Component }">
         <transition name="fade" mode="out-in" @after-enter="onPageEntered">
-          <component :is="Component" />
+          <component :is="Component" :key="route.meta.remountOnParams ? route.path : undefined" />
         </transition>
       </router-view>
     </main>

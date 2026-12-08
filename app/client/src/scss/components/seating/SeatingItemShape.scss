@@ -1,0 +1,120 @@
+@use "../../base/variables" as *;
+
+// Elemente eines Sitzplans (SeatingItemShape.vue) und Wände — Farben je
+// Zustand aus den --Seat*-Tönen, damit der Dunkelmodus eigene bekommt.
+.seating-item {
+    --SeatFill: var(--SeatNeutral);
+    --SeatStroke: var(--SeatNeutralBorder);
+
+    &.is-free {
+        --SeatFill: var(--SeatFree);
+        --SeatStroke: var(--SeatFreeBorder);
+    }
+
+    &.is-taken {
+        --SeatFill: var(--SeatTaken);
+        --SeatStroke: var(--SeatTakenBorder);
+    }
+
+    &.is-manual {
+        --SeatFill: var(--SeatManual);
+        --SeatStroke: var(--SeatManualBorder);
+    }
+
+    &.is-highlight {
+        --SeatFill: var(--SeatHighlight);
+        --SeatStroke: var(--SeatHighlightBorder);
+    }
+
+    &.is-selected {
+        --SeatFill: var(--ColorPrimary);
+        --SeatStroke: var(--ColorPrimaryDark);
+    }
+
+    &.is-interactive {
+        cursor: pointer;
+    }
+
+    text {
+        text-anchor: middle;
+        dominant-baseline: central;
+        pointer-events: none;
+        user-select: none;
+    }
+}
+
+.seating-item_hit {
+    fill: transparent;
+}
+
+.seating-item_back {
+    fill: none;
+    stroke: var(--SeatStroke);
+    stroke-linecap: round;
+}
+
+.seating-item_back-fill {
+    fill: var(--SeatStroke);
+}
+
+.seating-item_cushion {
+    fill: var(--SeatFill);
+    stroke: var(--SeatStroke);
+    stroke-width: 1.5;
+}
+
+.seating-item_label {
+    fill: var(--ColorBlack);
+    font-weight: 700;
+}
+
+.seating-item.is-selected .seating-item_label {
+    fill: var(--ColorWhite);
+}
+
+.seating-item.is-taken .seating-item_label {
+    fill: var(--ColorGray);
+}
+
+.seating-item_table {
+    fill: var(--SeatTable);
+    stroke: var(--SeatTableBorder);
+    stroke-width: 2;
+}
+
+.seating-item_table-label {
+    fill: var(--ColorBlack);
+    font-weight: 700;
+}
+
+.seating-item_area {
+    fill: transparent;
+    stroke: none;
+}
+
+@each $key, $name in $board-colors {
+    .seating-item_area--#{$key} {
+        fill: var(--Board#{$name});
+        stroke: var(--Board#{$name}Border);
+        stroke-width: 1;
+    }
+}
+
+.seating-item_area-label {
+    fill: var(--ColorDarkGray);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+.seating-item_image-placeholder {
+    fill: var(--ColorVeryLightGray);
+    stroke: var(--ColorLightGray);
+    stroke-dasharray: 8 6;
+}
+
+.seating-wall {
+    fill: none;
+    stroke: var(--SeatWall);
+    stroke-linecap: square;
+    stroke-linejoin: miter;
+}

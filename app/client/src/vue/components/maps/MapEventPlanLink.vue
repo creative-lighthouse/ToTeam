@@ -2,7 +2,7 @@
   <!-- Karte in der Übersicht (Tab "Events"): Lageplan oder Board eines Events -->
   <MapListTile
     :entry="entry"
-    :to="entry.type === 'board' ? { name: 'Board', params: { id: entry.mapId } } : { name: 'MapDetail', params: { id: entry.mapId } }"
+    :to="planRoute(entry.type, entry.mapId)"
     :organization-title="entry.event.OrganizationTitle"
     :organization-logo-url="entry.event.OrganizationLogoURL"
     :extra-meta="extraMeta"
@@ -21,6 +21,7 @@
 import { computed } from 'vue'
 import MapListTile from '@components/maps/MapListTile.vue'
 import { formatOrgEventRange } from '@utils/orgEvents'
+import { planRoute } from '@utils/mapLinks'
 
 const props = defineProps({
   // Eintrag aus eventPlans von GET /maps: { mapId, title, type, thumbnailUrl, placedCount, event, … }
@@ -32,7 +33,7 @@ const dateLabel = computed(() => (props.entry.event.RangeStart ? formatOrgEventR
 // Ausgeliehene Objekte gibt es nur auf Lageplänen
 const extraMeta = computed(() => {
   const count = props.entry.placedCount
-  if (props.entry.type === 'board' || !count) return []
+  if (props.entry.type !== 'map' || !count) return []
   return [count === 1 ? '1 Objekt platziert' : `${count} Objekte platziert`]
 })
 </script>

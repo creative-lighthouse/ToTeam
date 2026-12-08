@@ -15,6 +15,10 @@ import MealDetail from '@views/MealDetail.vue'
 import Map from '@views/Map.vue'
 import MapDetail from '@views/MapDetail.vue'
 import Board from '@views/Board.vue'
+import SeatingPlan from '@views/SeatingPlan.vue'
+import TicketBooking from '@views/TicketBooking.vue'
+import TicketPublic from '@views/TicketPublic.vue'
+import TicketAdmin from '@views/TicketAdmin.vue'
 import MapLayerEdit from '@views/MapLayerEdit.vue'
 import Links from '@views/Links.vue'
 import Organizations from '@views/Organizations.vue'
@@ -74,6 +78,27 @@ const routes = [
     path: '/events/:segment',
     name: 'EventDetail',
     component: EventDetail,
+    meta: { requiresAuth: false }
+  },
+  {
+    // Plätze buchen — ohne Anmeldung, für öffentliche Events mit offener Vorstellung
+    path: '/events/:segment/tickets',
+    name: 'EventTickets',
+    component: TicketBooking,
+    meta: { requiresAuth: false }
+  },
+  {
+    // Vorstellungen und Buchungen verwalten (TICKETS_MANAGE, prüft die API)
+    path: '/events/:segment/bookings',
+    name: 'EventBookings',
+    component: TicketAdmin,
+    meta: { requiresAuth: true }
+  },
+  {
+    // Ticket aus der Bestätigungsmail — ohne Anmeldung, der Token ist der Schlüssel
+    path: '/tickets/:token',
+    name: 'Ticket',
+    component: TicketPublic,
     meta: { requiresAuth: false }
   },
 
@@ -142,6 +167,14 @@ const routes = [
     name: 'Board',
     component: Board,
     meta: { requiresAuth: true, totem: 'map' }
+  },
+  {
+    path: '/seating/:id',
+    name: 'SeatingPlan',
+    component: SeatingPlan,
+    // Nach "Kopieren" geht es auf derselben Route zur Kopie — neu aufbauen statt
+    // den Editor mit dem Zustand des alten Plans weiterzuverwenden
+    meta: { requiresAuth: true, totem: 'map', remountOnParams: true }
   },
   {
     // Räume sind ins Inventar-Totem umgezogen

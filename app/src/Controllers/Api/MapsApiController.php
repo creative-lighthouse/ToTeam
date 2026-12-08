@@ -8,6 +8,8 @@ use App\Maps\Map;
 use App\Maps\MapTilesSettings;
 use App\Maps\MapLayer;
 use App\Maps\MapPOI;
+use App\Maps\SeatingPlanContent;
+use App\Tickets\TicketBookingSeat;
 use App\Photos\PhotoStorageConfig;
 use App\Inventory\InventoryItem;
 use App\Inventory\InventoryRental;
@@ -42,6 +44,8 @@ class MapsApiController extends ApiController
         'managedorgs',
         'createboard',
         'saveboard',
+        'createseating',
+        'saveseating',
         'boardsync',
         'boardimage',
         'boardimages',
@@ -108,7 +112,7 @@ class MapsApiController extends ApiController
                 $mapsData[] = [
                     'id'                  => $map->ID,
                     'title'               => $map->Title,
-                    'type'                => $map->Type === 'board' ? 'board' : 'map',
+                    'type'                => $map->apiType(),
                     'shortText'           => $map->ShortText,
                     'thumbnailUrl'        => $map->BackgroundImage()->exists()
                         ? $map->BackgroundImage()->FillMax(400, 300)->getURL()
@@ -149,7 +153,7 @@ class MapsApiController extends ApiController
             }
 
             $data = $this->formatMap($map) + ['canEdit' => $this->canManageMap($map, $member)];
-            if ($map->Type === 'board') {
+            if (!$map->isSitePlan()) {
                 $data['boardImages'] = BoardImage::urlsForBoard($map);
                 $data['imageStorage'] = $this->imageStorageInfo($map, $member);
             }
@@ -180,7 +184,7 @@ class MapsApiController extends ApiController
                 ];
                 $data['eventPlans'] = [];
                 foreach ($event->SitePlans()->sort('Title', 'ASC') as $plan) {
-                    if ($plan->Type !== 'board') {
+                    if ($plan->isSitePlan()) {
                         $data['eventPlans'][] = ['ID' => $plan->ID, 'Title' => $plan->Title];
                     }
                 }
@@ -233,7 +237,7 @@ class MapsApiController extends ApiController
             $entries[] = [
                 'mapId'        => $map->ID,
                 'title'        => $map->Title,
-                'type'         => $map->Type === 'board' ? 'board' : 'map',
+                'type'         => $map->apiType(),
                 'thumbnailUrl' => $map->BackgroundImage()->exists()
                     ? $map->BackgroundImage()->FillMax(400, 300)->getURL()
                     : null,
@@ -258,6 +262,14 @@ class MapsApiController extends ApiController
      */
     private function overviewDetails(Map $map, array $activeByBoard): array
     {
+        if ($map->isSeating()) {
+            return [
+                'seatCount' => SeatingPlanContent::seatCount($map),
+                'showCount' => (int) $map->TicketShows()->count(),
+                'editedAt'  => $map->LastEdited ? date('c', strtotime($map->LastEdited)) : null,
+                'seatingPreview' => SeatingPlanContent::preview($map),
+            ];
+        }
         if ($map->Type !== 'board') {
             $layerIDs = $map->MapLayers()->column('ID');
             return [
@@ -360,7 +372,7 @@ class MapsApiController extends ApiController
         }
 
         $board = Map::get()->byID((int) $request->param('ID'));
-        if (!$board || !$board->exists() || $board->Type !== 'board') {
+        if (!$board || !$board->exists() || $board->isSitePlan()) {
             return $this->errorResponse('Board nicht gefunden', 404);
         }
         if (!$this->canManageMap($board, $member)) {
@@ -436,7 +448,7 @@ class MapsApiController extends ApiController
             return $this->errorResponse('Unauthorized', 401);
         }
         $board = Map::get()->byID((int) $request->param('ID'));
-        if (!$board || !$board->exists() || $board->Type !== 'board'
+        if (!$board || !$board->exists() || $board->isSitePlan()
             || !in_array($board->ParentID, $member->getOrganizationIDs())) {
             return $this->errorResponse('Board nicht gefunden', 404);
         }
@@ -512,13 +524,18 @@ class MapsApiController extends ApiController
             ];
         }
 
-        $boardContent = $map->Type === 'board'
+        $boardContent = $map->isBoard()
             ? $this->decodeBoardContent($map)
             : ['items' => [], 'connections' => []];
+        $seating = $map->isSeating() ? SeatingPlanContent::decode($map) : null;
 
         return [
             'id'                    => $map->ID,
-            'type'                  => $map->Type === 'board' ? 'board' : 'map',
+            'type'                  => $map->apiType(),
+            'eventId'               => (int) $map->EventID ?: null,
+            'seatingItems'          => $seating['items'] ?? [],
+            'seatingWalls'          => $seating['walls'] ?? [],
+            'seatingSettings'       => $seating['settings'] ?? null,
             'organizationId'        => $map->ParentID,
             'title'                 => $map->Title,
             'shortText'             => $map->ShortText,
@@ -891,6 +908,177 @@ class MapsApiController extends ApiController
         BoardImage::pruneUnused($board, array_values($usedImageIDs));
 
         return $this->successResponse(['version' => (int) $board->BoardVersion], 'Board gespeichert');
+    }
+
+    /**
+     * POST /api/v1/maps/createseating {title, eventId | organizationId, sourceId?}
+     *
+     * Ein Sitzplan gehört entweder einer Organisation — eine wiederverwendbare
+     * Vorlage, z.B. der Saal im Gemeindehaus, Tab "Allgemein" — oder einem Event;
+     * gebucht wird nur auf Sitzplänen eines Events. Mit `sourceId` wird ein
+     * vorhandener Sitzplan der eigenen Organisationen kopiert (samt Grundriss-
+     * Bildern, {@see SeatingPlanContent::copy()}).
+     */
+    public function createseating(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $data = $this->getJsonBody();
+        $title = trim((string) ($data['title'] ?? ''));
+        if ($title === '' || mb_strlen($title) > 255) {
+            return $this->errorResponse('Bitte gib einen gültigen Titel ein.', 400);
+        }
+
+        $eventID = (int) ($data['eventId'] ?? 0);
+        $orgID = (int) ($data['organizationId'] ?? 0);
+        if (($eventID > 0) === ($orgID > 0)) {
+            return $this->errorResponse('Wähle genau eine Organisation oder ein Event.', 400);
+        }
+        if ($eventID > 0) {
+            $event = OrgEvent::get()->byID($eventID);
+            if (!$event || !$event->isInternalFor($member)) {
+                return $this->errorResponse('Event nicht gefunden', 404);
+            }
+            if (!$this->canManageEventPlans($event, $member)) {
+                return $this->errorResponse('Keine Berechtigung', 403);
+            }
+            $orgID = (int) $event->OrganizationID;
+        } else {
+            $org = Organization::get()->byID($orgID);
+            if (!$org || !in_array($orgID, array_map('intval', $member->getOrganizationIDs()), true)) {
+                return $this->errorResponse('Organisation nicht gefunden', 404);
+            }
+            if (!$member->hasOrgPermission($org, OrgPermissions::MAPS_MANAGE_MAPS)) {
+                return $this->errorResponse('Keine Berechtigung', 403);
+            }
+        }
+
+        $sourceID = (int) ($data['sourceId'] ?? 0);
+        if ($sourceID > 0) {
+            $source = Map::get()->filter([
+                'ID' => $sourceID,
+                'ParentID' => $member->getOrganizationIDs() ?: [0],
+            ])->first();
+            if (!$source || !$source->isSeating()) {
+                return $this->errorResponse('Vorlage nicht gefunden', 404);
+            }
+            $copy = SeatingPlanContent::copy($source, $orgID, $eventID, $title, (int) $member->ID);
+            return $this->successResponse([
+                'seatingId' => (int) $copy['plan']->ID,
+                'droppedImages' => $copy['droppedImages'],
+            ], 'Sitzplan kopiert');
+        }
+
+        $plan = Map::create([
+            'Title' => $title,
+            'Type' => Map::TYPE_SEATING,
+            'BoardContent' => json_encode(['items' => [], 'walls' => [], 'settings' => []]),
+            'ParentID' => $orgID,
+            'EventID' => $eventID,
+            'AuthorID' => $member->ID,
+            'Active' => true,
+        ]);
+        $plan->write();
+
+        return $this->successResponse(['seatingId' => (int) $plan->ID, 'droppedImages' => 0], 'Sitzplan erstellt');
+    }
+
+    /**
+     * POST /api/v1/maps/saveseating/$ID {title, items, walls, settings, version}
+     *
+     * Wie saveboard: der Client schickt den ganzen Plan; hat jemand anders
+     * zwischendurch gespeichert (version weicht ab), kommt 409 mit dem aktuellen
+     * Stand zurück, den der Client einmischt und erneut schickt.
+     *
+     * Sitze, auf die schon Buchungen verweisen, dürfen trotzdem gelöscht werden —
+     * die Buchungen behalten ihre Platzbeschriftung, in der Verwaltung erscheinen
+     * sie dann als "nicht mehr im Plan". Die Antwort meldet solche Sitze
+     * (`orphanedSeats`), damit der Editor warnen kann.
+     */
+    public function saveseating(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $plan = Map::get()->byID((int) $request->param('ID'));
+        if (!$plan || !$plan->exists() || !$plan->isSeating()) {
+            return $this->errorResponse('Sitzplan nicht gefunden', 404);
+        }
+        if (!$this->canManageMap($plan, $member)) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+
+        $data = $this->getJsonBody();
+        $title = trim((string) ($data['title'] ?? $plan->Title));
+        if ($title === '' || mb_strlen($title) > 255) {
+            return $this->errorResponse('Bitte gib einen gültigen Titel ein.', 400);
+        }
+
+        $imageIDs = array_map('intval', $plan->BoardImages()->column('ID'));
+        $clean = SeatingPlanContent::clean($data['items'] ?? null, $data['walls'] ?? [], $data['settings'] ?? [], $imageIDs);
+        if (is_string($clean)) {
+            return $this->errorResponse($clean, 400);
+        }
+
+        $clientVersion = isset($data['version']) ? (int) $data['version'] : null;
+        if ($clientVersion !== null && $clientVersion !== (int) $plan->BoardVersion) {
+            $current = SeatingPlanContent::decode($plan);
+            return $this->jsonResponse([
+                'success' => false,
+                'conflict' => true,
+                'error' => 'Der Sitzplan wurde zwischenzeitlich geändert.',
+                'version' => (int) $plan->BoardVersion,
+                'title' => $plan->Title,
+                'items' => $current['items'],
+                'walls' => $current['walls'],
+                'settings' => $current['settings'],
+                'images' => BoardImage::urlsForBoard($plan),
+            ], 409);
+        }
+
+        $content = json_encode(
+            ['items' => $clean['items'], 'walls' => $clean['walls'], 'settings' => $clean['settings']],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+        if ($content === false || strlen($content) > 4000000) {
+            return $this->errorResponse('Der Sitzplan ist zu groß.', 400);
+        }
+
+        $plan->Title = $title;
+        $plan->BoardContent = $content;
+        $plan->BoardVersion = (int) $plan->BoardVersion + 1;
+        $plan->write();
+        BoardImage::pruneUnused($plan, $clean['usedImageIDs']);
+
+        // Gebuchte Sitze, die es im Plan nicht mehr gibt
+        $seatIDs = [];
+        foreach ($clean['items'] as $item) {
+            if ($item['type'] === 'seat') {
+                $seatIDs[$item['id']] = true;
+            }
+        }
+        $orphaned = [];
+        foreach (TicketBookingSeat::get()->filter('ShowID', $plan->TicketShows()->column('ID') ?: [0]) as $seat) {
+            if (!isset($seatIDs[$seat->SeatID])) {
+                $orphaned[$seat->SeatID] = $seat->SeatLabel;
+            }
+        }
+
+        return $this->successResponse([
+            'version' => (int) $plan->BoardVersion,
+            'orphanedSeats' => array_values($orphaned),
+        ], 'Sitzplan gespeichert');
     }
 
     /**
@@ -1566,7 +1754,7 @@ class MapsApiController extends ApiController
 
         $plans = [];
         foreach ($event->SitePlans()->sort('Title', 'ASC') as $map) {
-            if ($map->Type === 'board') {
+            if (!$map->isSitePlan()) {
                 continue;
             }
             $plans[] = [
@@ -1585,7 +1773,7 @@ class MapsApiController extends ApiController
             $maps = Map::get()->filter(['ParentID' => $member->getOrganizationIDs() ?: [0], 'Active' => true])
                 ->sort('Title', 'ASC');
             foreach ($maps as $map) {
-                if ($map->Type === 'board') {
+                if (!$map->isSitePlan()) {
                     continue;
                 }
                 $mapEvent = $map->EventID ? $map->Event() : null;
@@ -1653,7 +1841,7 @@ class MapsApiController extends ApiController
         $sourceID = (int) ($body['SourceMapID'] ?? 0);
         if ($sourceID) {
             $source = Map::get()->filter(['ID' => $sourceID, 'ParentID' => $member->getOrganizationIDs() ?: [0]])->first();
-            if (!$source || $source->Type === 'board') {
+            if (!$source || !$source->isSitePlan()) {
                 return $this->errorResponse('Vorlage nicht gefunden', 404);
             }
             $map = $source->copyForEvent($event, $title, $member->ID);
@@ -1707,7 +1895,7 @@ class MapsApiController extends ApiController
             $mapID = (int) $body['MapID'];
             if ($mapID) {
                 $map = $event->SitePlans()->byID($mapID);
-                if (!$map || $map->Type === 'board') {
+                if (!$map || !$map->isSitePlan()) {
                     return $this->errorResponse('Lageplan gehört nicht zu diesem Event', 400);
                 }
                 $position = $this->normalizePosition((string) ($body['Position'] ?? ''));

@@ -73,6 +73,10 @@
 
 @use "pages/MapViewPage.scss";
 @use "pages/BoardPage.scss";
+@use "pages/SeatingPlanPage.scss";
+@use "pages/TicketBookingPage.scss";
+@use "pages/TicketPublicPage.scss";
+@use "pages/TicketAdminPage.scss";
 @use "components/calendar/EventCard.scss";
 @use "components/calendar/GuestRsvpModal.scss";
 @use "components/calendar/EventMealsList.scss";
@@ -112,6 +116,7 @@
 @use "components/maps/MapEventPlanLink.scss";
 @use "components/maps/MapListTile.scss";
 @use "components/maps/BoardPreview.scss";
+@use "components/maps/SeatingPreview.scss";
 @use "components/maps/MapPOIModal.scss";
 @use "components/maps/MapLayerCreateModal.scss";
 @use "components/maps/MapBasemap.scss";
@@ -123,6 +128,15 @@
 @use "components/board/BoardSidebar.scss";
 @use "components/board/BoardImageStorageModal.scss";
 @use "components/board/BoardViewControls.scss";
+@use "components/seating/SeatingItemShape.scss";
+@use "components/seating/SeatingViewer.scss";
+@use "components/seating/SeatingToolbar.scss";
+@use "components/seating/SeatingSidebar.scss";
+@use "components/seating/SeatingGenerateModal.scss";
+@use "components/seating/SeatingPlanCopyModal.scss";
+@use "components/tickets/TicketShowFormModal.scss";
+@use "components/tickets/TicketManualBookingModal.scss";
+@use "components/tickets/TicketBookingDetailModal.scss";
 @use "components/calendar/CalendarEntryCreateModal.scss";
 @use "components/calendar/CalendarIcsLinkModal.scss";
 @use "components/calendar/PollDialog.scss";
@@ -144,6 +158,8 @@
 @use "components/events/OrgEventScripts.scss";
 @use "components/events/OrgEventSitePlanCreateModal.scss";
 @use "components/events/OrgEventSitePlans.scss";
+@use "components/events/OrgEventTickets.scss";
+@use "components/events/OrgEventSeatingCreateModal.scss";
 @use "components/events/OrgEventFeedback.scss";
 @use "components/events/OrgEventPhotos.scss";
 @use "components/feedback/OrgFeedbackList.scss";

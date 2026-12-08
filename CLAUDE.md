@@ -323,6 +323,78 @@ specific global rule `body .area_content .section:last-of-type` adds a
 `margin-bottom: 100px`, which would shorten a fixed box that has both `top` and
 `bottom` — with a height set, `bottom` and therefore the margin are ignored.
 
+### Sitzpläne & Tickets
+
+Third kind in "Pläne & Boards": `Map.Type = seating` (`Map::TYPE_*`, helpers
+`isBoard()`/`isSeating()`/`isSitePlan()`/`apiType()`; `utils/mapLinks.js`
+`planRoute()` picks the route). Like boards, a seating plan belongs to an
+organization (a reusable template, e.g. a hall — tab "Allgemein", needs
+`MAPS_MANAGE_MAPS`) or to an `OrgEvent` (`Map.Event`, edited by whoever can
+manage the event's plans, `canManageEventPlans`); only event plans can be booked
+(`TicketShow.SeatingPlan` must be one of the event's `SitePlans`).
+`maps/createseating` takes `eventId` or `organizationId` and optionally
+`sourceId` = copy of any seating plan of the user's orgs
+(`SeatingPlanContent::copy()`: seat ids kept, floor plan images copied as new
+files into the target org's Bunny storage — never shared, so deleting a copy
+can't remove the template's file; without storage they are dropped and the
+answer reports `droppedImages`, shown as a notice in the editor via
+`?droppedImages=`). Entry points: the event page's "Hinzufügen → Sitzplan" and
+the bookings page (`events/OrgEventSeatingCreateModal`, templates from
+`copySources` in `tickets/overview`), and "Kopieren"/"Für Event kopieren" in the
+editor (`seating/SeatingPlanCopyModal`, targets from `maps/managedorgs`). The
+route has `meta.remountOnParams`, so `App.vue` keys the page by path and opening
+the copy rebuilds the editor. Content is JSON in
+`Map.BoardContent`: `{items, walls, settings:{lockImages}}`, cleaned server-side
+by `Maps/SeatingPlanContent` (`clean()`, limits, unknown types/shapes fall back,
+images must belong to the plan) and saved by `maps/saveseating` with the same
+`BoardVersion`/409/merge scheme as boards (`utils/boardSync.js`).
+- Items (`utils/seatingItems.js`, `normalizeItem()`): `{id, type, x, y, width,
+  height, rotation}` with rotation around the center; `seat` (`shape`
+  round/square, `row`, `label`; faces up = towards the stage, backrest at +y,
+  rows run along local x), `table` (round/oval/rect + `radius`, `label`),
+  `label` (text area, `color` = `none` or a board color key, `fontSize`) and
+  `image` (floor plan in the org's Bunny storage via the board image endpoints
+  `maps/boardimage`/`boardimages`, `opacity`; can be locked). Walls are
+  `{id, points:[[x,y]…], thickness}`. A seat's display name is
+  `seatDisplay(row, label)` (PHP and JS): rows ≤3 chars → "Reihe A, Platz 3",
+  longer rows are used as is ("Tisch 4, Platz 2").
+- `views/SeatingPlan.vue` is the editor. Left-dragging empty canvas draws a
+  selection box (Shift/Ctrl adds to the selection); the view is panned with the
+  middle button, a held Space, the hand tool (`tool = 'pan'`, `H`, back with `V`/
+  Esc; sidebar buttons "Auswählen"/"Verschieben") or one finger on touch devices,
+  and always for viewers without edit rights. Also: zoom, snap
+  to `GRID` 10, resize/rotate handles, wall tool `W`, clipboard/undo, image
+  upload/drop/paste, autosave). `SeatingGenerateModal` builds seat blocks,
+  chairs around a table or renumbers. Everything is drawn by
+  `components/seating/SeatingItemShape.vue` (editor, booking page, admin,
+  previews), colored by state via the `--Seat*` tokens.
+  `components/seating/SeatingViewer.vue` is the read-only, tappable view.
+- Tickets (`app/src/Tickets/`): `TicketShow` = one bookable performance of an
+  event (date/time, `SeatingPlan`, `BookingOpen`, `MaxSeatsPerBooking`);
+  bookable = open + not past + has plan + event `IsPublic`
+  (`OrgEvent.TicketsAvailable` drives the "Tickets buchen" button).
+  `TicketBooking` (`Code` XXXX-XXXX, secret `Token` for `/app/tickets/:token`,
+  `Source` public/manual, `Status` confirmed/cancelled) has
+  `TicketBookingSeat`s; the unique index (ShowID, SeatID) plus the transaction
+  in `TicketBooking::place()` make double bookings impossible
+  (`SeatsTakenException` → 409 with the taken seats). Cancelling deletes the
+  seat rows. Mails via `TicketMailer` (confirmation incl. ticket link,
+  cancellation). Public booking needs no login: honeypot `website`, max. 10
+  public bookings per IP hash and hour.
+- API `TicketsApiController` (`api/v1/tickets`): public `event`, `show`, `book`,
+  `ticket`, `cancel`; internal `overview` (event page card
+  `events/OrgEventTickets`); with the org permission `TICKETS_MANAGE`
+  (default role Moderator, admins via wildcard) `showStore/Update/Delete`,
+  `bookings`, `manualBooking` (block seats by hand, optional name/email/ticket
+  mail), `bookingUpdate`, `bookingCancel`, `bookingResend`. Seats deleted from a
+  plan while booked are reported as `orphanedSeats`; a show's plan can't be
+  swapped once seats are booked; deleting a plan closes its shows.
+- Pages: `views/TicketBooking.vue` (`/app/events/:segment/tickets?show=`,
+  public), `views/TicketPublic.vue` (ticket with QR code of the booking code,
+  cancel), `views/TicketAdmin.vue` (`/app/events/:segment/bookings`: shows,
+  seat map with taken/manual/selected states, bookings list,
+  `components/tickets/*Modal`). Event deletion deletes its shows and bookings.
+
 ### Event-Karte & Job-Queue
 
 The event page (`views/EventDetail.vue` → `components/events/OrgEventMap.vue`) shows a MapLibre map from **self-hosted** vector tiles — no third-party requests from the browser (GDPR), so no consent dialog.

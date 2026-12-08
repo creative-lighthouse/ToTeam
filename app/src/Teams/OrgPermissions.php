@@ -71,6 +71,8 @@ class OrgPermissions
     public const PHOTOS_UPLOAD = 'PHOTOS_UPLOAD';
     public const PHOTOS_MANAGE = 'PHOTOS_MANAGE';
 
+    public const TICKETS_MANAGE = 'TICKETS_MANAGE';
+
     /**
      * Alle Berechtigungen gruppiert nach Kategorie, für die Rollen-Verwaltungs-UI.
      * @return array<string, array<string, string>> Kategorie => [Code => Label]
@@ -151,6 +153,9 @@ class OrgPermissions
             'Fotos' => [
                 self::PHOTOS_UPLOAD => 'Fotos hochladen',
                 self::PHOTOS_MANAGE => 'Fremde Fotos bearbeiten, taggen & löschen',
+            ],
+            'Tickets' => [
+                self::TICKETS_MANAGE => 'Vorstellungen & Ticketbuchungen verwalten (sieht Namen und E-Mails der Buchenden)',
             ],
         ];
     }

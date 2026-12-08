@@ -1,0 +1,208 @@
+<template>
+  <!--
+    Sitzplan nur ansehen und Sitze antippen — auf der Buchungsseite und in der
+    Buchungsverwaltung. Verschieben mit einem Finger/der Maus, Zoomen mit zwei
+    Fingern, dem Mausrad oder den Knöpfen. Ein Tippen ohne Verschieben auf
+    einen Sitz meldet `seat` mit dessen id; welche Sitze antippbar sind,
+    bestimmt `clickableStates`.
+  -->
+  <div
+    ref="root"
+    class="seating-viewer"
+    :class="{ 'is-dragging': dragging }"
+    @pointerdown="onPointerDown"
+    @pointermove="onPointerMove"
+    @pointerup="onPointerUp"
+    @pointercancel="onPointerUp"
+    @wheel.prevent="onWheel"
+  >
+    <svg class="seating-viewer_svg" role="img" :aria-label="ariaLabel">
+      <g :transform="`translate(${offset.x} ${offset.y}) scale(${zoom})`">
+        <SeatingItemShape
+          v-for="item in imageItems"
+          :key="item.id"
+          :item="item"
+          :image-url="images[item.imageId]?.url ?? null"
+          @image-error="$emit('image-error')"
+        />
+        <path v-for="wall in walls" :key="wall.id" class="seating-wall" :d="wallPath(wall)" :stroke-width="wall.thickness" />
+        <SeatingItemShape
+          v-for="item in otherItems"
+          :key="item.id"
+          :item="item"
+          :state="item.type === 'seat' ? (seatStates[item.id] ?? 'free') : ''"
+          :interactive="item.type === 'seat' && clickableStates.includes(seatStates[item.id] ?? 'free')"
+          :title="item.type === 'seat' ? seatTitle(item) : ''"
+        />
+      </g>
+    </svg>
+
+    <div class="seating-viewer_controls" @pointerdown.stop>
+      <button type="button" aria-label="Verkleinern" title="Verkleinern" @click="zoomBy(0.8)">−</button>
+      <button type="button" aria-label="Vergrößern" title="Vergrößern" @click="zoomBy(1.25)">+</button>
+      <button type="button" aria-label="Alles anzeigen" title="Alles anzeigen" @click="fit">
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M3 7.5V4.5A1.5 1.5 0 0 1 4.5 3h3M17 7.5V4.5A1.5 1.5 0 0 0 15.5 3h-3M3 12.5v3A1.5 1.5 0 0 0 4.5 17h3M17 12.5v3a1.5 1.5 0 0 1-1.5 1.5h-3" />
+        </svg>
+      </button>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
+import SeatingItemShape from '@components/seating/SeatingItemShape.vue'
+import { contentBounds, seatDisplay, wallPath } from '@utils/seatingItems'
+
+const props = defineProps({
+  items: { type: Array, default: () => [] },
+  walls: { type: Array, default: () => [] },
+  // imageId → { url }
+  images: { type: Object, default: () => ({}) },
+  // Sitz-id → Zustand (free, taken, selected, …); fehlt einer, ist er frei
+  seatStates: { type: Object, default: () => ({}) },
+  clickableStates: { type: Array, default: () => ['free', 'selected'] },
+  // Zusatz im Tooltip eines Sitzes, z.B. der Name der Buchung
+  seatHint: { type: Function, default: null },
+  ariaLabel: { type: String, default: 'Sitzplan' },
+})
+
+const emit = defineEmits(['seat', 'image-error'])
+
+const TAP_TOLERANCE = 6
+const root = ref(null)
+const zoom = ref(1)
+const offset = ref({ x: 0, y: 0 })
+const dragging = ref(false)
+// Hat die Person selbst navigiert, passt eine Größenänderung nicht mehr neu ein
+let touchedView = false
+const pointers = new Map()
+let gesture = null
+let resizeObserver = null
+
+const imageItems = computed(() => props.items.filter(item => item.type === 'image'))
+const otherItems = computed(() => props.items.filter(item => item.type !== 'image'))
+
+function seatTitle(item) {
+  const hint = props.seatHint?.(item)
+  return hint ? `${seatDisplay(item.row, item.label)} — ${hint}` : seatDisplay(item.row, item.label)
+}
+
+function clampZoom(value) {
+  return Math.max(0.05, Math.min(6, value))
+}
+
+function fit() {
+  const rect = root.value?.getBoundingClientRect()
+  const bounds = contentBounds(props.items, props.walls)
+  if (!rect?.width || !bounds) return
+  const padding = 24
+  zoom.value = clampZoom(Math.min(
+    (rect.width - padding * 2) / Math.max(bounds.width, 1),
+    (rect.height - padding * 2) / Math.max(bounds.height, 1),
+    2.5
+  ))
+  offset.value = {
+    x: rect.width / 2 - bounds.centerX * zoom.value,
+    y: rect.height / 2 - bounds.centerY * zoom.value,
+  }
+}
+
+function zoomAt(screenX, screenY, factor) {
+  const worldX = (screenX - offset.value.x) / zoom.value
+  const worldY = (screenY - offset.value.y) / zoom.value
+  zoom.value = clampZoom(zoom.value * factor)
+  offset.value = { x: screenX - worldX * zoom.value, y: screenY - worldY * zoom.value }
+}
+
+function zoomBy(factor) {
+  const rect = root.value.getBoundingClientRect()
+  touchedView = true
+  zoomAt(rect.width / 2, rect.height / 2, factor)
+}
+
+function onWheel(event) {
+  const rect = root.value.getBoundingClientRect()
+  const delta = event.deltaMode === 1 ? event.deltaY * 40 : event.deltaY
+  touchedView = true
+  zoomAt(event.clientX - rect.left, event.clientY - rect.top, Math.exp(-delta * (event.ctrlKey ? 0.01 : 0.0015)))
+}
+
+function localPoint(event) {
+  const rect = root.value.getBoundingClientRect()
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top }
+}
+
+function onPointerDown(event) {
+  if (event.button !== undefined && event.button > 1) return
+  root.value.setPointerCapture?.(event.pointerId)
+  pointers.set(event.pointerId, localPoint(event))
+  if (pointers.size === 1) {
+    const point = localPoint(event)
+    gesture = {
+      kind: 'pan',
+      start: point,
+      last: point,
+      moved: false,
+      seatId: event.target.closest?.('.seating-item--seat.is-interactive')?.dataset?.id ?? null,
+    }
+  } else if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()]
+    gesture = { kind: 'pinch', distance: Math.hypot(a.x - b.x, a.y - b.y), moved: true }
+  }
+}
+
+function onPointerMove(event) {
+  if (!pointers.has(event.pointerId) || !gesture) return
+  const point = localPoint(event)
+  pointers.set(event.pointerId, point)
+
+  if (gesture.kind === 'pinch' && pointers.size >= 2) {
+    const [a, b] = [...pointers.values()]
+    const distance = Math.hypot(a.x - b.x, a.y - b.y)
+    if (gesture.distance > 0) {
+      zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, distance / gesture.distance)
+    }
+    gesture.distance = distance
+    touchedView = true
+    return
+  }
+  if (gesture.kind !== 'pan') return
+  if (!gesture.moved && Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < TAP_TOLERANCE) return
+  gesture.moved = true
+  dragging.value = true
+  touchedView = true
+  offset.value = { x: offset.value.x + point.x - gesture.last.x, y: offset.value.y + point.y - gesture.last.y }
+  gesture.last = point
+}
+
+function onPointerUp(event) {
+  const wasTap = gesture?.kind === 'pan' && !gesture.moved && event.type === 'pointerup'
+  const seatId = gesture?.seatId
+  pointers.delete(event.pointerId)
+  if (pointers.size === 0) {
+    gesture = null
+    dragging.value = false
+  } else if (pointers.size === 1) {
+    // Von zwei Fingern auf einen: weiter verschieben, aber kein Tippen mehr
+    const [point] = [...pointers.values()]
+    gesture = { kind: 'pan', start: point, last: point, moved: true, seatId: null }
+  }
+  if (wasTap && seatId) emit('seat', seatId)
+}
+
+// Beim ersten Inhalt (und bei neuer Vorstellung über :key) einpassen
+watch(() => props.items.length, (count, before) => {
+  if (count && !before) nextTick(fit)
+})
+
+onMounted(() => {
+  nextTick(fit)
+  resizeObserver = new ResizeObserver(() => { if (!touchedView) fit() })
+  resizeObserver.observe(root.value)
+})
+
+onBeforeUnmount(() => resizeObserver?.disconnect())
+
+defineExpose({ fit })
+</script>

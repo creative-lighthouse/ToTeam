@@ -1,0 +1,15 @@
+@use "../../base/variables" as *;
+
+// Elemente-Leiste des Sitzplan-Editors — sieht aus wie die des Boards
+// (BoardSidebar.scss); hier nur die Vorschau-Icons der Sitze und Tische.
+.seating-sidebar {
+    .seating-palette-icon {
+        display: block;
+        overflow: visible;
+    }
+}
+
+.board-sidebar_ghost .seating-palette-icon {
+    display: block;
+    overflow: visible;
+}

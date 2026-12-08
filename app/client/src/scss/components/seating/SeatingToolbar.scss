@@ -1,0 +1,163 @@
+@use "../../base/variables" as *;
+
+// Werkzeugleiste über der Auswahl im Sitzplan-Editor (SeatingToolbar.vue).
+// Position (left/top/transform) kommt aus SeatingPlan.vue.
+.seating-toolbar {
+    position: absolute;
+    z-index: 4;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    max-width: min(94vw, 760px);
+    padding: 4px 6px;
+    border-radius: var(--BorderRadiusMedium);
+    background: var(--ColorWhite);
+    box-shadow: var(--BoxShadowMenu);
+    font-size: 13px;
+
+    button {
+        font: inherit;
+    }
+
+    .seating-toolbar_segment {
+        display: flex;
+        padding: 2px;
+        border-radius: var(--BorderRadiusSmall);
+        background: var(--ColorVeryLightGray);
+
+        button {
+            padding: 5px 9px;
+            border: 0;
+            border-radius: var(--BorderRadiusSmall);
+            background: transparent;
+            color: var(--ColorDarkGray);
+            cursor: pointer;
+
+            &.is-active {
+                background: var(--ColorWhite);
+                color: var(--ColorBlack);
+                font-weight: 700;
+                box-shadow: var(--BoxShadowLight);
+            }
+        }
+    }
+
+    .seating-toolbar_field {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 4px;
+        color: var(--ColorDarkGray);
+
+        input:not([type="range"]) {
+            width: 120px;
+            padding: 5px 8px;
+            border: 1px solid var(--ColorLightGray);
+            border-radius: var(--BorderRadiusSmall);
+            background: var(--ColorWhite);
+            color: var(--ColorBlack);
+            font: inherit;
+        }
+
+        input[type="range"] {
+            width: 100px;
+            accent-color: var(--ColorPrimary);
+        }
+    }
+
+    .seating-toolbar_field--short input:not([type="range"]) {
+        width: 52px;
+    }
+
+    .seating-toolbar_text-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 6px 9px;
+        border: 0;
+        border-radius: var(--BorderRadiusSmall);
+        background: transparent;
+        color: var(--ColorPrimary);
+        font-weight: 700;
+        white-space: nowrap;
+        cursor: pointer;
+
+        @include hover {
+            background: var(--ColorVeryLightGray);
+        }
+    }
+
+    .seating-toolbar_colors {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 3px;
+        max-width: 240px;
+    }
+
+    .seating-toolbar_color {
+        width: 20px;
+        height: 20px;
+        padding: 0;
+        border: 2px solid var(--ColorLightGray);
+        border-radius: 50%;
+        background: var(--ColorWhite);
+        cursor: pointer;
+
+        &.is-active {
+            outline: 2px solid var(--ColorPrimary);
+            outline-offset: 1px;
+        }
+    }
+
+    // "Ohne Fläche": durchgestrichener Kreis
+    .seating-toolbar_color--none {
+        background: linear-gradient(135deg, transparent 45%, var(--ColorStatusBad) 45%, var(--ColorStatusBad) 55%, transparent 55%);
+    }
+
+    @each $key, $name in $board-colors {
+        .seating-toolbar_color--#{$key} {
+            border-color: var(--Board#{$name}Border);
+            background: var(--Board#{$name});
+        }
+    }
+
+    .seating-toolbar_count {
+        padding: 0 6px;
+        color: var(--ColorDarkGray);
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .seating-toolbar_divider {
+        width: 1px;
+        height: 20px;
+        margin: 0 2px;
+        background: var(--ColorLightGray);
+    }
+
+    .seating-toolbar_icon {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--BorderRadiusSmall);
+        background: transparent;
+        color: var(--ColorDarkGray);
+        cursor: pointer;
+
+        @include hover {
+            background: var(--ColorVeryLightGray);
+        }
+    }
+
+    .seating-toolbar_icon--danger {
+        color: var(--ColorStatusBad);
+
+        @include hover {
+            background: var(--ColorStatusBadAccent);
+        }
+    }
+}

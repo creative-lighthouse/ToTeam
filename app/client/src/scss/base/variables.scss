@@ -177,6 +177,23 @@ body {
     // Akzent für Boards in der Übersicht (Typ-Badge), damit sie sich vom Blau
     // der Lagepläne (--ColorPrimary) abheben
     --ColorBoardAccent: #7a5bb5;
+    // Akzent für Sitzpläne (Typ-Badge, Buchungsseite)
+    --ColorSeatingAccent: #0f7f71;
+
+    // Sitzplan (SeatingItemShape.scss): Sitze je Zustand, Tische, Wände
+    --SeatNeutral: #f3f5f8;
+    --SeatNeutralBorder: #7d8794;
+    --SeatFree: #dcf2e1;
+    --SeatFreeBorder: #3f9a55;
+    --SeatTaken: #d9dde3;
+    --SeatTakenBorder: #a9b0b9;
+    --SeatManual: #fde4c2;
+    --SeatManualBorder: #d48a24;
+    --SeatHighlight: #ffe27a;
+    --SeatHighlightBorder: #c79a00;
+    --SeatTable: #f1e6d6;
+    --SeatTableBorder: #b39874;
+    --SeatWall: #3a4350;
 
     // Farbtöne der Board-Elemente. Gespeichert wird im Board nur der Schlüssel
     // ('yellow'), die Töne stehen hier — so kann der Dunkelmodus eigene setzen.
@@ -211,7 +228,22 @@ body {
 body.theme--dark {
     --ColorPrimary: #9db6dd;
     --ColorBoardAccent: #bfa9e3;
+    --ColorSeatingAccent: #6fd0c2;
     --ColorPrimaryLight: #2b3b55;
+
+    --SeatNeutral: #2b323b;
+    --SeatNeutralBorder: #8a94a1;
+    --SeatFree: #1f3a28;
+    --SeatFreeBorder: #5cbf72;
+    --SeatTaken: #2a2f36;
+    --SeatTakenBorder: #4d5560;
+    --SeatManual: #43331c;
+    --SeatManualBorder: #e0a24a;
+    --SeatHighlight: #4a4120;
+    --SeatHighlightBorder: #f1cf55;
+    --SeatTable: #3a3127;
+    --SeatTableBorder: #7f6a50;
+    --SeatWall: #c3cad3;
     --ColorPrimaryDark: #d6e4fb;
     --ColorSecondary: #6b5432;
 
