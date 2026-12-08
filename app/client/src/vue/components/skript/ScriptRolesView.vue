@@ -20,12 +20,12 @@
 
     <div v-if="error" class="script-roles-view_error">{{ error }}</div>
 
-    <div v-if="!script?.Roles?.length" class="script-roles-view_empty">
+    <div v-if="!roles.length" class="script-roles-view_empty">
       Dieses Skript hat noch keine Rollen.
     </div>
 
     <div v-else class="script-roles-view_list">
-      <details v-for="role in script.Roles" :key="role.ID" class="script-roles-view_role">
+      <details v-for="role in roles" :key="role.ID" class="script-roles-view_role">
         <summary class="script-roles-view_role-summary">
           <span class="script-roles-view_role-title">{{ role.Title }}</span>
           <span v-if="role.Description" class="script-roles-view_role-description">{{ role.Description }}</span>
@@ -67,7 +67,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useSkriptStore } from '@stores/skript'
 import AppButton from '@components/ui/AppButton.vue'
 import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
@@ -81,8 +81,11 @@ const editIconStyle = { maskImage: `url("${actionEdit}")`, WebkitMaskImage: `url
 const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const props = defineProps({
+  // Skript-Seite (Text-Totem); Rollen unter TypeData.Roles
   script: { type: Object, default: null },
 })
+
+const roles = computed(() => props.script?.TypeData?.Roles || [])
 
 // Besetzt wird nur über die Rollenverteilung der Events — hier zählen alle, die
 // heute oder später für die Rolle eingeteilt sind

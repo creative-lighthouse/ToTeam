@@ -11,7 +11,7 @@
 
     <article v-for="script in state.scripts" :key="script.ID" class="org-event-scripts_script">
       <header class="org-event-scripts_script-head">
-        <router-link :to="{ name: 'SkriptDetail', params: { hash: script.Hash } }" class="org-event-scripts_script-title">
+        <router-link :to="{ name: 'TextPage', params: { hash: script.Hash } }" class="org-event-scripts_script-title">
           {{ script.Title }}
         </router-link>
         <AppIconButton
@@ -32,7 +32,7 @@
       <!-- Rollen werden im Skript selbst gepflegt (Modus "Rollen") -->
       <p v-if="!script.Roles.length" class="org-event-scripts_hint">
         Noch keine Rollen<template v-if="script.CanEdit"> —
-          <router-link :to="{ name: 'SkriptDetail', params: { hash: script.Hash } }">im Skript anlegen</router-link></template>.
+          <router-link :to="{ name: 'TextPage', params: { hash: script.Hash } }">im Skript anlegen</router-link></template>.
       </p>
 
       <OrgEventRoleTable

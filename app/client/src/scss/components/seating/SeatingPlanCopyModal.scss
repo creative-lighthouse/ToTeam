@@ -1,0 +1,10 @@
+@use "../../base/variables" as *;
+
+.seating-plan-copy-modal {
+    .seating-plan-copy-modal_hint {
+        grid-column: span 6;
+        margin: 0;
+        color: var(--ColorGray);
+        font-size: 13px;
+    }
+}

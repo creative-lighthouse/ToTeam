@@ -47,7 +47,7 @@
         <ul class="infobox_list infobox_list--events">
           <li v-for="event in todaysEvents" :key="event.ID">
             <EventCard :event="event" :date-display="formatDate(event.DateStart)" compact :hide-org-logo="!authStore.hasMultipleOrganizations" @click="openEvent" />
-            <EventMyRolesList :roles="rolesFor(event)" :link-scripts="authStore.hasTotem('skript')" />
+            <EventMyRolesList :roles="rolesFor(event)" :link-scripts="authStore.hasTotem('text')" />
             <EventMealsList :meals="event.Meals ?? []" />
           </li>
         </ul>

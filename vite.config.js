@@ -39,7 +39,16 @@ export default defineConfig(({ command }) => {
                 '@stores': '/app/client/src/vue/stores',
                 '@utils': '/app/client/src/vue/utils',
                 '@models': '/app/client/src/vue/models',
-            }
+                // Mit dem Hocuspocus-Server geteilter Code (Editor-Schema des Text-Totems)
+                '@shared': '/hocuspocus/shared',
+            },
+            // @shared liegt in hocuspocus/ mit eigenen node_modules — TipTap/Yjs trotzdem nur
+            // einmal bündeln (sonst doppelte ProseMirror-Plugins: "keyed plugin")
+            dedupe: [
+                '@tiptap/core', '@tiptap/pm', '@tiptap/starter-kit', '@tiptap/extension-paragraph',
+                '@tiptap/extension-heading', '@tiptap/extension-list', '@tiptap/extension-text-align',
+                '@tiptap/extension-highlight', '@tiptap/extension-table', '@tiptap/y-tiptap', 'yjs',
+            ],
         },
         // base: (command === 'build') ? '/_resources/app/client/dist/' : '/', // TODO: .env variable, only on build
         base: './',

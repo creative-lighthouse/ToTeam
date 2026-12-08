@@ -17,6 +17,54 @@
     &--nested {
         display: contents;
     }
+
+    // Fokus-/Lernmodus
+    transition: opacity 0.15s ease;
+
+    &--dimmed {
+        opacity: 0.25;
+    }
+
+    &--highlighted {
+        background: var(--ColorStatusWarningAccent);
+        border-radius: 0.3rem;
+    }
+}
+
+// Ansicht: Rollen als Badge (Klick öffnet die Rollen-Info), gleiche Breite wie das
+// Auswahlfeld im Bearbeiten-Modus, damit die Zeilennummern in derselben Spalte stehen
+.script-block_role-badge {
+    appearance: none;
+    background: var(--ColorWhite);
+    color: inherit;
+    font-family: inherit;
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+    text-align: left;
+    font-size: 0.7rem;
+    padding: 0.1rem 0.3rem;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: 0.3rem;
+    opacity: 0.7;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+
+    &:hover {
+        opacity: 1;
+        border-color: var(--ColorPrimary);
+    }
+
+    &--empty {
+        border-color: transparent;
+        background: transparent;
+        cursor: default;
+        min-height: 1.1rem;
+    }
 }
 
 .script-block_gutter {
@@ -67,6 +115,17 @@
             max-width: 100%;
             font-size: 0.9em;
             opacity: 0.8;
+        }
+    }
+
+    // Lernmodus: Text an Ort und Stelle verwischen (Klick deckt auf), Layout bleibt
+    &--blurred {
+        filter: blur(6px);
+        cursor: pointer;
+        user-select: none;
+
+        &:hover {
+            filter: blur(4px);
         }
     }
 }

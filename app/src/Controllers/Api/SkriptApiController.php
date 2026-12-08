@@ -3,36 +3,34 @@
 namespace App\Controllers\Api;
 
 use App\Controllers\ApiController;
-use App\Skript\Script;
-use App\Skript\ScriptParagraph;
 use App\Skript\ScriptRole;
 use App\Skript\ScriptRoleAssignment;
 use App\Teams\OrgEvent;
-use App\Teams\Organization;
 use App\Teams\OrganizationMembership;
-use App\Teams\OrgPermissions;
+use App\Text\TextAccess;
+use App\Text\TextPage;
 use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Control\HTTPResponse;
 use SilverStripe\Security\Member;
 
 /**
- * Class \App\Controllers\Api\SkriptApiController
+ * Skript-Funktionen des Text-Totems (`api/v1/skript`): Rollen eines Skripts
+ * (Text-Seite vom Typ `script`) und die Rollenverteilung pro Event und Tag.
+ * Seiten selbst (Inhalt, Titel, Baum) laufen über {@see TextApiController}.
  *
+ * Rechte: Rollen anlegen/ändern/löschen und zuteilen mit TEXT_EDIT oder
+ * SCRIPT_MANAGE_ROLES; Skripte mit Events verknüpfen, wer das Event verwalten
+ * oder Seiten bearbeiten darf. Alles nur bei aktivem Text-Totem und für
+ * Skripte, die man sehen darf ({@see TextAccess}).
  */
 class SkriptApiController extends ApiController
 {
     private static $url_segment = 'api/v1/skript';
 
     private static $allowed_actions = [
-        'index',
-        'detail',
-        'store',
-        'update',
-        'remove',
         'roleStore',
         'roleUpdate',
         'roleRemove',
-        'paragraphSync',
         'orgMembers',
         'eventScripts',
         'eventScriptAttach',
@@ -40,11 +38,6 @@ class SkriptApiController extends ApiController
         'eventAssignmentStore',
         'eventAssignmentRemove',
     ];
-
-    protected function getDefaultAction()
-    {
-        return 'index';
-    }
 
     private function formatMember(?Member $member): ?array
     {
@@ -59,194 +52,23 @@ class SkriptApiController extends ApiController
     }
 
     /**
-     * Rolle mit ihrer Besetzung. Besetzt wird nur über die Rollenverteilung der
-     * Events (ScriptRoleAssignment, pro Tag): `EventCasting` gruppiert sie nach Event,
-     * `MemberIDs`/`Members` sind alle, die heute oder später besetzt sind — danach
-     * richten sich Fokus- und Lernmodus ("deine Rollen").
+     * Skript-Seite laden, für die der Nutzer Rollen verwalten darf.
+     * @return array{0: ?TextPage, 1: ?HTTPResponse}
      */
-    private function formatRole(ScriptRole $role): array
+    private function scriptForRoles(int $pageID, Member $member): array
     {
-        $today = date('Y-m-d');
-        $events = [];
-        $current = [];
-        foreach ($role->Assignments()->sort(['Date' => 'ASC', 'TimeStart' => 'ASC']) as $assignment) {
-            $event = $assignment->Event();
-            $member = $assignment->Member();
-            if (!$event || !$event->exists() || !$member || !$member->exists()) {
-                continue;
-            }
-            if (!isset($events[$event->ID])) {
-                $events[$event->ID] = [
-                    'EventID'    => $event->ID,
-                    'Title'      => $event->Title,
-                    'URLSegment' => $event->URLSegment,
-                    'IsPast'     => true,
-                    'Days'       => [],
-                ];
-            }
-            $day = $assignment->toApi();
-            unset($day['RoleID']);
-            $events[$event->ID]['Days'][] = $day;
-            if ($assignment->Date >= $today) {
-                $events[$event->ID]['IsPast'] = false;
-                $current[$member->ID] = $this->formatMember($member);
-            }
+        $page = $pageID ? TextPage::get()->byID($pageID) : null;
+        $access = $page ? TextAccess::for($member, (int) $page->OrganizationID) : null;
+        if (!$page || !$page->isScript() || $page->isTrashed() || !$access || !$access->canView($page)) {
+            return [null, $this->errorResponse('Skript nicht gefunden', 404)];
         }
-
-        // Laufende/kommende Events zuerst (nach erstem Tag), vergangene danach (jüngstes zuerst)
-        $events = array_values($events);
-        usort($events, fn ($a, $b) => ($a['IsPast'] <=> $b['IsPast'])
-            ?: ($a['IsPast']
-                ? strcmp($b['Days'][0]['Date'], $a['Days'][0]['Date'])
-                : strcmp($a['Days'][0]['Date'], $b['Days'][0]['Date'])));
-
-        usort($current, fn ($a, $b) => strnatcasecmp($a['Name'], $b['Name']));
-
-        return [
-            'ID'           => $role->ID,
-            'Title'        => $role->Title,
-            'Description'  => $role->Description,
-            'MemberIDs'    => array_column($current, 'ID'),
-            'Members'      => array_values($current),
-            'EventCasting' => $events,
-        ];
+        if (!$access->canManageRoles) {
+            return [null, $this->errorResponse('Keine Berechtigung', 403)];
+        }
+        return [$page, null];
     }
 
-    private function formatParagraph(ScriptParagraph $paragraph, ?int $lineNumber): array
-    {
-        return [
-            'ID'          => $paragraph->ID,
-            'LineNumber'  => $lineNumber,
-            'Content'     => $paragraph->Content,
-            'RoleIDs'     => $paragraph->Roles()->column('ID'),
-            'IsDirection' => (bool) $paragraph->IsDirection,
-        ];
-    }
-
-    /**
-     * Formats all of a script's paragraphs in order, numbering only the ones
-     * that are neither stage directions (IsDirection) nor headings — both are
-     * skipped in the running line count and get no LineNumber at all.
-     * @return array<int, array>
-     */
-    private function formatParagraphs(Script $script): array
-    {
-        $paragraphs = [];
-        $line = 1;
-        foreach ($script->Paragraphs() as $paragraph) {
-            if ($paragraph->IsDirection || $this->isHeadingContent($paragraph->Content)) {
-                $paragraphs[] = $this->formatParagraph($paragraph, null);
-                continue;
-            }
-            $paragraphs[] = $this->formatParagraph($paragraph, $line);
-            $line++;
-        }
-        return $paragraphs;
-    }
-
-    private function isHeadingContent(?string $content): bool
-    {
-        return (bool) preg_match('/^\s*<h[234]\b/i', (string) $content);
-    }
-
-    private function formatScript(Script $script, Member $member, bool $withDetails = true): array
-    {
-        $org = $script->Organization();
-
-        $data = [
-            'ID'           => $script->ID,
-            'Hash'         => $script->Hash,
-            'Title'        => $script->Title,
-            'Organization' => $org && $org->exists() ? [
-                'ID'      => $org->ID,
-                'Title'   => $org->Title,
-                'LogoURL' => $org->RenderLogo(40),
-            ] : null,
-            'CanEdit'      => $script->isEditableBy($member),
-            'CanDelete'    => $script->isDeletableBy($member),
-            'CanManageRoles' => $org && $org->exists() && (
-                $script->isEditableBy($member) || $member->hasOrgPermission($org, OrgPermissions::SCRIPT_MANAGE_ROLES)
-            ),
-        ];
-
-        if ($withDetails) {
-            $roles = [];
-            foreach ($script->Roles() as $role) {
-                $roles[] = $this->formatRole($role);
-            }
-
-            $data['Roles']      = $roles;
-            $data['Paragraphs'] = $this->formatParagraphs($script);
-        }
-
-        return $data;
-    }
-
-    private function canManageRoles(Organization $org, Member $member): bool
-    {
-        return $member->hasOrgPermission($org, OrgPermissions::SCRIPT_EDIT)
-            || $member->hasOrgPermission($org, OrgPermissions::SCRIPT_MANAGE_ROLES);
-    }
-
-    /** GET /api/v1/skript */
-    public function index(HTTPRequest $request): HTTPResponse
-    {
-        $member = $this->requireAuth();
-        if (!$member) {
-            return $this->errorResponse('Unauthorized', 401);
-        }
-
-        $orgIDs = $member->getOrganizationIDs();
-
-        $scripts = Script::get()->filter('OrganizationID', $orgIDs ?: [0])->sort('Created DESC');
-
-        if ($orgID = (int) $request->getVar('organization')) {
-            $scripts = $scripts->filter('OrganizationID', $orgID);
-        }
-
-        $data = [];
-        foreach ($scripts as $script) {
-            $data[] = $this->formatScript($script, $member, false);
-        }
-
-        $orgData = [];
-        foreach ($orgIDs as $oid) {
-            $org = Organization::get()->byID($oid);
-            if ($org) {
-                $orgData[] = ['ID' => $org->ID, 'Title' => $org->Title, 'LogoURL' => $org->RenderLogo(40)];
-            }
-        }
-
-        return $this->jsonResponse(['scripts' => $data, 'organizations' => $orgData]);
-    }
-
-    /** GET /api/v1/skript/detail?hash=... */
-    public function detail(HTTPRequest $request): HTTPResponse
-    {
-        $member = $this->requireAuth();
-        if (!$member) {
-            return $this->errorResponse('Unauthorized', 401);
-        }
-
-        $hash = $request->getVar('hash');
-        $id   = (int) $request->param('ID');
-
-        $script = $hash
-            ? Script::get()->filter('Hash', $hash)->first()
-            : ($id ? Script::get()->byID($id) : null);
-
-        if (!$script || !$script->exists()) {
-            return $this->errorResponse('Skript nicht gefunden', 404);
-        }
-
-        if (!$script->isViewableBy($member)) {
-            return $this->errorResponse('Keine Berechtigung', 403);
-        }
-
-        return $this->jsonResponse(['script' => $this->formatScript($script, $member)]);
-    }
-
-    /** GET /api/v1/skript/orgMembers/$ID */
+    /** GET /api/v1/skript/orgMembers/$ID — aktive Mitglieder einer Organisation mit Text-Totem */
     public function orgMembers(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -254,17 +76,16 @@ class SkriptApiController extends ApiController
             return $this->errorResponse('Unauthorized', 401);
         }
 
-        $orgID = (int) $request->param('ID');
-        if (!$orgID || !in_array($orgID, $member->getOrganizationIDs(), true)) {
+        $access = TextAccess::for($member, (int) $request->param('ID'));
+        if (!$access || !$access->isMember) {
             return $this->errorResponse('Keine Berechtigung für diese Organisation', 403);
         }
 
+        $members = [];
         $memberships = OrganizationMembership::get()->filter([
-            'OrganizationID' => $orgID,
+            'OrganizationID' => $access->org->ID,
             'Role'           => 'member',
         ]);
-
-        $members = [];
         foreach ($memberships as $ms) {
             $formatted = $this->formatMember($ms->Member());
             if ($formatted) {
@@ -275,102 +96,7 @@ class SkriptApiController extends ApiController
         return $this->jsonResponse(['members' => $members]);
     }
 
-    /** POST /api/v1/skript/store */
-    public function store(HTTPRequest $request): HTTPResponse
-    {
-        $member = $this->requireAuth();
-        if (!$member) {
-            return $this->errorResponse('Unauthorized', 401);
-        }
-        if ($request->httpMethod() !== 'POST') {
-            return $this->errorResponse('Method not allowed', 405);
-        }
-
-        $body  = $this->getJsonBody();
-        $title = trim($body['Title'] ?? '');
-        if (!$title) {
-            return $this->errorResponse('Titel ist erforderlich', 400);
-        }
-
-        $orgID = (int) ($body['OrganizationID'] ?? 0);
-        $org   = $orgID ? Organization::get()->byID($orgID) : null;
-        if (!$org || !$org->exists() || !$member->hasOrgPermission($org, OrgPermissions::SCRIPT_EDIT)) {
-            return $this->errorResponse('Keine Berechtigung für diese Organisation', 403);
-        }
-
-        try {
-            $script = Script::create();
-            $script->Title          = $title;
-            $script->OrganizationID = $orgID;
-            $script->write();
-
-            return $this->successResponse(['script' => $this->formatScript($script, $member)], 'Skript erstellt');
-        } catch (\Exception $e) {
-            error_log('SkriptApiController::store error: ' . $e->getMessage());
-            return $this->errorResponse('Fehler beim Erstellen des Skripts', 500);
-        }
-    }
-
-    /** PUT /api/v1/skript/update/$ID */
-    public function update(HTTPRequest $request): HTTPResponse
-    {
-        $member = $this->requireAuth();
-        if (!$member) {
-            return $this->errorResponse('Unauthorized', 401);
-        }
-        if ($request->httpMethod() !== 'PUT') {
-            return $this->errorResponse('Method not allowed', 405);
-        }
-
-        $script = Script::get()->byID((int) $request->param('ID'));
-        if (!$script || !$script->exists()) {
-            return $this->errorResponse('Skript nicht gefunden', 404);
-        }
-        if (!$script->isEditableBy($member)) {
-            return $this->errorResponse('Keine Berechtigung', 403);
-        }
-
-        $body = $this->getJsonBody();
-        if (isset($body['Title'])) {
-            $script->Title = trim($body['Title']);
-        }
-        $script->write();
-
-        return $this->successResponse(['script' => $this->formatScript($script, $member)], 'Skript aktualisiert');
-    }
-
-    /** DELETE /api/v1/skript/remove/$ID */
-    public function remove(HTTPRequest $request): HTTPResponse
-    {
-        $member = $this->requireAuth();
-        if (!$member) {
-            return $this->errorResponse('Unauthorized', 401);
-        }
-        if ($request->httpMethod() !== 'DELETE') {
-            return $this->errorResponse('Method not allowed', 405);
-        }
-
-        $script = Script::get()->byID((int) $request->param('ID'));
-        if (!$script || !$script->exists()) {
-            return $this->errorResponse('Skript nicht gefunden', 404);
-        }
-        if (!$script->isDeletableBy($member)) {
-            return $this->errorResponse('Keine Berechtigung', 403);
-        }
-
-        foreach ($script->Paragraphs() as $paragraph) {
-            $paragraph->delete();
-        }
-        foreach ($script->Roles() as $role) {
-            $role->delete();
-        }
-        $script->Events()->removeAll();
-        $script->delete();
-
-        return $this->successResponse([], 'Skript gelöscht');
-    }
-
-    /** POST /api/v1/skript/roleStore */
+    /** POST /api/v1/skript/roleStore {PageID, Title, Description?} */
     public function roleStore(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -386,26 +112,22 @@ class SkriptApiController extends ApiController
         if (!$title) {
             return $this->errorResponse('Titel ist erforderlich', 400);
         }
-
-        $script = Script::get()->byID((int) ($body['ScriptID'] ?? 0));
-        if (!$script || !$script->exists()) {
-            return $this->errorResponse('Skript nicht gefunden', 404);
-        }
-        if (!$script->isEditableBy($member)) {
-            return $this->errorResponse('Keine Berechtigung', 403);
+        [$page, $error] = $this->scriptForRoles((int) ($body['PageID'] ?? 0), $member);
+        if ($error) {
+            return $error;
         }
 
         $role = ScriptRole::create();
         $role->Title       = $title;
         $role->Description = trim($body['Description'] ?? '');
-        $role->ScriptID    = $script->ID;
-        $role->SortOrder   = $script->Roles()->count();
+        $role->PageID      = $page->ID;
+        $role->SortOrder   = $page->ScriptRoles()->count();
         $role->write();
 
-        return $this->successResponse(['role' => $this->formatRole($role)], 'Rolle erstellt');
+        return $this->successResponse(['role' => $role->toApi()], 'Rolle erstellt');
     }
 
-    /** PUT /api/v1/skript/roleUpdate/$ID */
+    /** PUT /api/v1/skript/roleUpdate/$ID {Title?, Description?} */
     public function roleUpdate(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -417,26 +139,31 @@ class SkriptApiController extends ApiController
         }
 
         $role = ScriptRole::get()->byID((int) $request->param('ID'));
-        if (!$role || !$role->exists()) {
+        if (!$role) {
             return $this->errorResponse('Rolle nicht gefunden', 404);
         }
-        if (!$role->Script()->isEditableBy($member)) {
-            return $this->errorResponse('Keine Berechtigung', 403);
+        [, $error] = $this->scriptForRoles((int) $role->PageID, $member);
+        if ($error) {
+            return $error;
         }
 
         $body = $this->getJsonBody();
         if (isset($body['Title'])) {
-            $role->Title = trim($body['Title']);
+            $title = trim($body['Title']);
+            if ($title === '') {
+                return $this->errorResponse('Titel ist erforderlich', 400);
+            }
+            $role->Title = $title;
         }
         if (isset($body['Description'])) {
             $role->Description = trim($body['Description']);
         }
         $role->write();
 
-        return $this->successResponse(['role' => $this->formatRole($role)], 'Rolle aktualisiert');
+        return $this->successResponse(['role' => $role->toApi()], 'Rolle aktualisiert');
     }
 
-    /** DELETE /api/v1/skript/roleRemove/$ID */
+    /** DELETE /api/v1/skript/roleRemove/$ID — samt Besetzungen, Foto-Markierungen und Absatz-Zuordnungen */
     public function roleRemove(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -448,11 +175,12 @@ class SkriptApiController extends ApiController
         }
 
         $role = ScriptRole::get()->byID((int) $request->param('ID'));
-        if (!$role || !$role->exists()) {
+        if (!$role) {
             return $this->errorResponse('Rolle nicht gefunden', 404);
         }
-        if (!$role->Script()->isEditableBy($member)) {
-            return $this->errorResponse('Keine Berechtigung', 403);
+        [, $error] = $this->scriptForRoles((int) $role->PageID, $member);
+        if ($error) {
+            return $error;
         }
 
         $role->delete();
@@ -460,92 +188,23 @@ class SkriptApiController extends ApiController
         return $this->successResponse([], 'Rolle gelöscht');
     }
 
-
-    /**
-     * PUT /api/v1/skript/paragraphSync — body {ScriptID, Paragraphs: [{ID?, Content, RoleIDs?}]}
-     *
-     * Der Editor schreibt ein durchgehendes Dokument, aus dem das Frontend bei
-     * jeder Änderung die aktuelle Liste der Absätze (in Dokumentreihenfolge)
-     * extrahiert und komplett hier abgleicht: bekannte IDs werden aktualisiert,
-     * Einträge ohne (oder mit unbekannter) ID werden neu angelegt, Absätze, die
-     * nicht mehr im Dokument vorkommen, werden gelöscht. Die Antwort liefert die
-     * kanonische, ID-vollständige Liste in derselben Reihenfolge zurück, damit
-     * das Frontend die neu vergebenen IDs auf die zugehörigen Editor-Knoten
-     * zurückschreiben kann.
-     */
-    public function paragraphSync(HTTPRequest $request): HTTPResponse
-    {
-        $member = $this->requireAuth();
-        if (!$member) {
-            return $this->errorResponse('Unauthorized', 401);
-        }
-        if ($request->httpMethod() !== 'PUT') {
-            return $this->errorResponse('Method not allowed', 405);
-        }
-
-        $body   = $this->getJsonBody();
-        $script = Script::get()->byID((int) ($body['ScriptID'] ?? 0));
-        if (!$script || !$script->exists()) {
-            return $this->errorResponse('Skript nicht gefunden', 404);
-        }
-        if (!$script->isEditableBy($member)) {
-            return $this->errorResponse('Keine Berechtigung', 403);
-        }
-
-        $incoming    = is_array($body['Paragraphs'] ?? null) ? $body['Paragraphs'] : [];
-        $existingIDs = ScriptParagraph::get()->filter('ScriptID', $script->ID)->column('ID');
-
-        $keptIDs   = [];
-        $sortOrder = 0;
-
-        foreach ($incoming as $entry) {
-            $id          = (int) ($entry['ID'] ?? 0);
-            $content     = $entry['Content'] ?? '';
-            $isDirection = !empty($entry['IsDirection']);
-            // A stage direction has no speaker, so any incoming role
-            // assignment is ignored for it rather than trusted from the client.
-            $roleIDs = (!$isDirection && is_array($entry['RoleIDs'] ?? null)) ? array_map('intval', $entry['RoleIDs']) : [];
-
-            $paragraph = ($id && in_array($id, $existingIDs, true))
-                ? ScriptParagraph::get()->byID($id)
-                : ScriptParagraph::create();
-
-            $paragraph->Content     = $content;
-            $paragraph->IsDirection = $isDirection;
-            $paragraph->ScriptID    = $script->ID;
-            $paragraph->SortOrder   = $sortOrder;
-            $paragraph->write();
-
-            $validRoleIDs = $roleIDs ? ScriptRole::get()->filter(['ID' => $roleIDs, 'ScriptID' => $script->ID])->column('ID') : [];
-            $paragraph->Roles()->setByIDList($validRoleIDs);
-
-            $keptIDs[] = $paragraph->ID;
-            $sortOrder++;
-        }
-
-        foreach (ScriptParagraph::get()->filter('ScriptID', $script->ID) as $paragraph) {
-            if (!in_array($paragraph->ID, $keptIDs, true)) {
-                $paragraph->delete();
-            }
-        }
-
-        return $this->successResponse(['paragraphs' => $this->formatParagraphs($script)], 'Skript gespeichert');
-    }
-
     // ── Skripte & Rollenzuteilung eines Events ────────────────────────────────
 
-    /** Event per ID, nur für Mitglieder seiner Organisation */
+    /** Event per ID, nur für Mitglieder seiner Organisation mit aktivem Text-Totem */
     private function findEventFor(int $eventID, Member $member): ?OrgEvent
     {
         $event = $eventID ? OrgEvent::get()->byID($eventID) : null;
-        return $event && $event->isInternalFor($member) ? $event : null;
+        if (!$event || !$event->isInternalFor($member)) {
+            return null;
+        }
+        $access = TextAccess::for($member, (int) $event->OrganizationID);
+        return $access && $access->isMember ? $event : null;
     }
 
-    /** Skripte verknüpfen/lösen darf, wer das Event verwalten oder Skripte bearbeiten darf */
+    /** Skripte verknüpfen/lösen darf, wer das Event verwalten oder Seiten bearbeiten darf */
     private function canManageEventScripts(OrgEvent $event, Member $member): bool
     {
-        return $event->canBeManagedBy($member)
-            || $member->hasOrgPermission($event->Organization(), OrgPermissions::SCRIPT_EDIT);
+        return $event->canBeManagedBy($member) || TextAccess::for($member, (int) $event->OrganizationID)->canEdit;
     }
 
     /** Aktive Mitglieder der Event-Organisation, die eine Rolle übernehmen können */
@@ -566,20 +225,32 @@ class SkriptApiController extends ApiController
         return $members;
     }
 
+    /** Skripte eines Events, die der Nutzer sehen darf (ohne Papierkorb) */
+    private function eventScriptPages(OrgEvent $event, TextAccess $access): array
+    {
+        $pages = [];
+        foreach ($event->TextPages()->filter(['Type' => 'script', 'DeletedAt' => null])->sort('Title', 'ASC') as $page) {
+            if ($access->canView($page)) {
+                $pages[] = $page;
+            }
+        }
+        return $pages;
+    }
+
     /**
      * Gesamter Stand für den Skript-Bereich der Event-Seite — wird auch nach jeder
      * Änderung zurückgegeben, damit das Frontend einfach neu rendern kann.
      */
     private function formatEventScripts(OrgEvent $event, Member $member): array
     {
-        $org = $event->Organization();
+        $access = TextAccess::for($member, (int) $event->OrganizationID);
 
         $scripts = [];
         $linkedIDs = [];
-        foreach ($event->Scripts()->sort('Title', 'ASC') as $script) {
-            $linkedIDs[] = $script->ID;
+        foreach ($this->eventScriptPages($event, $access) as $page) {
+            $linkedIDs[] = (int) $page->ID;
             $roles = [];
-            foreach ($script->Roles() as $role) {
+            foreach ($page->ScriptRoles() as $role) {
                 $roles[] = [
                     'ID'          => $role->ID,
                     'Title'       => $role->Title,
@@ -587,32 +258,41 @@ class SkriptApiController extends ApiController
                 ];
             }
             $scripts[] = [
-                'ID'         => $script->ID,
-                'Hash'       => $script->Hash,
-                'Title'      => $script->Title,
-                'CanEdit'    => $script->isEditableBy($member),
+                'ID'          => (int) $page->ID,
+                'Hash'        => $page->Hash,
+                'Title'       => $page->Title,
+                'CanEdit'     => $access->canEditPage($page),
                 // Andere Events, in denen das Skript ebenfalls verwendet wird
-                'OtherEvents' => $script->Events()->exclude('ID', $event->ID)->column('Title'),
-                'Roles'      => $roles,
+                'OtherEvents' => $page->Events()->exclude('ID', $event->ID)->column('Title'),
+                'Roles'       => $roles,
             ];
         }
 
         $available = [];
-        $others = Script::get()->filter('OrganizationID', $event->OrganizationID)->sort('Title', 'ASC');
+        $others = TextPage::live()->filter(['OrganizationID' => $event->OrganizationID, 'Type' => 'script'])->sort('Title', 'ASC');
         if ($linkedIDs) {
             $others = $others->exclude('ID', $linkedIDs);
         }
-        foreach ($others as $script) {
+        foreach ($others as $page) {
+            if (!$access->canView($page)) {
+                continue;
+            }
             $available[] = [
-                'ID'        => $script->ID,
-                'Title'     => $script->Title,
-                'RoleCount' => $script->Roles()->count(),
+                'ID'        => (int) $page->ID,
+                'Title'     => $page->Title,
+                'RoleCount' => $page->ScriptRoles()->count(),
             ];
         }
 
+        // Zuteilungen nur für Rollen sichtbarer Skripte
         $assignments = [];
+        $visibleRoleIDs = $linkedIDs
+            ? array_map('intval', ScriptRole::get()->filter('PageID', $linkedIDs)->column('ID'))
+            : [];
         foreach ($event->RoleAssignments() as $assignment) {
-            $assignments[] = $assignment->toApi();
+            if (in_array((int) $assignment->RoleID, $visibleRoleIDs, true)) {
+                $assignments[] = $assignment->toApi();
+            }
         }
 
         return [
@@ -622,8 +302,8 @@ class SkriptApiController extends ApiController
             'assignments'      => $assignments,
             'members'          => $this->eventMembers($event),
             'CanManageScripts' => $this->canManageEventScripts($event, $member),
-            'CanCreateScripts' => $org && $org->exists() && $member->hasOrgPermission($org, OrgPermissions::SCRIPT_EDIT),
-            'CanAssign'        => $org && $org->exists() && $this->canManageRoles($org, $member),
+            'CanCreateScripts' => $access->canEdit,
+            'CanAssign'        => $access->canManageRoles,
         ];
     }
 
@@ -697,8 +377,8 @@ class SkriptApiController extends ApiController
 
     /**
      * POST /api/v1/skript/eventScriptAttach/$ID
-     * Body {ScriptID} verknüpft ein vorhandenes Skript der Organisation,
-     * Body {Title} legt ein neues Skript an und verknüpft es direkt.
+     * Body {PageID} verknüpft ein vorhandenes Skript der Organisation,
+     * Body {Title, ParentID?} legt eine neue Skript-Seite an und verknüpft sie direkt.
      */
     public function eventScriptAttach(HTTPRequest $request): HTTPResponse
     {
@@ -716,35 +396,46 @@ class SkriptApiController extends ApiController
         if (!$this->canManageEventScripts($event, $member)) {
             return $this->errorResponse('Keine Berechtigung', 403);
         }
+        $access = TextAccess::for($member, (int) $event->OrganizationID);
 
         $body = $this->getJsonBody();
-        $scriptID = (int) ($body['ScriptID'] ?? 0);
+        $pageID = (int) ($body['PageID'] ?? $body['ScriptID'] ?? 0);
         $title = trim($body['Title'] ?? '');
 
-        if ($scriptID) {
-            $script = Script::get()->filter(['ID' => $scriptID, 'OrganizationID' => $event->OrganizationID])->first();
-            if (!$script) {
+        if ($pageID) {
+            $page = TextPage::live()->filter(['ID' => $pageID, 'OrganizationID' => $event->OrganizationID, 'Type' => 'script'])->first();
+            if (!$page || !$access->canView($page)) {
                 return $this->errorResponse('Skript nicht gefunden', 404);
             }
         } elseif ($title !== '') {
-            if (!$member->hasOrgPermission($event->Organization(), OrgPermissions::SCRIPT_EDIT)) {
+            if (!$access->canEdit) {
                 return $this->errorResponse('Keine Berechtigung, Skripte anzulegen', 403);
             }
-            $script = Script::create();
-            $script->Title = $title;
-            $script->OrganizationID = $event->OrganizationID;
-            $script->write();
+            $parentID = (int) ($body['ParentID'] ?? 0);
+            if ($parentID && !$access->canEditPage($parentID)) {
+                $parentID = 0;
+            }
+            $page = TextPage::create([
+                'Title'          => mb_substr($title, 0, 255),
+                'Type'           => 'script',
+                'OrganizationID' => $event->OrganizationID,
+                'ParentID'       => $parentID,
+                'CreatedByID'    => $member->ID,
+                'LastEditedByID' => $member->ID,
+            ]);
+            $page->write();
+            $page->snapshot($member, true);
         } else {
             return $this->errorResponse('Skript oder Titel ist erforderlich', 400);
         }
 
-        $event->Scripts()->add($script);
+        $page->Events()->add($event);
 
         return $this->successResponse($this->formatEventScripts($event, $member), 'Skript hinzugefügt');
     }
 
     /**
-     * DELETE /api/v1/skript/eventScriptDetach/$ID?script={ScriptID}
+     * DELETE /api/v1/skript/eventScriptDetach/$ID?page={PageID}
      * Löst das Skript vom Event (das Skript bleibt erhalten) und entfernt die
      * Rollenzuteilungen seiner Rollen in diesem Event.
      */
@@ -765,18 +456,19 @@ class SkriptApiController extends ApiController
             return $this->errorResponse('Keine Berechtigung', 403);
         }
 
-        $script = $event->Scripts()->byID((int) $request->getVar('script'));
-        if (!$script) {
+        $pageID = (int) ($request->getVar('page') ?: $request->getVar('script'));
+        $page = $event->TextPages()->byID($pageID);
+        if (!$page || !TextAccess::for($member, (int) $event->OrganizationID)->canView($page)) {
             return $this->errorResponse('Skript ist diesem Event nicht zugeordnet', 404);
         }
 
-        $roleIDs = $script->Roles()->column('ID');
+        $roleIDs = $page->ScriptRoles()->column('ID');
         if ($roleIDs) {
             foreach ($event->RoleAssignments()->filter('RoleID', $roleIDs) as $assignment) {
                 $assignment->delete();
             }
         }
-        $event->Scripts()->remove($script);
+        $page->Events()->remove($event);
 
         return $this->successResponse($this->formatEventScripts($event, $member), 'Skript entfernt');
     }
@@ -799,15 +491,16 @@ class SkriptApiController extends ApiController
         if (!$event) {
             return $this->errorResponse('Event nicht gefunden', 404);
         }
-        if (!$this->canManageRoles($event->Organization(), $member)) {
+        $access = TextAccess::for($member, (int) $event->OrganizationID);
+        if (!$access->canManageRoles) {
             return $this->errorResponse('Keine Berechtigung', 403);
         }
 
         $body = $this->getJsonBody();
 
-        // Nur Rollen der Skripte, die mit diesem Event verknüpft sind
+        // Nur Rollen der Skripte, die mit diesem Event verknüpft sind (und die man sieht)
         $role = ScriptRole::get()->byID((int) ($body['RoleID'] ?? 0));
-        if (!$role || !$event->Scripts()->byID($role->ScriptID)) {
+        if (!$role || !$role->PageID || !$event->TextPages()->byID($role->PageID) || !$access->canView((int) $role->PageID)) {
             return $this->errorResponse('Rolle gehört zu keinem Skript dieses Events', 400);
         }
 
@@ -905,7 +598,7 @@ class SkriptApiController extends ApiController
         if (!$event) {
             return $this->errorResponse('Zuteilung nicht gefunden', 404);
         }
-        if (!$this->canManageRoles($event->Organization(), $member)) {
+        if (!TextAccess::for($member, (int) $event->OrganizationID)->canManageRoles) {
             return $this->errorResponse('Keine Berechtigung', 403);
         }
 

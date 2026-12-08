@@ -1,0 +1,78 @@
+@use "../../base/variables" as *;
+
+.ticket-booking-detail-modal {
+    .ticket-booking-detail-modal_head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 16px;
+    }
+
+    .ticket-booking-detail-modal_edit {
+        margin-left: auto;
+    }
+
+    .ticket-booking-detail-modal_badge {
+        padding: 2px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .ticket-booking-detail-modal_badge--confirmed {
+        background: var(--SeatFree);
+        color: var(--ColorBlack);
+    }
+
+    .ticket-booking-detail-modal_badge--manual {
+        background: var(--SeatManual);
+        color: var(--ColorBlack);
+    }
+
+    .ticket-booking-detail-modal_badge--cancelled {
+        background: var(--ColorStatusBadAccent);
+        color: var(--ColorStatusBad);
+    }
+
+    .ticket-booking-detail-modal_meta {
+        color: var(--ColorGray);
+        font-size: 13px;
+    }
+
+    .ticket-booking-detail-modal_facts {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin: 0;
+
+        dt {
+            color: var(--ColorGray);
+            font-size: 12px;
+        }
+
+        dd {
+            margin: 0;
+            overflow-wrap: anywhere;
+        }
+    }
+
+    .ticket-booking-detail-modal_note {
+        white-space: pre-line;
+    }
+
+    .ticket-booking-detail-modal_notify {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 16px;
+        font-size: 14px;
+        cursor: pointer;
+    }
+
+    .ticket-booking-detail-modal_message {
+        margin: 12px 0 0;
+        color: var(--ColorStatusGood);
+        font-size: 14px;
+    }
+}

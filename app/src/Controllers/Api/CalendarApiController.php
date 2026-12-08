@@ -282,6 +282,7 @@ class CalendarApiController extends ApiController
                 'EnableMeals'   => (bool)$appointment->EnableMeals,
                 'EnableAgenda'  => (bool)$appointment->EnableAgenda,
                 'EnableRoleCasting' => (bool)$appointment->EnableRoleCasting,
+                'EnableProtocol' => (bool)$appointment->EnableProtocol,
                 'EventURLSegment'   => $appointment->EventID && $appointment->Event()->exists() ? $appointment->Event()->URLSegment : null,
                 'RoleAssignments'   => $this->roleAssignmentsForAppointment($appointment),
                 'Meals'         => $meals,
@@ -392,6 +393,7 @@ class CalendarApiController extends ApiController
                 'EnableMeals'   => false,
                 'EnableAgenda'  => false,
                 'EnableRoleCasting' => false,
+                'EnableProtocol' => false,
                 'RoleAssignments'   => [],
                 'Meals'         => [],
                 'AgendaPoints'  => [],
@@ -1042,6 +1044,9 @@ class CalendarApiController extends ApiController
             if (array_key_exists('enableRoleCasting', $body)) {
                 $appt->EnableRoleCasting = (bool) $body['enableRoleCasting'];
             }
+            if (array_key_exists('enableProtocol', $body)) {
+                $appt->EnableProtocol = (bool) $body['enableProtocol'];
+            }
             $appt->write();
             $newOrgIDs = array_map('intval', $body['organizationIds'] ?? []);
             if (!empty($newOrgIDs)) {
@@ -1124,6 +1129,7 @@ class CalendarApiController extends ApiController
         $appt->EnableMeals = !array_key_exists('enableMeals', $body) || !empty($body['enableMeals']);
         $appt->EnableAgenda = !array_key_exists('enableAgenda', $body) || !empty($body['enableAgenda']);
         $appt->EnableRoleCasting = !empty($body['enableRoleCasting']);
+        $appt->EnableProtocol = !array_key_exists('enableProtocol', $body) || !empty($body['enableProtocol']);
 
         $appt->write();
         $appt->Organisations()->addMany($orgIDs);
@@ -1546,7 +1552,7 @@ class CalendarApiController extends ApiController
             $role = $assignment->Role();
             $result[] = array_merge($assignment->toApi(), [
                 'RoleTitle'   => $role->Title,
-                'ScriptTitle' => $role->Script()->Title,
+                'ScriptTitle' => $role->Page()->Title,
             ]);
         }
         // Nach Rolle, dann Uhrzeit (ganztägig zuerst)

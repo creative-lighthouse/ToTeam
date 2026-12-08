@@ -31,6 +31,18 @@
         &--danger {
             color: var(--ColorStatusBad);
         }
+
+        // Optionales Lucide-Icon vor dem Text ({ icon: FileTextIcon, … })
+        &--icon {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+    }
+
+    &_icon {
+        flex-shrink: 0;
+        opacity: 0.75;
     }
 }
 

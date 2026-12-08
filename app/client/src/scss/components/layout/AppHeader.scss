@@ -1,7 +1,7 @@
 .AppHeader {
     align-items: center;
     padding: 4px 0;
-    height: 52px;
+    height: var(--AppHeaderHeight);
     box-sizing: border-box;
     view-transition-name: appheader;
     position: fixed;

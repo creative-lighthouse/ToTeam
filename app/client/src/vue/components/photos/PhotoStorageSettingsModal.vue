@@ -97,6 +97,13 @@ import AppToggle from '@components/ui/AppToggle.vue'
 import AppCollapse from '@components/ui/AppCollapse.vue'
 import OrganizationPicker from '@components/ui/OrganizationPicker.vue'
 
+const props = defineProps({
+  // Organisationen von außen ({ ID, Title, CanManageStorage }) — z.B. vom Whiteboard,
+  // dessen Organisation das Foto-Totem nicht eingeschaltet haben muss. Ohne diese
+  // Angabe kommen sie aus dem Foto-Store.
+  organizations: { type: Array, default: null },
+})
+
 const emit = defineEmits(['saved'])
 const store = usePhotosStore()
 
@@ -122,7 +129,7 @@ const form = reactive({
   RemoveTokenKey: false,
 })
 
-const orgs = computed(() => store.organizations.filter(o => o.CanManageStorage))
+const orgs = computed(() => (props.organizations ?? store.organizations).filter(o => o.CanManageStorage))
 const zoneChanged = computed(() => !!savedZone.value && form.StorageZone.trim() !== savedZone.value)
 
 function applySettings(settings) {
@@ -200,7 +207,7 @@ async function save() {
     const data = await store.saveSettings(orgId.value, payload())
     applySettings(data.settings)
     usage.value = data.usage
-    emit('saved')
+    emit('saved', { organizationId: orgId.value, configured: !!data.settings.IsComplete })
     close()
   } catch (err) {
     error.value = err.message

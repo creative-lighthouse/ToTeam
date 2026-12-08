@@ -113,6 +113,8 @@
                     <AppToggle v-model="appt.enableAgenda" label="Tagesordnung" />
                     <!-- Rollen werden pro Event zugeteilt — ohne Event gibt es keinen Rollenplan -->
                     <AppToggle v-if="appt.eventId" v-model="appt.enableRoleCasting" label="Rollenplan" />
+                    <!-- Protokolle leben im Text-Totem -->
+                    <AppToggle v-if="authStore.hasTotem('text')" v-model="appt.enableProtocol" label="Protokoll" />
 
                     <div v-if="apptError" class="form-error">{{ apptError }}</div>
                 </template>
@@ -237,6 +239,7 @@
 import { ref, computed, watch } from 'vue'
 import { useOrganizationsStore } from '@stores/organizations'
 import { useEventsStore } from '@stores/events'
+import { useAuthStore } from '@stores/auth'
 import { apiGet, apiPost } from '@utils/api'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
@@ -265,6 +268,7 @@ const editId = ref(null)
 const forEvent = ref(false)
 const orgsStore = useOrganizationsStore()
 const eventsStore = useEventsStore()
+const authStore = useAuthStore()
 const apptInviteePickerRef = ref(null)
 const pollInviteePickerRef = ref(null)
 
@@ -444,6 +448,7 @@ function resetAppt(date = '') {
     enableMeals: true,
     enableAgenda: true,
     enableRoleCasting: false,
+    enableProtocol: true,
   }
 }
 
@@ -473,6 +478,7 @@ async function submitAppointment() {
       enableMeals: appt.value.enableMeals,
       enableAgenda: appt.value.enableAgenda,
       enableRoleCasting: !!appt.value.eventId && appt.value.enableRoleCasting,
+      enableProtocol: appt.value.enableProtocol,
     }
     savedThisSession.value = true
     if (editMode.value === 'appointment') {
@@ -699,6 +705,7 @@ async function openEditAppointment(event) {
     enableMeals: event.EnableMeals ?? true,
     enableAgenda: event.EnableAgenda ?? true,
     enableRoleCasting: event.EnableRoleCasting ?? false,
+    enableProtocol: event.EnableProtocol ?? true,
   }
 
   modal.value?.open()

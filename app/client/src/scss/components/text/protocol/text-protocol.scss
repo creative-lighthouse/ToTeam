@@ -1,0 +1,310 @@
+@use "../../../base/variables" as *;
+
+// Protokolle (Dokumente mit Termin): Leiste, Terminauswahl, Anwesenheits-Modal
+.text-protocol-summary {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+    margin-bottom: 1.5rem;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: 0.6rem;
+    background: var(--ColorVeryLightGray);
+}
+
+.text-protocol-summary_facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 2rem;
+    margin: 0;
+}
+
+.text-protocol-summary_fact {
+    dt {
+        display: flex;
+        align-items: center;
+        gap: 0.3rem;
+        font-size: 0.75rem;
+        opacity: 0.6;
+    }
+
+    dd {
+        margin: 0.15rem 0 0;
+        font-weight: 600;
+    }
+}
+
+.text-protocol-summary_count {
+    border: none;
+    background: none;
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    color: var(--ColorPrimary);
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+    cursor: pointer;
+
+    &:hover {
+        text-decoration-style: solid;
+    }
+}
+
+.text-protocol-summary_appointment {
+    color: var(--ColorPrimary);
+}
+
+.text-protocol-assign_hint {
+    margin: 0;
+    font-size: 0.85rem;
+    opacity: 0.7;
+}
+
+.text-protocol-assign_search {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: 0.4rem;
+
+    input {
+        flex: 1;
+        border: none;
+        background: none;
+        font: inherit;
+        color: var(--ColorBlack);
+        outline: none;
+    }
+}
+
+.text-protocol-assign_list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 18rem;
+    overflow-y: auto;
+    border: 1px solid var(--ColorVeryLightGray);
+    border-radius: 0.4rem;
+}
+
+.text-protocol-assign_option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+        background: var(--ColorVeryLightGray);
+    }
+
+    &--active {
+        background: var(--ColorPrimaryLight);
+    }
+}
+
+.text-protocol-assign_appointment {
+    display: flex;
+    flex-direction: column;
+
+    small {
+        opacity: 0.7;
+    }
+}
+
+.text-protocol-assign_date {
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: 0.4rem;
+    font: inherit;
+}
+
+.text-protocol-assign_rsvp {
+    font-size: 0.7rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    background: var(--ColorVeryLightGray);
+
+    &--Accept {
+        background: var(--ColorStatusGoodAccent);
+    }
+
+    &--Decline {
+        background: var(--ColorStatusBadAccent);
+    }
+
+    &--Maybe {
+        background: var(--ColorStatusWarningAccent);
+    }
+}
+
+// Modal "Anwesenheit"
+.text-protocol-attendance-modal {
+    .app-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+}
+
+.text-protocol-attendance-modal_hint {
+    margin-top: 0;
+    text-align: left;
+    font-size: 0.85rem;
+    opacity: 0.75;
+}
+
+.text-protocol-attendance-modal_group + .text-protocol-attendance-modal_group {
+    margin-top: 1rem;
+}
+
+.text-protocol-attendance-modal_title {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0 0 0.4rem;
+    font-size: 0.95rem;
+}
+
+.text-protocol-attendance-modal_empty {
+    margin: 0;
+    font-size: 0.85rem;
+    opacity: 0.6;
+}
+
+.text-protocol-attendance-modal_list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.text-protocol-attendance-modal_person {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0;
+    border-bottom: 1px solid var(--ColorVeryLightGray);
+}
+
+.text-protocol-attendance-modal_avatar {
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.text-protocol-attendance-modal_name {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+
+    small {
+        margin-left: 0.3rem;
+        opacity: 0.6;
+    }
+}
+
+.text-protocol-attendance-modal_switch {
+    display: inline-flex;
+    padding: 2px;
+    gap: 2px;
+    border-radius: 0.45rem;
+    background: var(--ColorVeryLightGray);
+
+    button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.2rem;
+        padding: 0.15rem 0.5rem;
+        border: none;
+        border-radius: 0.35rem;
+        background: none;
+        color: var(--ColorBlack);
+        font: inherit;
+        font-size: 0.75rem;
+        cursor: pointer;
+        opacity: 0.7;
+
+        &.is-active {
+            opacity: 1;
+            font-weight: 600;
+            background: var(--ColorWhite);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+        }
+
+        &.is-active:first-child {
+            color: var(--ColorStatusGood);
+        }
+
+        &.is-active:last-child {
+            color: var(--ColorStatusBad);
+        }
+    }
+
+    // Schmal: nur Icons
+    @include media(max-medium) {
+        button {
+            font-size: 0;
+            gap: 0;
+        }
+    }
+}
+
+.text-protocol-summary_link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.7rem;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: 999px;
+    background: var(--ColorWhite);
+    color: var(--ColorBlack);
+    font-size: 0.8rem;
+    text-decoration: none;
+
+    &:hover {
+        border-color: var(--ColorPrimary);
+        color: var(--ColorPrimary);
+    }
+}
+
+// Bearbeiten-Modus ohne Termin: dezenter Einstieg zum Verknüpfen
+.text-document-page_link-appointment {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-bottom: 1rem;
+    padding: 0.2rem 0.5rem;
+    border: none;
+    border-radius: 0.35rem;
+    background: none;
+    color: var(--ColorBlack);
+    font: inherit;
+    font-size: 0.85rem;
+    opacity: 0.6;
+    cursor: pointer;
+
+    &:hover {
+        opacity: 1;
+        background: var(--ColorVeryLightGray);
+    }
+}
+
+.text-appointment-picker-modal {
+    .text-protocol-assign_search {
+        margin-bottom: 0.5rem;
+    }
+
+    .text-protocol-assign_list {
+        max-height: 50vh;
+    }
+}

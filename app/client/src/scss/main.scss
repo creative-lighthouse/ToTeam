@@ -55,11 +55,10 @@
 @use "pages/MoneyAccountDetailPage.scss";
 @use "pages/OrganizationManagePage.scss";
 @use "pages/TestPage.scss";
-@use "pages/SkriptPage.scss";
+@use "pages/TextPage.scss";
 @use "pages/OrgFeedbackPage.scss";
 @use "pages/PhotosPage.scss";
 @use "pages/PhotoSlideshowPage.scss";
-@use "pages/SkriptDetailPage.scss";
 @use "pages/MarketingPage.scss";
 @use "pages/MarketingStatisticsPage.scss";
 @use "pages/MarketingMapPage.scss";
@@ -72,6 +71,11 @@
 @use "landingpage/calendargraphic.scss";
 
 @use "pages/MapViewPage.scss";
+@use "pages/BoardPage.scss";
+@use "pages/SeatingPlanPage.scss";
+@use "pages/TicketBookingPage.scss";
+@use "pages/TicketPublicPage.scss";
+@use "pages/TicketAdminPage.scss";
 @use "components/calendar/EventCard.scss";
 @use "components/calendar/GuestRsvpModal.scss";
 @use "components/calendar/EventMealsList.scss";
@@ -92,6 +96,7 @@
 @use "components/food/FoodSuggestionsModal.scss";
 @use "components/food/FoodFormModal.scss";
 @use "components/calendar/event-dialog/EventAgendaModal.scss";
+@use "components/calendar/event-dialog/EventProtocolSection.scss";
 @use "components/food/MealFormModal.scss";
 @use "components/food/FoodSuggestModal.scss";
 @use "components/ui/AppFileUpload.scss";
@@ -109,9 +114,29 @@
 @use "components/maps/MapCreateModal.scss";
 @use "components/maps/MapEventItems.scss";
 @use "components/maps/MapEventPlanLink.scss";
+@use "components/maps/MapListTile.scss";
+@use "components/maps/BoardPreview.scss";
+@use "components/maps/SeatingPreview.scss";
 @use "components/maps/MapPOIModal.scss";
 @use "components/maps/MapLayerCreateModal.scss";
 @use "components/maps/MapBasemap.scss";
+@use "components/board/BoardConnections.scss";
+@use "components/board/BoardCursors.scss";
+@use "components/board/BoardItem.scss";
+@use "components/board/BoardItemToolbar.scss";
+@use "components/board/BoardPresenceBar.scss";
+@use "components/board/BoardSidebar.scss";
+@use "components/board/BoardImageStorageModal.scss";
+@use "components/board/BoardViewControls.scss";
+@use "components/seating/SeatingItemShape.scss";
+@use "components/seating/SeatingViewer.scss";
+@use "components/seating/SeatingToolbar.scss";
+@use "components/seating/SeatingSidebar.scss";
+@use "components/seating/SeatingGenerateModal.scss";
+@use "components/seating/SeatingPlanCopyModal.scss";
+@use "components/tickets/TicketShowFormModal.scss";
+@use "components/tickets/TicketManualBookingModal.scss";
+@use "components/tickets/TicketBookingDetailModal.scss";
 @use "components/calendar/CalendarEntryCreateModal.scss";
 @use "components/calendar/CalendarIcsLinkModal.scss";
 @use "components/calendar/PollDialog.scss";
@@ -133,6 +158,8 @@
 @use "components/events/OrgEventScripts.scss";
 @use "components/events/OrgEventSitePlanCreateModal.scss";
 @use "components/events/OrgEventSitePlans.scss";
+@use "components/events/OrgEventTickets.scss";
+@use "components/events/OrgEventSeatingCreateModal.scss";
 @use "components/events/OrgEventFeedback.scss";
 @use "components/events/OrgEventPhotos.scss";
 @use "components/feedback/OrgFeedbackList.scss";
@@ -186,14 +213,22 @@
 @use "components/organizations/OrgGuestEditModal.scss";
 @use "components/organizations/OrgGuestClaimModal.scss";
 @use "components/ui/ImageCropModal.scss";
-@use "components/skript/ScriptEditor.scss";
 @use "components/skript/ScriptBlockView.scss";
+@use "components/text/TextTree.scss";
+@use "components/text/TextOrgSwitcher.scss";
+@use "components/text/TextModeToggle.scss";
+@use "components/text/TextEditor.scss";
+@use "components/text/TextEditorToolbar.scss";
+@use "components/text/TextPageView.scss";
+@use "components/text/text-modals.scss";
+@use "components/text/editor/text-editor-nodes.scss";
+@use "components/text/types/TextScriptPage.scss";
+@use "components/text/protocol/text-protocol.scss";
+@use "components/text/sheet/text-sheet.scss";
 @use "components/skript/ScriptRoleDropdown.scss";
-@use "components/skript/ScriptParagraphRow.scss";
 @use "components/skript/ScriptTocSidebar.scss";
 @use "components/skript/ScriptRolesView.scss";
 @use "components/skript/ScriptRoleEditModal.scss";
-@use "components/skript/ScriptCreateModal.scss";
 @use "components/skript/ScriptRoleEventCasting.scss";
 @use "components/skript/ScriptRoleInfoModal.scss";
 @use "components/skript/ScriptMemberPickerDropdown.scss";
@@ -241,6 +276,18 @@ a,
 // Only show focus rings for keyboard navigation, not after a tap
 :focus:not(:focus-visible) {
     outline: none;
+}
+
+// Nur für Screenreader: Beschriftungen, die sichtbar überflüssig wären, aber
+// ohne die ein Feld unbeschriftet bliebe. Bisher gab es das nur mit eigenem
+// Präfix je Komponente (.nav_sr-only, .member-picker_sr-only, …).
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 //Styles to make the footer stick to the bottom of the page

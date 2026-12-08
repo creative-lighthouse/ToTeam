@@ -18,7 +18,7 @@
           </li>
         </ul>
         <div v-else class="section_infobox">
-          <p>Keine anstehenden Events mit Lageplan.</p>
+          <p>Keine anstehenden Events mit Plänen oder Boards.</p>
         </div>
 
         <AppCollapse
@@ -36,7 +36,7 @@
 
       <template v-else>
         <div v-if="canManageAny" class="map-list_actions">
-          <AppButton variant="primary" title="Neuen Lageplan erstellen" aria-label="Neuen Lageplan erstellen" @click="createModal?.open()">+ Neu</AppButton>
+          <AppButton variant="primary" title="Neuen Plan oder Board erstellen" aria-label="Neuen Plan oder Board erstellen" @click="createModal?.open()">+ Neu</AppButton>
           <AppIconButton :to="{ name: 'Inventory', query: { tab: 'rooms' } }" variant="neutral" aria-label="Räume verwalten" title="Räume verwalten">
             <span class="icon-mask" :style="roomIconStyle" />
           </AppIconButton>
@@ -44,28 +44,17 @@
 
         <ul v-if="maps.length" class="map-list">
           <li v-for="map in maps" :key="map.id" class="map-entry">
-            <router-link :to="`/map/${map.id}`" class="map-entry_link">
-              <div class="map-entry_thumbnail">
-                <img v-if="map.thumbnailUrl" :src="map.thumbnailUrl" :alt="map.title" />
-                <div v-else class="map-entry_thumbnail--placeholder"></div>
-                <AppOrgLogo
-                  v-if="map.organizationTitle"
-                  :src="map.organizationLogoUrl"
-                  :alt="map.organizationTitle"
-                  :size="36"
-                  class="map-entry_org-logo"
-                />
-              </div>
-              <div class="map-entry_info">
-                <h3 class="map-entry_title">{{ map.title }}</h3>
-                <p v-if="map.shortText" class="map-entry_description">{{ map.shortText }}</p>
-              </div>
-            </router-link>
+            <MapListTile
+              :entry="map"
+              :to="planRoute(map.type, map.id)"
+              :organization-title="map.organizationTitle"
+              :organization-logo-url="map.organizationLogoUrl"
+            />
           </li>
         </ul>
 
         <div v-else class="section_infobox">
-          <p>Keine Lagepläne verfügbar.</p>
+          <p>Keine Pläne oder Boards verfügbar.</p>
         </div>
       </template>
     </div>
@@ -73,7 +62,7 @@
     <MapCreateModal ref="createModal" @created="onMapCreated" />
 
     <!-- Nur, wenn es Events mit Lageplan gibt -->
-    <AppTabNav v-if="hasEventPlans" :tabs="TABS" :model-value="activeTab" label="Lagepläne" @update:model-value="selectTab" />
+    <AppTabNav v-if="hasEventPlans" :tabs="TABS" :model-value="activeTab" label="Pläne und Boards" @update:model-value="selectTab" />
   </div>
 </template>
 
@@ -82,12 +71,13 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import { apiGet } from '@utils/api'
+import { planRoute } from '@utils/mapLinks'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
-import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
 import AppCollapse from '@components/ui/AppCollapse.vue'
 import AppTabNav from '@components/ui/AppTabNav.vue'
 import MapEventPlanLink from '@components/maps/MapEventPlanLink.vue'
+import MapListTile from '@components/maps/MapListTile.vue'
 import MapIcon from '../../../icons/actions/action_map.svg'
 import EventIcon from '../../../icons/actions/action_schedule.svg'
 import MapCreateModal from '@components/maps/MapCreateModal.vue'
@@ -98,7 +88,7 @@ const router = useRouter()
 const createModal = ref(null)
 const roomIconStyle = { maskImage: `url("${actionRoom}")`, WebkitMaskImage: `url("${actionRoom}")` }
 
-usePageHeaderStore().setHeader('Lagepläne', 'Finde Orte und POIs auf der Karte.')
+usePageHeaderStore().setHeader('Pläne & Boards', 'Lagepläne, freie Boards und Sitzpläne für eure Organisationen und Events.')
 
 const maps = ref([])
 // Lagepläne von Events der eigenen Organisationen: [{ mapId, title, thumbnailUrl, placedCount, event }]
@@ -153,8 +143,8 @@ const pastEventPlans = computed(() => eventPlans.value.filter(isPast).sort((a, b
   b.event.RangeStart.localeCompare(a.event.RangeStart) || byTitle(a, b)
 ))
 
-function onMapCreated(mapId) {
-  router.push(`/map/${mapId}`)
+function onMapCreated(id, kind) {
+  router.push(planRoute(kind, id))
 }
 
 onMounted(loadMaps)

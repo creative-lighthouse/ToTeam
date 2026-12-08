@@ -1,48 +1,39 @@
 <template>
-  <!-- Karte in der Lageplan-Übersicht (Tab "Events"): Lageplan eines Events mit dem
-       Event darauf -->
-  <router-link
-    :to="{ name: 'MapDetail', params: { id: entry.mapId } }"
-    class="map-entry_link map-event-plan-link"
+  <!-- Karte in der Übersicht (Tab "Events"): Lageplan oder Board eines Events -->
+  <MapListTile
+    :entry="entry"
+    :to="planRoute(entry.type, entry.mapId)"
+    :organization-title="entry.event.OrganizationTitle"
+    :organization-logo-url="entry.event.OrganizationLogoURL"
+    :extra-meta="extraMeta"
+    class="map-event-plan-link"
   >
-    <div class="map-entry_thumbnail">
-      <img v-if="entry.thumbnailUrl" :src="entry.thumbnailUrl" :alt="entry.title" />
-      <div v-else class="map-entry_thumbnail--placeholder"></div>
-      <AppOrgLogo
-        v-if="entry.event.OrganizationTitle"
-        :src="entry.event.OrganizationLogoURL"
-        :alt="entry.event.OrganizationTitle"
-        :name="entry.event.OrganizationTitle"
-        :size="36"
-        class="map-entry_org-logo"
-      />
-    </div>
-    <div class="map-entry_info">
+    <template #before-title>
       <p class="map-event-plan-link_event">
         <span class="map-event-plan-link_event-title">{{ entry.event.Title }}</span>
         <span v-if="dateLabel" class="map-event-plan-link_event-date">{{ dateLabel }}</span>
       </p>
-      <h3 class="map-entry_title">{{ entry.title }}</h3>
-      <p class="map-event-plan-link_meta">{{ placedLabel }}</p>
-    </div>
-  </router-link>
+    </template>
+  </MapListTile>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
+import MapListTile from '@components/maps/MapListTile.vue'
 import { formatOrgEventRange } from '@utils/orgEvents'
+import { planRoute } from '@utils/mapLinks'
 
 const props = defineProps({
-  // Eintrag aus eventPlans von GET /maps: { mapId, title, thumbnailUrl, placedCount, event }
+  // Eintrag aus eventPlans von GET /maps: { mapId, title, type, thumbnailUrl, placedCount, event, … }
   entry: { type: Object, required: true },
 })
 
 const dateLabel = computed(() => (props.entry.event.RangeStart ? formatOrgEventRange(props.entry.event) : ''))
 
-const placedLabel = computed(() => {
+// Ausgeliehene Objekte gibt es nur auf Lageplänen
+const extraMeta = computed(() => {
   const count = props.entry.placedCount
-  if (!count) return 'Noch keine Objekte platziert'
-  return count === 1 ? '1 Objekt platziert' : `${count} Objekte platziert`
+  if (props.entry.type !== 'map' || !count) return []
+  return [count === 1 ? '1 Objekt platziert' : `${count} Objekte platziert`]
 })
 </script>

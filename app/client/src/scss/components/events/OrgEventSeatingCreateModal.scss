@@ -1,0 +1,10 @@
+@use "../../base/variables" as *;
+
+.org-event-seating-create-modal {
+    .org-event-seating-create-modal_hint {
+        grid-column: span 6;
+        margin: 0;
+        color: var(--ColorGray);
+        font-size: 13px;
+    }
+}

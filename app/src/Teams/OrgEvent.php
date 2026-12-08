@@ -11,8 +11,8 @@ use App\Maps\Map;
 use App\Maps\MapTilesSettings;
 use App\Money\MoneyAccount;
 use App\OrgFeedback\OrgFeedback;
-use App\Skript\Script;
 use App\Skript\ScriptRoleAssignment;
+use App\Tickets\TicketShow;
 use Psr\Log\LoggerInterface;
 use SilverStripe\Assets\Image;
 use SilverStripe\Core\Injector\Injector;
@@ -65,7 +65,7 @@ use SilverStripe\View\Parsers\URLSegmentFilter;
  * @method \SilverStripe\ORM\DataList|\App\Teams\OrgEventPrice[] Prices()
  * @method \SilverStripe\ORM\ManyManyList|\App\Teams\OrgEventAgeGroup[] AgeGroups()
  * @method \SilverStripe\ORM\ManyManyList|\SilverStripe\Assets\Image[] Images()
- * @method \SilverStripe\ORM\ManyManyList|\App\Skript\Script[] Scripts()
+ * @method \SilverStripe\ORM\ManyManyList|\App\Text\TextPage[] TextPages()
  * @method \SilverStripe\ORM\DataList|\App\Skript\ScriptRoleAssignment[] RoleAssignments()
  * @method \SilverStripe\ORM\DataList|\App\Money\MoneyAccount[] MoneyAccounts()
  * @method \SilverStripe\ORM\DataList|\App\Teams\OrgEventInterest[] Interests()
@@ -73,6 +73,7 @@ use SilverStripe\View\Parsers\URLSegmentFilter;
  * @method \SilverStripe\ORM\DataList|\App\Teams\OrgEventItemPlacement[] ItemPlacements()
  * @method \SilverStripe\ORM\HasManyList|\App\OrgFeedback\OrgFeedback[] Feedbacks()
  * @method \SilverStripe\ORM\DataList|\App\Maps\Map[] SitePlans()
+ * @method \SilverStripe\ORM\DataList|\App\Tickets\TicketShow[] TicketShows()
  */
 class OrgEvent extends DataObject
 {
@@ -137,14 +138,20 @@ class OrgEvent extends DataObject
         "SitePlans" => Map::class . '.Event',
         // Feedback aus dem Feedback-Totem zu diesem Event
         "Feedbacks" => OrgFeedback::class . '.Event',
+        // Buchbare Vorstellungen (Ticketbuchung auf dem Sitzplan)
+        "TicketShows" => TicketShow::class . '.Event',
     ];
 
     private static $many_many = [
         "AgeGroups" => OrgEventAgeGroup::class,
         "Images"    => Image::class,
-        // Skripte der Organisation, die bei diesem Event gespielt werden — ein Skript
-        // kann zu mehreren Events gehören
-        "Scripts"   => Script::class,
+    ];
+
+    // Seiten des Text-Totems (v.a. Skripte), die bei diesem Event gespielt werden —
+    // ein Skript kann zu mehreren Events gehören. (Früher many_many "Scripts",
+    // Tabelle OrgEvent_Scripts bleibt nur für die Migration.)
+    private static $belongs_many_many = [
+        "TextPages" => \App\Text\TextPage::class . '.Events',
     ];
 
     private static $cascade_deletes = [
@@ -153,6 +160,7 @@ class OrgEvent extends DataObject
         "Interests",
         "ItemPlacements",
         "SitePlans",
+        "TicketShows",
     ];
 
     private static $default_sort = "Title ASC";
@@ -348,7 +356,23 @@ class OrgEvent extends DataObject
             'Gallery'       => $this->galleryToApi(),
             'PriceMode'     => $this->PriceMode ?: 'Fixed',
             'Prices'        => array_map(fn ($price) => $price->toApi(), $this->Prices()->toArray()),
+            // "Tickets buchen" auf der Event-Seite (TicketBooking.vue)
+            'TicketsAvailable' => $this->hasBookableShows(),
         ];
+    }
+
+    /** Gibt es mindestens eine Vorstellung, für die man gerade öffentlich Plätze buchen kann? */
+    public function hasBookableShows(): bool
+    {
+        if (!$this->IsPublic || !$this->ID) {
+            return false;
+        }
+        foreach ($this->TicketShows()->filter(['BookingOpen' => true, 'Date:GreaterThanOrEqual' => date('Y-m-d')]) as $show) {
+            if ($show->isBookable()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Galeriebilder im selben Format wie AttachmentUploads::formatImages() */
@@ -643,7 +667,7 @@ class OrgEvent extends DataObject
         }
         $this->AgeGroups()->removeAll();
         // Die Skripte selbst bleiben erhalten, nur die Verknüpfung fällt weg
-        $this->Scripts()->removeAll();
+        $this->TextPages()->removeAll();
         // Im Feed geteilte Events: Beiträge ohne eigenen Text verschwinden, die anderen verlieren nur das Event
         foreach (FeedPost::get()->filter('EventID', $this->ID) as $post) {
             if (FeedPost::plainText((string) $post->Content) === '') {

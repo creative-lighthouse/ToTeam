@@ -80,6 +80,14 @@
                 </div>
               </dl>
 
+              <!-- Online-Buchung: sobald eine Vorstellung buchbar ist, auch ohne Anmeldung -->
+              <AppButton
+                v-if="event.TicketsAvailable"
+                variant="primary"
+                class="event-page_tickets"
+                :to="{ name: 'EventTickets', params: { segment: route.params.segment } }"
+              >Tickets buchen</AppButton>
+
               <!-- "Interessiert" / "Ich bin dabei" — für alle, die das Event sehen (ohne Anmeldung → Login) -->
               <OrgEventInterestButtons :event="event" @update="Object.assign(event, $event)" />
 
@@ -141,6 +149,11 @@
             <section v-if="planState?.plans.length" class="event-page_section">
               <h2 class="hl3 event-page_subtitle">{{ planState.plans.length === 1 ? 'Lageplan' : 'Lagepläne' }}</h2>
               <OrgEventSitePlans :event="event" :state="planState" :editable="editing && planState.CanManage" @update="planState = $event" />
+            </section>
+
+            <section v-if="ticketState?.plans.length" class="event-page_section">
+              <h2 class="hl3 event-page_subtitle">Sitzplätze & Tickets</h2>
+              <OrgEventTickets :segment="route.params.segment" :state="ticketState" />
             </section>
 
             <section v-if="photoState?.total" class="event-page_section">
@@ -218,6 +231,13 @@
       :copy-sources="planState.copySources"
       @created="onSitePlanCreated"
     />
+    <OrgEventSeatingCreateModal
+      v-if="ticketState?.CanManagePlans"
+      ref="seatingCreateModal"
+      :event-id="event.ID"
+      :copy-sources="ticketState.copySources"
+      @created="onSeatingCreated"
+    />
     <OrgEventItemEditModal
       v-if="planState?.CanManage"
       ref="itemEditModal"
@@ -279,6 +299,9 @@ import OrgEventFeedback from '@components/events/OrgEventFeedback.vue'
 import { useOrgFeedbackStore } from '@stores/orgFeedback'
 import OrgEventPhotos from '@components/events/OrgEventPhotos.vue'
 import { usePhotosStore } from '@stores/photos'
+import OrgEventTickets from '@components/events/OrgEventTickets.vue'
+import { useTicketsStore } from '@stores/tickets'
+import OrgEventSeatingCreateModal from '@components/events/OrgEventSeatingCreateModal.vue'
 import actionShare from '../../../icons/actions/action_share.svg'
 import actionAddMessage from '../../../icons/actions/action_addmessage.svg'
 import OrgEventFeedShareModal from '@components/events/OrgEventFeedShareModal.vue'
@@ -297,6 +320,7 @@ const moneyStore = useMoneyStore()
 const inventoryStore = useInventoryStore()
 const orgFeedbackStore = useOrgFeedbackStore()
 const photosStore = usePhotosStore()
+const ticketsStore = useTicketsStore()
 const pageHeader = usePageHeaderStore()
 
 const event = ref(null)
@@ -335,6 +359,9 @@ const rentalDetailModal = ref(null)
 const feedbackState = ref(null)
 // Fotos des Events (GET /photos/eventPhotos/{id}) — null ohne Foto-Totem
 const photoState = ref(null)
+// Sitzpläne & Vorstellungen (GET /tickets/overview/{id}) — null, solange nicht geladen
+const ticketState = ref(null)
+const seatingCreateModal = ref(null)
 
 // Ausleihen fürs Event beantragen (nur, wenn das Inventar-Totem aktiv ist)
 const canRequestRental = computed(() => !!planState.value?.CanRequestRental && authStore.hasTotem('inventory'))
@@ -360,6 +387,7 @@ const canEdit = computed(() => !!(
   || moneyState.value?.accounts.some(a => a.CanUnlink)
   || planState.value?.CanManage
   || canRequestRental.value
+  || ticketState.value?.CanManagePlans
 ))
 
 const viewModes = computed(() => (isInternal.value ? [
@@ -397,7 +425,7 @@ const showLogin = computed(() =>
 const hasAside = computed(() => showLogin.value || (showInternal.value && !!(
   appointments.value.length || scriptState.value?.scripts.length || moneyState.value?.accounts.length
   || planState.value?.plans.length || planState.value?.items.length || feedbackState.value?.CanCreate
-  || photoState.value?.total
+  || photoState.value?.total || ticketState.value?.plans.length
 )))
 
 const layoutEl = ref(null)
@@ -443,9 +471,15 @@ const addActions = computed(() => [
     label: 'Lageplan',
     hint: 'Neu oder als Kopie – darauf platzierst du die ausgeliehenen Objekte (z.B. mit DMX-Adresse)',
   },
+  ticketState.value?.CanManagePlans && {
+    key: 'seating',
+    label: 'Sitzplan',
+    hint: 'Neu oder als Kopie eines vorbereiteten Saals — Grundlage für die Online-Buchung von Tickets',
+  },
 ].filter(Boolean))
 
 function onAddAction(key) {
+  if (key === 'seating') seatingCreateModal.value?.open()
   if (key === 'appointment') {
     appointmentModal.value?.openForEvent(event.value, { roleCasting: !!scriptState.value?.scripts.length })
   }
@@ -472,6 +506,19 @@ async function openRentalRequest() {
 // Neuer Lageplan: gleich im Bearbeiten-Modus öffnen
 function onSitePlanCreated({ mapId }) {
   router.push({ name: 'MapDetail', params: { id: mapId }, query: { edit: 1 } })
+}
+
+// Neuer Sitzplan (leer oder als Kopie einer Vorlage): danach gleich im Editor öffnen
+function onSeatingCreated({ seatingId, droppedImages }) {
+  router.push({ name: 'SeatingPlan', params: { id: seatingId }, query: droppedImages ? { droppedImages } : {} })
+}
+
+async function loadTickets() {
+  try {
+    ticketState.value = await ticketsStore.fetchOverview(event.value.ID)
+  } catch {
+    ticketState.value = null
+  }
 }
 
 async function loadFeedback() {
@@ -620,6 +667,7 @@ async function load() {
       loadPlans()
       loadFeedback()
       loadPhotos()
+      loadTickets()
     }
     pageHeader.setHeader(event.value.Title, event.value.OrganizationTitle ?? 'Event')
   } catch (e) {

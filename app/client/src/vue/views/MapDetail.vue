@@ -549,6 +549,10 @@ function placeItem(item) {
 async function loadMap() {
   try {
     const data = await apiGet(`/maps/view/${route.params.id}`, false)
+    if (data.map?.type === 'board') {
+      await router.replace({ name: 'Board', params: { id: data.map.id } })
+      return
+    }
     pendingItemPositions.value = {}
 
     eventItems.value = data.map.items || []

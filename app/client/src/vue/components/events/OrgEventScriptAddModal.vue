@@ -85,7 +85,7 @@ async function submit() {
   saving.value = true
   error.value = null
   try {
-    const data = mode.value === 'existing' ? { ScriptID: scriptId.value } : { Title: title.value.trim() }
+    const data = mode.value === 'existing' ? { PageID: scriptId.value } : { Title: title.value.trim() }
     emit('saved', await store.attachEventScript(props.eventId, data))
     close()
   } catch (e) {

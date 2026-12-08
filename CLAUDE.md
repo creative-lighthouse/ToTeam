@@ -81,7 +81,7 @@ Backend tests only (no frontend tests). They are `SapphireTest`s that run agains
   - Rooms as areas on event site plans: `MapPOI` has a third `Type` `area` with `Shape` (JSON `[[lat, lng], …]` in the plan's corner frame; `Coordinates` = centroid via `setShapePoints()`). Only allowed on plans with an `Event` (`savelayer`). Edit mode of `MapDetail.vue` has "+ Raum zeichnen" per layer: name via `MapPOIModal` (kind `area`), then `MapRenderer.startAreaDrawing()` — clicks/taps add corners (dragging still pans), tapping the first point or "Fertig" closes it (`finishAreaDrawing()`, toolbar `.map-area-toolbar` driven by `onAreaDrawingChange`). Areas are drawn below markers (`drawAreas()`), translucent in the layer color with their name; in edit mode only their corners are draggable (`canDragTarget()`), the area body behaves like the background so large rooms don't move by accident. Clicking an area calls `onAreaClick` → `MapPOIModal` with a link to the photos tagged with it (`raum:"Name"` in the event's photo folder). `Map::changeCorners()` converts the corners too, `copyForEvent()` copies areas as new ones.
   - Map coordinates: marker positions (`MapPOI.Coordinates`, `OrgEventItemPlacement.Coordinates`) live in the map's corner frame — the four `Coordinates*` corners, or without them a synthetic frame around (0,0) from the background image's aspect ratio (`generateSyntheticCoordinates()` in `js/maprenderer.js`, `Map::coordinateFrame()` in PHP). Changing the corners (`updatemap` with `coordinates`, edit mode of `MapDetail.vue`) goes through `Map::changeCorners()`, which converts all positions so markers stay at the same spot in the image; `saveAll()` therefore sends the corners after layers/placements and before a new background image.
   - Umgebungskarte & Standort (`views/MapDetail.vue`): with real corners and tiles covering the plan, `maps/view` sends `basemap` (tile config). `components/maps/MapBasemap.vue` puts a north-up, non-interactive MapLibre map behind the transparent canvas and, on every renderer frame (`onViewChange` → `getViewState()`), fits it under the plan with a CSS affine `matrix()` from the UL/UR/LL corners — the plan image is never rotated or skewed, the basemap is. Toggle "Umgebungskarte" (localStorage `toteam_map_basemap`). Geolocation (`watchPosition`) draws a blue dot; on first fix inside the plan and before the user moved the view, the view centers on it.
-  - The Lagepläne totem (`views/Map.vue`) gets a bottom tab pill "Allgemein / Events" (`ui/AppTabNav`, shared with the food totem; `?tab=events`) as soon as `GET /maps` returns `eventPlans` (one entry per event plan for events of the user's orgs). Event cards (`maps/MapEventPlanLink`) show the event title/date; past events go into a collapsed archive.
+  - The Lagepläne totem (`views/Map.vue`) gets a bottom tab pill "Allgemein / Events" (`ui/AppTabNav`, shared with the food totem; `?tab=events`) as soon as `GET /maps` returns `eventPlans` (one entry per event plan for events of the user's orgs). Event cards (`maps/MapEventPlanLink`) show the event title/date; past events go into a collapsed archive. Both tabs render the same tile `maps/MapListTile` (event tab adds its event line via slot): type badge top right ("Lageplan"/"Board", accent `--ColorPrimary`/`--ColorBoardAccent`), boards get a live SVG thumbnail (`maps/BoardPreview`, same `shapeGeometry()`/`connectionGeometry()` as the board, text only hinted as bars) on the dot grid, and a meta line (plans: layers/markers; boards: element count, last edit, avatars of who is on it now). The data comes from `MapsApiController::overviewDetails()` — the board preview carries geometry and `hasText` only, never the text, capped at `PREVIEW_MAX_ITEMS`.
 - **Lager** (Inventar-Totem, Tab "Lager", `InventoryStorageTab`): `Inventory/StorageLocation` = Lagerpunkt (Ort, Gebäude, Kiste, Stellplatz …), verschachtelbar über `Parent` (Zyklen verhindert `validate()`; beim Löschen rückt der Inhalt eine Ebene hoch). Reihenfolge je Ebene über `SortOrder`, per Drag & Drop am Griff (`utils/pointerDrag.js`, Kopf oben/unten = davor/dahinter, Mitte = hinein) → `storage/move` mit `ParentID` + `OrderedIDs`. Unter dem Baum "Nicht einsortiert" (`unassigned` im Index: sichtbare Objekte/Räume ohne Lagerort, je Organisation bzw. Person); Objekte/Räume werden per Drag & Drop mit `storage/place` einsortiert (Recht: das Objekt/den Raum bearbeiten dürfen). Detailansicht `InventoryStorageDetailModal` (Auge-Button am Lagerpunkt; von außen über `InventoryStorageTab.openLocation(id)`). Teilen-Link/NFC-Tag wie bei Objekten/Räumen (`HasShareToken`, `storage/share`): Seite `views/StorageLocationPublic.vue` (`/app/storage/share/:token`, über `storage/public`; ohne Login Besitzer, öffentliche Felder und Inhalt — Einträge nur anklickbar, wenn sie selbst einen Teilen-Link haben (`PublicPath`)). `views/Inventory.vue` öffnet Details per Query `?location=`/`?item=`/`?room=`. Besitz wie bei Objekten: Organisation oder privat, plus `SharedWith`; eigene Rechte `STORAGE_CREATE/EDIT/DELETE`. Arten über `InventoryItemType` mit `AppliesTo` = `storage`. `InventoryItem` hat `StorageLocation` (has_one; wählbar ist jeder sichtbare Lagerpunkt, `StorageLocation::assignTo()`). Jeder Raum ist selbst ein Lagerpunkt: `StorageLocation.Room` (angelegt/synchronisiert in `Room::onAfterWrite()` → `StorageLocation::syncForRoom()`, gelöscht mit dem Raum); wo ein Raum liegt, ist der `Parent` dieses Knotens (`Room.StorageLocation` ist veraltet, nur noch Migration). Raum-Knoten: Name/Organisation vom Raum, `CanEditDetails` false, verschieben darf, wer den Raum bearbeiten darf. Die APIs liefern den Lagerort als `{ ID, Title, Path }` (`apiSummary()`), Räume zusätzlich `StorageNodeID`. API: `StorageApiController` (`api/v1/storage`), Frontend-Store `stores/storage.js`.
 - **Foto-Totem** (`views/Photos.vue`, `/app/photos`, totem key `photos` / `Organization.EnablePhotos`): files live in the organization's **own Bunny account** (each org pays Bunny itself), only metadata in the DB. `Photos/PhotoStorageConfig` (one per org: Storage Zone, region host from `REGIONS`, storage password `AccessKey`, `PullZoneURL`, optional Pull-Zone `TokenKey`) is set up in `photos/PhotoStorageSettingsModal` by people with `ORG_MANAGE_SETTINGS` (`photos/settings/{orgID}` GET/PUT, PUT tests the connection first; `testSettings`); keys are write-only and never sent to the client. `Photos/BunnyStorage` uploads/deletes via the Storage API (Guzzle) and builds Pull-Zone URLs — signed with Bunny's SHA256 token auth when a `TokenKey` exists (expiry rounded to full hours so URLs stay cacheable). The browser prepares each photo (`utils/photoUpload.js`): EXIF capture time + GPS via `exifr`, then two JPEGs (view ≤2560px, thumb ≤480px) — the original is never uploaded; coordinates are kept in `Photo.Latitude/Longitude` (for a later map view). `Photo` (Organization, UploadedBy, `Copyright` = free text shown with a leading © — the server strips a typed ©/(c), set per photo inline in the info panel or for a whole batch in the upload modal (last value remembered in localStorage `toteam_photo_copyright`; earlier entries of the org are suggested via `copyrights` in `photos/options`), `StoragePath`/`ThumbPath`, `Hash` = SHA1 to skip duplicates per org, `TakenAt`) many_many `Events` (OrgEvents of the same org), `People` (members incl. guests — `GuestMerger` picks this up automatically), `Characters` (`ScriptRole`s of the org's scripts), `Rooms` (`Room`s of the org), `MapAreas` (rooms drawn as areas on the site plans of the photo's events — only those are allowed, and they are dropped when the event changes; shown together with `Rooms` under "Räume", ids prefixed `r`/`a` in the panel) and `Tags` (`PhotoTag`, free per-org keywords, created on the fly, unused ones pruned). All org members see all photos; editing/tagging/deleting by the uploader or `PHOTOS_MANAGE`, uploading needs `PHOTOS_UPLOAD`; anyone tagged can remove their own tag (`untagMe`). Deleting a photo deletes both files at Bunny. The gallery is navigated like folders, all state in the URL: organizations (`photos/organizations`, `PhotoFolder` = folder icon in the org's accent color from `utils/orgColor.js` with its logo; people with only one org start inside it) → `?organization=ID` shows one folder per event of the org (`photos/folders/{orgID}`, all events incl. empty ones, with photo counts) plus "Ohne Event" → `?organization=ID&event=ID|none` shows the photos (`index` with `event=none` = photos without any event). There `photos/PhotoSearchBar` searches via `?q=` (`PhotosApiController::searchPhotoIDs()`: free words match title/description/people/characters/keywords partially, all words must match; prefixes `person:`, `charakter:`/`character:`/`rolle:`, `raum:`/`room:`, `schlagwort:`/`tag:`, `titel:`/`copyright:` (partial, title/description/copyright) search only that kind by exact name, quotes for spaces — `parseSearch()`; people by displayed name or first name, so hidden surnames stay unsearchable) and suggests tags while typing (inserting the prefix). The view switches between `PhotoList` (one row per photo with tags from `PeopleNames`/`CharacterNames`/`RoomNames`/`TagNames`, loaded in bulk by `withTagSummaries()`), `PhotoGrid` (small tiles) and `PhotoGridLarge` (square, 4 per row, date/time below, download button top right) via `AppViewToggle`, remembered in localStorage `toteam_photo_view`. A play button there opens `views/PhotoSlideshow.vue` in a new tab (`/app/photos/slideshow?organization=…&event=…[&q=…]`, route with `meta.bare` — `App.vue` then hides header, menu and install banner): loads all photos of the folder page by page, crossfades, speed (3–30 s) and shuffle remembered in localStorage (`toteam_slideshow_interval`/`_shuffle`), space/arrows/F, bars and cursor hide when idle, Wake Lock keeps the screen on, the list is refetched every 3 h or on an image error because the signed URLs expire. Photos can also be dragged onto the whole page there (window drag listeners in `views/Photos.vue`, `PhotoDropOverlay` shows the target or warns when the dragged types are not images — `classifyDraggedItems()`); dropping opens the upload modal with the files, or adds them if it is already open. Accepted formats are defined once in `utils/photoUpload.js` (`ACCEPTED_TYPES`/`isAcceptedImage()`, used by the file picker too). Only there is "+ Hochladen", which opens `PhotoUploadModal` with organization and event fixed (`fixed: true`). The upload modal tags all photos of a batch via `photos/PhotoTagFields` (people, characters, rooms incl. event plan areas, keywords; selection state + API conversion in `utils/photoTagging.js`) — the server adds them in `addTags()`, also to duplicates. A switch "Alle meine Bilder" above the gallery (`?mine=1`, kept on top of the folder query so switching off returns there) shows all photos the user is tagged in across all orgs (`index` with `mine`). List and large tiles have a multi-select (`ui/AppSelectCheckbox`, shift-click selects a range, Esc clears; selectable = `UploadedByID` is the user or org `CanManage`) with `PhotoSelectionBar`: add tags via `PhotoBulkTagModal` → `photos/bulkTag` (only additive, one org at a time) or delete via `photos/bulkRemove`; both skip photos without rights and report `skipped`. Clicking a photo opens `photos/PhotoViewer` (full-screen `<dialog>`, not an AppModal; open photo in `?photo=`): Keys are handled on `document` while it is open (focus lands on `<body>` after an inline field closes): ←/→ page everywhere except in a non-empty text field or a select — so after adding a tag with Enter (the tag search stays open and empty) the arrows move on; neighbor details are preloaded so an open tag search survives paging. `PhotoViewerStage` does the gestures itself with Pointer Events (swipe left/right with the neighbors pre-rendered, swipe down to close, pinch/wheel/double-tap zoom, tap toggles the bars), `PhotoInfoPanel` shows details/tags (side panel, bottom sheet on phones; open state in localStorage `toteam_photo_info`), and is edited inline there, no modal: `PhotoInlineText` (click-to-edit title/description), the event as a one-line select (UI sets a single event, the relation stays many_many), and one `PhotoTagSection` per kind (Personen, Charaktere, Räume, Schlagworte: heading, chips, "+" opens an inline search; Schlagworte can be created from free text). Each change is saved immediately through a queue in `PhotoViewer` (`applyChange` → `photos/update`); the store copies the result into the list item (`syncSummary()`, so list/tiles show new tags after closing) and marks the list stale when the event changed (reloaded on close); which kinds are editable comes from `CanTag` in the detail response (currently all = `CanEdit`, separate so they can get their own permissions later). The download button (bottom right of the viewer, next to the date) goes through `photos/download/{id}`: the server fetches the file from Bunny Storage with the storage key (`BunnyStorage::download()`) and sends it as an attachment, because browsers ignore `<a download>` on the Bunny domain; the client saves it via `apiDownload()` in `utils/api.js` (fetch with auth → blob). The event page shows a Fotos card (`events/OrgEventPhotos`, `photos/eventPhotos/{id}`) once the event has photos. API: `PhotosApiController` (`api/v1/photos`), store `stores/photos.js`. The menu icon is a placeholder (`marketing_totem.png`) until the totem has its own logo.
 - **Meal attendees**: only people who accepted or said "Vielleicht" to the meal's appointment count for a meal — `Meal::getAttendingMemberIDs()`, `getRelevantEaters()` (lists and counts in `FoodApiController`) and `getMembersWithoutResponse()` (= attending, but no meal answer yet).
@@ -115,10 +115,285 @@ Backend tests only (no frontend tests). They are `SapphireTest`s that run agains
 - `base/` — variables, fonts, normalize, typography, `forms.scss` (the shared `.modalform`/`.field` form system), `dialog.scss` (base `<dialog>` styles), `icon-mask.scss`.
 - `components/` mirrors `vue/components/` 1:1: `components/tasks/TaskCreateModal.vue` → `scss/components/tasks/TaskCreateModal.scss`. PascalCase files belong to exactly one component; kebab-case files are shared partials (e.g. `money/money-modals.scss`).
 - `pages/` — styles scoped to a view (`.section--<Name>Page`), `landingpage/` — the public landing page.
-- Dark mode: `body.theme--dark` redefines only the color variables in `base/variables.scss` (names keep their role: `--ColorWhite` = card surface, `--ColorBlack` = text, `--ColorPrimary` turns light blue). State lives in `utils/theme.js` (localStorage `theme`), applied in `app.js` before mount; toggle in `SettingsModal`. Use variables instead of hex colors, and `icon-mask` instead of `<img>` for single-color SVG icons so they follow the theme. Icons inside `AppIconButton` are always 18px (set in `AppIconButton.scss`) — don't override the size per component; if an icon looks too big, its SVG lacks inner padding (fix the `viewBox`, as done for `action_edit.svg`).
+- Dark mode: `body.theme--dark` redefines only the color variables in `base/variables.scss` (names keep their role: `--ColorWhite` = card surface, `--ColorBlack` = text, `--ColorPrimary` turns light blue). State lives in `utils/theme.js` (localStorage `theme`), applied in `app.js` before mount; toggle in `SettingsModal`. Use variables instead of hex colors, and `icon-mask` instead of `<img>` for single-color SVG icons so they follow the theme. New UI icons come from Lucide (`@lucide/vue`, import the `…Icon` names, e.g. `MapIcon`, to avoid shadowing globals like `Map`); they draw with `currentColor`, so they follow the theme too. The older `icons/actions/*.svg` stay until they are migrated. Icons inside `AppIconButton` are always 18px (set in `AppIconButton.scss`) — don't override the size per component; if an icon looks too big, its SVG lacks inner padding (fix the `viewBox`, as done for `action_edit.svg`).
 - Layout widths only use the four tokens from `base/variables.scss`: `--WidthNarrow` (400px, compact cards/forms), `--WidthMedium` (600px, single-column content like the calendar sheet), `--WidthWide` (1200px, default page width of every `.section` and the header) and `--WidthFull` (100%, edge-to-edge views like the map). Set them on the element that needs the limit, not per page. Modals and floating elements (menu, banners, popups) keep their own sizes.
 
 **Data flow:** Vue component → Pinia action → `utils/api.js` helper → fetch with session cookie → `Api*Controller` (extends `ApiController`) → JSON response → Pinia store → reactive component update
+
+### Whiteboards
+
+Whiteboards share the "Pläne & Boards" area with maps. `Map.Type = board` and
+`Map.BoardContent` stores organization- or event-owned boards as JSON
+(`{items, connections}`; a bare array is the older items-only shape and is still
+read). The map API applies the existing map/event management rights.
+
+An item is always `{id, type, text, x, y, width, height, color, radius,
+borderWidth, borderStyle, borderColor, rotation}` (images add `imageId` and
+`crop`). `borderColor` is `auto` (the border tone of the fill color, the old
+behavior), a board color key (its `…Border` tone) or `dark`
+(`BORDER_COLORS`; class `board-item--border-<key>` overrides `--BoardItemBorder`),
+picked as rings in the toolbar's border panel; connections keep coloring their
+line through `color`. The shape lives solely in `type` (`text` =
+the default card, `sticky`, `rect`, `ellipse`, `diamond`, `triangle`, `heart`,
+`cloud`, `image`) — a new type needs an entry in `utils/boardItems.js`
+(`BOARD_ITEM_TYPES`, with `radius: false` where a corner radius is meaningless,
+`group` = where the sidebar shows it, `text: false` if it carries no text), a
+branch in `shapeGeometry()` (free-form shapes go into `UNIT_PATHS` as a path in
+the unit square, mapped onto the inner box so the stroke never scales; if the
+shape doesn't touch a bounding-box side, add it to `SIDE_INSETS` in
+`utils/boardConnections.js` so connections attach to the outline) and the
+allowlist in `MapsApiController::BOARD_ITEM_TYPES`; unknown types/colors/border styles fall
+back to the default on save instead of rejecting the board, so old boards (text
+areas without `type`) keep working. Colors are stored as a key (`yellow`), never
+as hex: the tones are `--Board<Name>`/`--Board<Name>Border` in
+`base/variables.scss` (listed in the `$board-colors` map), so dark mode gets its
+own. `normalizeItem()` fills in everything a stored item is missing.
+
+Only the visible shape is clickable: `.board-item` itself is
+`pointer-events: none`, the SVG shape, the textarea and the handles are not — so
+the empty corners of an ellipse or diamond stay transparent to clicks, which is
+also what makes `document.elementFromPoint()` a reliable drop test when
+connecting. Fill and border are drawn as an SVG inside the item (`shapeGeometry()` returns
+the element kind and its measurements; the viewBox matches the item's pixel size
+exactly, so nothing is scaled), not as a CSS `border`: only that way can the
+dash lengths of `BORDER_STYLES` (`solid`/`dashed`/`longdashed`, dashes grow with
+the stroke) be set at all, and the diamond needs no clipped helper surfaces.
+Border width comes from `BORDER_WIDTH_STEPS` (0 = none) and is capped at a third
+of the shorter side so a thick border cannot eat the shape.
+
+Every type can hold text, so every item has `alignX`/`alignY`
+(left/center/right, top/middle/bottom; everything centers by default, only
+sticky notes start at left/top). Horizontal alignment is `text-align`, vertical is the item's own
+flexbox. A `<textarea>` cannot align its content vertically, so while editing
+it is only as tall as its text (`fitTextarea()` in `BoardItem.vue`, capped at the
+shape and scrolling beyond) and the same flexbox places it — the text already
+sits where it will end up. A click on the rest of the shape keeps the focus in
+the text instead of ending the edit.
+
+`views/Board.vue` owns all geometry (pan, zoom, move, resize, rotate) and the
+autosave. Navigation: the mouse wheel zooms at the pointer, a trackpad's two-finger
+swipe (and Shift+wheel) pans, a pinch (`ctrlKey` wheel) zooms — `isMouseWheel()`
+tells wheel from trackpad by heuristics (line mode, or whole, large steps without
+`deltaX`). Dragging empty canvas pans; the middle button pans everywhere, even
+over items, via a capture-phase `pointerdown` on the viewport (and keeps the
+selection). There is no save button: `components/board/BoardViewControls.vue`
+sits in the bottom right of the canvas and shows the autosave state
+(`saveState`: idle/pending/saving/error as a coloured dot plus label) next to
+the zoom buttons and "Alles anzeigen", which zooms out via `fitToContent()`
+until every item and connection fits (never magnifying past 100%). Because the
+canvas runs behind the floating menu bar and the floating element sidebar,
+`visibleRect()` subtracts both strips (the sidebar's measured from its rail, so
+it is 0 where there is none) and returns the centre of what is left; centring, fitting and the "+ Karte" button all place content against it
+instead of the raw viewport. The other components only report intent. The bar above the canvas holds the
+title, who else is on the board and (below 1000px) "+ Karte" — going back is the
+app-wide header button's job.
+
+**Working on a board together** runs on polling, not WebSockets. `Map.BoardVersion`
+counts up on every save; `maps/boardsync/$ID` is one POST that refreshes the
+caller's own `Maps/BoardPresence` row (member + cursor in world coordinates +
+`LastSeen`), returns everyone else's (active = seen within
+`BoardPresence::ACTIVE_SECONDS`, rows pruned after `PRUNE_SECONDS`) and adds
+items/connections **only** when the caller's version differs — two endpoints
+would double the request rate for nothing. `Board.vue` reschedules the next call
+after each response instead of using an interval (no pile-up on a slow line),
+polls faster while a cursor is over the canvas, pauses while the tab is hidden
+and sends `leave: true` on unmount. `saveboard` takes the client's `version` and
+answers 409 with the current document if someone else saved in between; the
+client merges and retries once. Merging is per item (`utils/boardSync.js`):
+whatever was touched locally since the last successful save (`pendingIds` /
+`deletedIds`) wins, everything else comes from the server, and existing objects
+are mutated rather than replaced so the selection and a running pointer action
+keep pointing at them. So two people on the same card still overwrite each
+other, two people on different cards no longer do. Avatars live in
+`BoardPresenceBar.vue` (with the toggle for the others' cursors, remembered in
+localStorage `toteam_board_cursors`), the cursors themselves in
+`BoardCursors.vue`, which eases each one towards its last reported position per
+animation frame — positions arrive about once a second, so without that they
+would jump. `components/board/BoardSidebar.vue`
+is the desktop-only element palette: a floating icon rail (Lucide icons) with
+Textkarte, Haftnotiz, "Formen" (opens a second column with every `group: 'shape'`
+type, previewed by `BoardShapeIcon` from the same `shapeGeometry()`) and "Bild".
+An entry is dragged onto the canvas with pointer events (dropping outside
+cancels) or clicked to place it in the middle; below 1000px the "+ Karte" button
+in the header takes over.
+
+**Images on a board** (`type: 'image'` + `imageId`) live in the board
+organization's own Bunny storage — the same `PhotoStorageConfig` as the photo
+totem; ToTeam stores only `Maps/BoardImage` (path, hash, size). They come in via
+"Bild" (file picker), dropping files onto the canvas or Ctrl+V
+(`utils/boardImages.js` scales to ≤2560px, JPEG stays JPEG, everything else
+becomes WebP to keep transparency) → `maps/boardimage/$ID` (needs board edit
+rights; same file twice on one board is stored once). Without storage the API
+answers 409 `needsStorage` and `board/BoardImageStorageModal` explains why
+(ToTeam offers no storage beyond its normal features) and lets people with
+`ORG_MANAGE_SETTINGS` set it up via `PhotoStorageSettingsModal` (its
+`organizations` prop, because the org may not use the photo totem). The item is
+shown at once from a local object URL but kept out of `saveboard` until the
+upload is done (`uploadingIds` in `Board.vue`, re-added to `pendingIds` after each
+save so the merge doesn't drop it). URLs are signed and expire, so `view`,
+`boardsync` (with items) and the 409 conflict answer send `images`
+(`BoardImage::urlsForBoard()`), and an `<img>` error refetches them via
+`maps/boardimages/$ID` (at most once a minute). `saveboard` drops image items
+whose `imageId` isn't an image of that board and prunes images no item uses after
+`BoardImage::UNUSED_GRACE_SECONDS` (another client may not have seen a fresh
+upload yet); deleting the board deletes them, files at Bunny included. Corner
+handles keep an image's aspect ratio, edge handles stretch it; the toolbar hides
+color and text alignment for images.
+
+Cropping and zooming never touch the file: `crop` = `{x, y, w, h}` as fractions
+of the original (`FULL_CROP`, `normalizeCrop()`, `MIN_CROP` = max zoom; the server
+clamps the same way in `cleanCrop()`), and the item shows that region stretched
+to its box (`cropImageStyle()` sizes the `<img>` like the whole original inside an
+`overflow: hidden` frame). Crop mode (`croppingId` in `Board.vue`; toolbar button,
+double click or Enter on an image; Esc/Enter/"Fertig"/click elsewhere ends it)
+keeps the image fixed in space: the whole original shows faded around the item,
+dragging pans it (`crop-pan`), the blue handles move the crop edges
+(`crop-resize` → `cropAxis()`, which also resizes the item via the shared
+`placeResized()`, limited by the image edge), and +/−, the wheel over the image
+(`zoomCrop()`, around the crop center, never past the whole image) and "Ganzes
+Bild" (back to the original aspect, width and center kept) are in the crop
+toolbar. Everything is computed in the item's own rotated frame like resizing. Clicking an item
+selects it (double click edits the text, Esc/Entf/Strg+D work on the selection)
+and opens `components/board/BoardItemToolbar.vue` above it: background color,
+corner radius, border (style plus width) and duplicate/delete, the sliders
+running over the detents of `RADIUS_STEPS`/`BORDER_WIDTH_STEPS` rather than over
+pixels. The toolbar is positioned in screen space from `itemBounds()`, not
+inside the stage, so it neither scales nor rotates with the item.
+
+Selected items get eight resize handles plus a rotation handle below them — that
+is the whole selection feedback, there is deliberately no extra frame around the
+item (it would compete with the item's own border). The handles are
+counter-scaled by `1 / zoom` and centered with negative margins (percentage
+translates would scale with the stage). Resizing is computed in the item's own
+rotated frame with the opposite corner pinned, so it works at any angle.
+
+A selected item also gets four connection points, sitting outside the shape so
+they do not collide with the edge resize handles (the rotation handle moved
+further down for the same reason). Dragging one onto another item creates a
+`connection` — `{id, fromId, fromSide, toId, toSide, color, borderWidth,
+borderStyle, shape, arrowStart, arrowEnd, offset, offsetAxis}` in
+`utils/boardConnections.js`. A connection stores sides, not coordinates, so it
+survives any move and is re-routed on every render. `connectionGeometry()` is
+the single entry point and returns path, points, segments, midpoint and both
+arrow heads for either `shape`: `elbow` leaves each anchor perpendicular, puts a
+knee in between and rounds the corners, `curved` is a cubic bezier whose control
+points sit on the same outward normals. For rotated items that outward direction
+is snapped to the nearest axis so elbow routing stays orthogonal. The source
+side is the dot you dragged from, the target side is the one nearest the drop
+point.
+
+Where an elbow route has an interior segment (both ends leaving along the same
+axis), that segment can be dragged sideways to route around other items. Its
+position is stored as `offset` plus the `offsetAxis` it refers to — an offset
+whose axis no longer matches the current route (e.g. after rotating an item) is
+discarded, falling back to automatic routing, as is a reset from the toolbar.
+Outer segments are deliberately not draggable: they are anchored to a fixed
+connection point. The drag snaps to the same grid as everything else (Alt for
+free).
+
+`components/board/BoardConnections.vue` draws them all in one SVG below the
+items — sized to the bounding box of all routes with a matching viewBox — with
+one transparent wide "hit" path per segment, because a 2px line is otherwise
+almost impossible to click and the segments need to be grabbable individually.
+Connections share `color`/`borderWidth`/`borderStyle` with items and therefore
+the same toolbar (`kind="connection"` hides the radius and duplicate buttons,
+drops width 0 which would make a line invisible, and adds the shape, arrow-side
+and routing-reset controls). A new connection starts with the settings of the
+last one created or edited (`connectionStyle()`, remembered per device in
+localStorage `toteam_board_connection`; the routing offset is explicitly not
+part of that). Deleting an item deletes its connections, and `saveboard`
+silently drops connections whose endpoints are gone instead of rejecting the
+save.
+
+Positions and sizes snap to the background dot grid (`GRID`, 20 world px):
+moving snaps the item's upper left corner, resizing snaps the moved edge onto
+the grid points (rotated items, where "horizontal" no longer is, snap the edge
+length instead), and `createItem()` already places new items on the grid. Alt
+moves, resizes and rotates freely; rotation otherwise snaps to 15° (24 steps,
+which includes 45° and 90°). The grid itself is a `background-image` on the viewport, so
+`Board.vue` has to move it along by hand (`gridStyle`: `background-position` =
+stage offset, `background-size` = `GRID * zoom`) — otherwise the dots would not
+sit on the world coordinates that the snapping uses. Unlike the other full-page
+views, the board reaches to the bottom of the window and runs behind the
+floating menu bar (which is a rounded pill with air around it); only the element
+sidebar keeps a bottom padding so its last entry stays reachable. It starts at
+`--AppHeaderHeight` (the variable `AppHeader` sizes itself with, so the two
+cannot drift) and sets an explicit `height` instead of `bottom`: the more
+specific global rule `body .area_content .section:last-of-type` adds a
+`margin-bottom: 100px`, which would shorten a fixed box that has both `top` and
+`bottom` — with a height set, `bottom` and therefore the margin are ignored.
+
+### Sitzpläne & Tickets
+
+Third kind in "Pläne & Boards": `Map.Type = seating` (`Map::TYPE_*`, helpers
+`isBoard()`/`isSeating()`/`isSitePlan()`/`apiType()`; `utils/mapLinks.js`
+`planRoute()` picks the route). Like boards, a seating plan belongs to an
+organization (a reusable template, e.g. a hall — tab "Allgemein", needs
+`MAPS_MANAGE_MAPS`) or to an `OrgEvent` (`Map.Event`, edited by whoever can
+manage the event's plans, `canManageEventPlans`); only event plans can be booked
+(`TicketShow.SeatingPlan` must be one of the event's `SitePlans`).
+`maps/createseating` takes `eventId` or `organizationId` and optionally
+`sourceId` = copy of any seating plan of the user's orgs
+(`SeatingPlanContent::copy()`: seat ids kept, floor plan images copied as new
+files into the target org's Bunny storage — never shared, so deleting a copy
+can't remove the template's file; without storage they are dropped and the
+answer reports `droppedImages`, shown as a notice in the editor via
+`?droppedImages=`). Entry points: the event page's "Hinzufügen → Sitzplan" and
+the bookings page (`events/OrgEventSeatingCreateModal`, templates from
+`copySources` in `tickets/overview`), and "Kopieren"/"Für Event kopieren" in the
+editor (`seating/SeatingPlanCopyModal`, targets from `maps/managedorgs`). The
+route has `meta.remountOnParams`, so `App.vue` keys the page by path and opening
+the copy rebuilds the editor. Content is JSON in
+`Map.BoardContent`: `{items, walls, settings:{lockImages}}`, cleaned server-side
+by `Maps/SeatingPlanContent` (`clean()`, limits, unknown types/shapes fall back,
+images must belong to the plan) and saved by `maps/saveseating` with the same
+`BoardVersion`/409/merge scheme as boards (`utils/boardSync.js`).
+- Items (`utils/seatingItems.js`, `normalizeItem()`): `{id, type, x, y, width,
+  height, rotation}` with rotation around the center; `seat` (`shape`
+  round/square, `row`, `label`; faces up = towards the stage, backrest at +y,
+  rows run along local x), `table` (round/oval/rect + `radius`, `label`),
+  `label` (text area, `color` = `none` or a board color key, `fontSize`) and
+  `image` (floor plan in the org's Bunny storage via the board image endpoints
+  `maps/boardimage`/`boardimages`, `opacity`; can be locked). Walls are
+  `{id, points:[[x,y]…], thickness}`. A seat's display name is
+  `seatDisplay(row, label)` (PHP and JS): rows ≤3 chars → "Reihe A, Platz 3",
+  longer rows are used as is ("Tisch 4, Platz 2").
+- `views/SeatingPlan.vue` is the editor. Left-dragging empty canvas draws a
+  selection box (Shift/Ctrl adds to the selection); the view is panned with the
+  middle button, a held Space, the hand tool (`tool = 'pan'`, `H`, back with `V`/
+  Esc; sidebar buttons "Auswählen"/"Verschieben") or one finger on touch devices,
+  and always for viewers without edit rights. Also: zoom, snap
+  to `GRID` 10, resize/rotate handles, wall tool `W`, clipboard/undo, image
+  upload/drop/paste, autosave). `SeatingGenerateModal` builds seat blocks,
+  chairs around a table or renumbers. Everything is drawn by
+  `components/seating/SeatingItemShape.vue` (editor, booking page, admin,
+  previews), colored by state via the `--Seat*` tokens.
+  `components/seating/SeatingViewer.vue` is the read-only, tappable view.
+- Tickets (`app/src/Tickets/`): `TicketShow` = one bookable performance of an
+  event (date/time, `SeatingPlan`, `BookingOpen`, `MaxSeatsPerBooking`);
+  bookable = open + not past + has plan + event `IsPublic`
+  (`OrgEvent.TicketsAvailable` drives the "Tickets buchen" button).
+  `TicketBooking` (`Code` XXXX-XXXX, secret `Token` for `/app/tickets/:token`,
+  `Source` public/manual, `Status` confirmed/cancelled) has
+  `TicketBookingSeat`s; the unique index (ShowID, SeatID) plus the transaction
+  in `TicketBooking::place()` make double bookings impossible
+  (`SeatsTakenException` → 409 with the taken seats). Cancelling deletes the
+  seat rows. Mails via `TicketMailer` (confirmation incl. ticket link,
+  cancellation). Public booking needs no login: honeypot `website`, max. 10
+  public bookings per IP hash and hour.
+- API `TicketsApiController` (`api/v1/tickets`): public `event`, `show`, `book`,
+  `ticket`, `cancel`; internal `overview` (event page card
+  `events/OrgEventTickets`); with the org permission `TICKETS_MANAGE`
+  (default role Moderator, admins via wildcard) `showStore/Update/Delete`,
+  `bookings`, `manualBooking` (block seats by hand, optional name/email/ticket
+  mail), `bookingUpdate`, `bookingCancel`, `bookingResend`. Seats deleted from a
+  plan while booked are reported as `orphanedSeats`; a show's plan can't be
+  swapped once seats are booked; deleting a plan closes its shows.
+- Pages: `views/TicketBooking.vue` (`/app/events/:segment/tickets?show=`,
+  public), `views/TicketPublic.vue` (ticket with QR code of the booking code,
+  cancel), `views/TicketAdmin.vue` (`/app/events/:segment/bookings`: shows,
+  seat map with taken/manual/selected states, bookings list,
+  `components/tickets/*Modal`). Event deletion deletes its shows and bookings.
 
 ### Event-Karte & Job-Queue
 

@@ -1,0 +1,47 @@
+@use "../../../base/variables" as *;
+
+// Seitentyp Skript: Modus-Umschalter, Gliederung links, Skripttext rechts
+.text-script-page_member {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    font-size: 0.9rem;
+}
+
+.text-script-page_events {
+    font-size: 0.9rem;
+    opacity: 0.8;
+
+    a {
+        margin-left: 0.3rem;
+    }
+}
+
+.skript-detail_layout {
+    display: flex;
+    gap: 1.5rem;
+    align-items: flex-start;
+
+    @include media(max-medium) {
+        display: block;
+    }
+}
+
+.skript-detail_toc {
+    position: sticky;
+    top: calc(var(--AppHeaderHeight) + var(--TextBarHeight, 3rem) + 1rem);
+}
+
+.skript-detail_main {
+    flex: 1;
+    min-width: 0;
+}
+
+// Im Skript sitzt der Text neben einer Spalte mit Rolle und Zeilennummer
+.text-editor--script .ProseMirror {
+    > .script-block + .script-block {
+        margin-top: 0;
+    }
+}

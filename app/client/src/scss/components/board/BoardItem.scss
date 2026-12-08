@@ -1,0 +1,299 @@
+@use "../../base/variables" as *;
+
+// Ein Element auf dem Whiteboard. Die Form kommt allein aus der Typ-Klasse,
+// die Farbe aus der Farbklasse — beide werden in utils/boardItems.js gesetzt.
+.board-item {
+    --BoardItemBg: var(--BoardDefault);
+    --BoardItemBorder: var(--BoardDefaultBorder);
+
+    position: absolute;
+    box-sizing: border-box;
+    display: flex;
+    color: var(--ColorBlack);
+    font-size: 15px;
+    line-height: 1.4;
+    user-select: none;
+    touch-action: none;
+    // Angeklickt wird nur die sichtbare Form: der Kasten selbst nimmt keine
+    // Zeiger an, die SVG-Form, der Text beim Schreiben und die Griffe schon.
+    // Bei Ellipse und Raute bleiben die leeren Ecken damit durchlässig.
+    pointer-events: none;
+}
+
+@each $key, $name in $board-colors {
+    .board-item--color-#{$key} {
+        --BoardItemBg: var(--Board#{$name});
+        --BoardItemBorder: var(--Board#{$name}Border);
+    }
+}
+
+// Eigene Rahmenfarbe (borderColor) — steht nach den Füllfarben und gewinnt
+// deshalb gegen deren Rahmenton; 'auto' setzt keine Klasse
+@each $key, $name in $board-colors {
+    .board-item.board-item--border-#{$key} {
+        --BoardItemBorder: var(--Board#{$name}Border);
+    }
+}
+
+.board-item.board-item--border-dark {
+    --BoardItemBorder: var(--ColorDarkGray);
+}
+
+.board-item.is-editable {
+    cursor: move;
+}
+
+// Ausgewählt wird nur durch die Griffe angezeigt — ein zusätzlicher Rahmen
+// würde mit dem eingestellten Rahmen des Elements konkurrieren
+.board-item.is-selected {
+    z-index: 2;
+}
+
+// ── Form ───────────────────────────────────────────────────────────────────
+// Fläche und Rahmen liegen im SVG (Geometrie: utils/boardItems.js), damit
+// Strichstärke und Strichmuster frei einstellbar sind und die Raute ohne
+// Hilfsflächen auskommt.
+
+.board-item_shape {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+
+    rect,
+    ellipse,
+    polygon,
+    path {
+        pointer-events: auto;
+        fill: var(--BoardItemBg);
+        stroke: var(--BoardItemBorder);
+        stroke-linejoin: round;
+    }
+}
+
+.board-item--text .board-item_shape {
+    filter: drop-shadow(2px 3px 4px rgba(0, 0, 0, 0.10));
+}
+
+.board-item--sticky .board-item_shape {
+    filter: drop-shadow(2px 3px 7px rgba(0, 0, 0, 0.16));
+}
+
+// ── Bild ───────────────────────────────────────────────────────────────────
+// Das Bild füllt das Element; die SVG-Form darüber zeichnet nur den Rahmen und
+// fängt die Klicks (durchsichtige Fläche zählt als getroffen).
+
+// Lage und Größe setzt BoardItem.vue (frameStyle): auf der Mittellinie des Rahmens
+.board-item_image-frame,
+.board-item_crop-area,
+.board-item_uploading {
+    position: absolute;
+    box-sizing: border-box;
+}
+
+// Der Rahmen schneidet das Bild auf den Ausschnitt zu; das <img> selbst ist so
+// groß wie das ganze Original (cropImageStyle() in utils/boardItems.js)
+.board-item_image-frame {
+    overflow: hidden;
+    background: var(--ColorVeryLightGray);
+}
+
+.board-item_image,
+.board-item_crop-ghost {
+    position: absolute;
+    display: block;
+    max-width: none;
+    object-fit: fill;
+}
+
+// ── Zuschneiden ────────────────────────────────────────────────────────────
+
+.board-item.is-cropping {
+    z-index: 4;
+    cursor: move;
+}
+
+// Das ganze Bild blass dahinter — daran sieht man, was außerhalb liegt
+.board-item_crop-ghost {
+    opacity: 0.35;
+    pointer-events: auto;
+    cursor: move;
+}
+
+.board-item.is-cropping .board-item_image-frame {
+    pointer-events: auto;
+    outline: 2px solid var(--ColorPrimary);
+}
+
+// Mehr Gewicht als die allgemeine Griff-Regel weiter unten
+.board-item .board-item_handle--crop {
+    border-color: var(--ColorWhite);
+    background: var(--ColorPrimary);
+}
+
+.board-item_uploading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.35);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.board-item--image .board-item_shape {
+    rect {
+        fill: transparent;
+    }
+}
+
+// ── Text ───────────────────────────────────────────────────────────────────
+
+.board-item_text {
+    pointer-events: none;
+}
+
+.board-item_text,
+.board-item_input {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 10px 12px;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+// Waagerecht über text-align, senkrecht über die Flexbox des Elements — für
+// den fertigen Text wie für das Schreibfeld, das BoardItem.vue dafür auf die
+// Höhe seines Inhalts bringt (fitTextarea).
+.board-item--align-x-left { .board-item_text, .board-item_input { text-align: left; } }
+.board-item--align-x-center { .board-item_text, .board-item_input { text-align: center; } }
+.board-item--align-x-right { .board-item_text, .board-item_input { text-align: right; } }
+
+.board-item--align-y-top { align-items: flex-start; }
+.board-item--align-y-middle { align-items: center; }
+.board-item--align-y-bottom { align-items: flex-end; }
+
+.board-item.is-editing {
+    cursor: text;
+}
+
+.board-item_text.is-empty {
+    color: var(--ColorGray);
+}
+
+.board-item_input {
+    // Höhe setzt fitTextarea(); mehr Text als Platz → im Feld scrollen
+    max-height: 100%;
+    overflow-y: auto;
+    box-sizing: border-box;
+    border: 0;
+    outline: 0;
+    resize: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    line-height: inherit;
+    user-select: text;
+    pointer-events: auto;
+}
+
+// ── Griffe ─────────────────────────────────────────────────────────────────
+
+// Mittig über negative Ränder statt translate(-50%): Prozentwerte beziehen sich
+// auf die ungezoomte Kastengröße und lägen nach dem Gegenskalieren daneben.
+.board-item_handle,
+.board-item_rotate {
+    position: absolute;
+    z-index: 3;
+    padding: 0;
+    border: 1px solid var(--ColorPrimary);
+    background: var(--ColorWhite);
+    touch-action: none;
+    pointer-events: auto;
+}
+
+.board-item_handle--corner {
+    width: 12px;
+    height: 12px;
+    margin: -6px 0 0 -6px;
+    border-radius: 3px;
+}
+
+.board-item_handle--edge {
+    width: 10px;
+    height: 10px;
+    margin: -5px 0 0 -5px;
+    border-radius: 50%;
+}
+
+.board-item_handle--nw { top: 0; left: 0; }
+.board-item_handle--n  { top: 0; left: 50%; }
+.board-item_handle--ne { top: 0; left: 100%; }
+.board-item_handle--e  { top: 50%; left: 100%; }
+.board-item_handle--se { top: 100%; left: 100%; }
+.board-item_handle--s  { top: 100%; left: 50%; }
+.board-item_handle--sw { top: 100%; left: 0; }
+.board-item_handle--w  { top: 50%; left: 0; }
+
+.board-item_rotate {
+    top: 100%;
+    left: 50%;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border-radius: 50%;
+    cursor: grab;
+
+    &:active {
+        cursor: grabbing;
+    }
+}
+
+.board-item_rotate-stalk {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    z-index: 2;
+    transform: translateX(-50%);
+    background: var(--ColorPrimary);
+    pointer-events: none;
+}
+
+// ── Verbindungspunkte ──────────────────────────────────────────────────────
+// Sitzen außerhalb der Form, damit sie nicht mit den Kanten-Griffen kollidieren.
+// Von hier aus zieht man eine Verbindung auf ein anderes Element.
+
+.board-item_connector {
+    position: absolute;
+    z-index: 3;
+    width: 11px;
+    height: 11px;
+    margin: -5.5px 0 0 -5.5px;
+    padding: 0;
+    border: 2px solid var(--ColorWhite);
+    border-radius: 50%;
+    background: var(--ColorPrimary);
+    cursor: crosshair;
+    touch-action: none;
+    pointer-events: auto;
+
+    @include hover {
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--ColorPrimary) 35%, transparent);
+    }
+}
+
+.board-item_connector--n { top: 0; left: 50%; }
+.board-item_connector--e { top: 50%; left: 100%; }
+.board-item_connector--s { top: 100%; left: 50%; }
+.board-item_connector--w { top: 50%; left: 0; }
+
+// Ziel einer gerade gezogenen Verbindung
+.board-item.is-connect-target {
+    outline: 2px dashed var(--ColorPrimary);
+    outline-offset: 3px;
+}

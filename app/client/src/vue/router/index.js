@@ -14,6 +14,11 @@ import PublicProfile from '@views/PublicProfile.vue'
 import MealDetail from '@views/MealDetail.vue'
 import Map from '@views/Map.vue'
 import MapDetail from '@views/MapDetail.vue'
+import Board from '@views/Board.vue'
+import SeatingPlan from '@views/SeatingPlan.vue'
+import TicketBooking from '@views/TicketBooking.vue'
+import TicketPublic from '@views/TicketPublic.vue'
+import TicketAdmin from '@views/TicketAdmin.vue'
 import MapLayerEdit from '@views/MapLayerEdit.vue'
 import Links from '@views/Links.vue'
 import Organizations from '@views/Organizations.vue'
@@ -26,8 +31,7 @@ import Money from '@views/Money.vue'
 import MoneyAccountDetail from '@views/MoneyAccountDetail.vue'
 import MoneyBudgetDetail from '@views/MoneyBudgetDetail.vue'
 import MoneyEntryDetail from '@views/MoneyEntryDetail.vue'
-import Skript from '@views/Skript.vue'
-import SkriptDetail from '@views/SkriptDetail.vue'
+import Text from '@views/Text.vue'
 import OrgFeedback from '@views/OrgFeedback.vue'
 import Photos from '@views/Photos.vue'
 import PhotoSlideshow from '@views/PhotoSlideshow.vue'
@@ -73,6 +77,27 @@ const routes = [
     path: '/events/:segment',
     name: 'EventDetail',
     component: EventDetail,
+    meta: { requiresAuth: false }
+  },
+  {
+    // Plätze buchen — ohne Anmeldung, für öffentliche Events mit offener Vorstellung
+    path: '/events/:segment/tickets',
+    name: 'EventTickets',
+    component: TicketBooking,
+    meta: { requiresAuth: false }
+  },
+  {
+    // Vorstellungen und Buchungen verwalten (TICKETS_MANAGE, prüft die API)
+    path: '/events/:segment/bookings',
+    name: 'EventBookings',
+    component: TicketAdmin,
+    meta: { requiresAuth: true }
+  },
+  {
+    // Ticket aus der Bestätigungsmail — ohne Anmeldung, der Token ist der Schlüssel
+    path: '/tickets/:token',
+    name: 'Ticket',
+    component: TicketPublic,
     meta: { requiresAuth: false }
   },
 
@@ -135,6 +160,20 @@ const routes = [
     name: 'MapDetail',
     component: MapDetail,
     meta: { requiresAuth: true, totem: 'map' }
+  },
+  {
+    path: '/board/:id',
+    name: 'Board',
+    component: Board,
+    meta: { requiresAuth: true, totem: 'map' }
+  },
+  {
+    path: '/seating/:id',
+    name: 'SeatingPlan',
+    component: SeatingPlan,
+    // Nach "Kopieren" geht es auf derselben Route zur Kopie — neu aufbauen statt
+    // den Editor mit dem Zustand des alten Plans weiterzuverwenden
+    meta: { requiresAuth: true, totem: 'map', remountOnParams: true }
   },
   {
     // Räume sind ins Inventar-Totem umgezogen
@@ -203,17 +242,20 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
-    path: '/skript',
-    name: 'Skript',
-    component: Skript,
-    meta: { requiresAuth: true, totem: 'skript' }
+    path: '/text',
+    name: 'Text',
+    component: Text,
+    meta: { requiresAuth: true, totem: 'text' }
   },
   {
-    path: '/skript/:hash',
-    name: 'SkriptDetail',
-    component: SkriptDetail,
-    meta: { requiresAuth: true, totem: 'skript' }
+    path: '/text/:hash',
+    name: 'TextPage',
+    component: Text,
+    meta: { requiresAuth: true, totem: 'text' }
   },
+  // Früheres Skript-Totem: Skripte sind jetzt Text-Seiten mit demselben Hash
+  { path: '/skript', redirect: '/text' },
+  { path: '/skript/:hash', redirect: to => ({ name: 'TextPage', params: { hash: to.params.hash } }) },
   {
     path: '/feedback',
     name: 'OrgFeedback',

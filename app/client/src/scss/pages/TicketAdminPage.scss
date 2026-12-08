@@ -1,0 +1,233 @@
+@use "../base/variables" as *;
+
+// Buchungsverwaltung (views/TicketAdmin.vue)
+.section--TicketAdminPage {
+    .section_content {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .ticket-admin_bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .ticket-admin_warning {
+        margin: 0;
+        padding: 10px 14px;
+        border-radius: var(--BorderRadiusSmall);
+        background: var(--ColorStatusWarningAccent);
+        color: var(--ColorBlack);
+        font-size: 14px;
+    }
+
+    .ticket-admin_hint {
+        margin: 0;
+        color: var(--ColorGray);
+        font-size: 14px;
+    }
+
+    .ticket-admin_shows {
+        display: flex;
+        gap: 8px;
+        margin: 0;
+        padding: 0 0 4px;
+        overflow-x: auto;
+        list-style: none;
+    }
+
+    .ticket-admin_show {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 170px;
+        padding: 10px 12px;
+        border: 2px solid transparent;
+        border-radius: var(--BorderRadiusMedium);
+        background: var(--ColorWhite);
+        box-shadow: var(--BoxShadowLight);
+        color: var(--ColorBlack);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+
+        &.is-active {
+            border-color: var(--ColorPrimary);
+        }
+
+        &.is-past {
+            opacity: 0.6;
+        }
+    }
+
+    .ticket-admin_show-date {
+        font-weight: 700;
+    }
+
+    .ticket-admin_show-title,
+    .ticket-admin_show-stats {
+        color: var(--ColorDarkGray);
+        font-size: 13px;
+    }
+
+    .ticket-admin_show-status {
+        align-self: flex-start;
+        margin-top: 4px;
+        padding: 1px 8px;
+        border-radius: 999px;
+        background: var(--ColorVeryLightGray);
+        color: var(--ColorDarkGray);
+        font-size: 12px;
+        font-weight: 700;
+
+        &.is-open {
+            background: var(--ColorStatusGoodAccent);
+            color: var(--ColorStatusGood);
+        }
+    }
+
+    .ticket-admin_layout {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+        gap: 16px;
+        align-items: start;
+
+        @include media(max-desktop) {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    .ticket-admin_plan-card,
+    .ticket-admin_list-card {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 20px;
+        border-radius: var(--BorderRadiusMedium);
+        background: var(--ColorWhite);
+        box-shadow: var(--BoxShadowLight);
+        min-width: 0;
+
+        h2 {
+            margin: 0;
+        }
+    }
+
+    .ticket-admin_plan-head,
+    .ticket-admin_list-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .ticket-admin_plan-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .ticket-admin_selection {
+        position: sticky;
+        bottom: 90px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        border-radius: var(--BorderRadiusMedium);
+        background: var(--ColorPrimaryLight);
+        color: var(--ColorPrimaryDark);
+        font-weight: 700;
+
+        span {
+            flex: 1;
+        }
+    }
+
+    .ticket-admin_filter {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        color: var(--ColorDarkGray);
+        cursor: pointer;
+    }
+
+    .ticket-admin_search {
+        width: 100%;
+        padding: 9px 12px;
+        border: 1px solid var(--ColorLightGray);
+        border-radius: var(--BorderRadiusSmall);
+        background: var(--ColorWhite);
+        color: var(--ColorBlack);
+        box-sizing: border-box;
+    }
+
+    .ticket-admin_bookings {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-height: 70vh;
+        margin: 0;
+        padding: 0;
+        overflow-y: auto;
+        list-style: none;
+    }
+
+    .ticket-admin_booking {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 2px 8px;
+        width: 100%;
+        padding: 10px 12px;
+        border: 2px solid transparent;
+        border-radius: var(--BorderRadiusSmall);
+        background: var(--ColorVeryLightGray);
+        color: var(--ColorBlack);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+
+        &.is-active {
+            border-color: var(--SeatHighlightBorder);
+        }
+
+        &.is-cancelled {
+            opacity: 0.55;
+
+            .ticket-admin_booking-name {
+                text-decoration: line-through;
+            }
+        }
+    }
+
+    .ticket-admin_booking-name {
+        font-weight: 700;
+    }
+
+    .ticket-admin_booking-code {
+        font-family: ui-monospace, monospace;
+        font-size: 13px;
+        color: var(--ColorGray);
+    }
+
+    .ticket-admin_booking-seats {
+        grid-column: 1 / -1;
+        font-size: 13px;
+        color: var(--ColorDarkGray);
+    }
+
+    .ticket-admin_booking-tag {
+        justify-self: start;
+        padding: 1px 8px;
+        border-radius: 999px;
+        background: var(--SeatManual);
+        color: var(--ColorBlack);
+        font-size: 12px;
+    }
+}

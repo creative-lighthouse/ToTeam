@@ -1,0 +1,143 @@
+@use "../base/variables" as *;
+
+// Ticket-Seite (views/TicketPublic.vue)
+.section--TicketPublicPage {
+    .section_content {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        max-width: var(--WidthNarrow);
+        margin: 0 auto;
+    }
+
+    .ticket-public_success {
+        margin: 0;
+        padding: 12px 16px;
+        border-radius: var(--BorderRadiusMedium);
+        background: var(--ColorStatusGoodAccent);
+        color: var(--ColorBlack);
+    }
+
+    .ticket-public_card {
+        overflow: hidden;
+        border-radius: var(--BorderRadiusMedium);
+        background: var(--ColorWhite);
+        box-shadow: var(--BoxShadowLight);
+
+        &.is-cancelled {
+            opacity: 0.7;
+        }
+    }
+
+    .ticket-public_image {
+        display: block;
+        width: 100%;
+        aspect-ratio: 16 / 7;
+        object-fit: cover;
+    }
+
+    .ticket-public_body {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 20px;
+
+        p {
+            margin: 0;
+        }
+    }
+
+    .ticket-public_org,
+    .ticket-public_address {
+        color: var(--ColorGray);
+        font-size: 14px;
+    }
+
+    .ticket-public_title {
+        margin: 0;
+    }
+
+    .ticket-public_date {
+        font-weight: 700;
+    }
+
+    .ticket-public_cancelled {
+        padding: 8px 12px;
+        border-radius: var(--BorderRadiusSmall);
+        background: var(--ColorStatusBadAccent);
+        color: var(--ColorStatusBad);
+        font-weight: 700;
+    }
+
+    .ticket-public_code-row {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin: 12px 0;
+        padding: 12px 0;
+        border-top: 2px dashed var(--ColorLightGray);
+        border-bottom: 2px dashed var(--ColorLightGray);
+    }
+
+    // Der QR-Code bleibt schwarz auf weiß, auch im Dunkelmodus — sonst lesen
+    // ihn manche Scanner nicht
+    .ticket-public_qr {
+        flex: none;
+        width: 120px;
+        height: 120px;
+        padding: 6px;
+        border-radius: var(--BorderRadiusSmall);
+        background: #fff;
+    }
+
+    .ticket-public_label {
+        color: var(--ColorGray);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+
+    .ticket-public_code {
+        font-family: ui-monospace, monospace;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+    }
+
+    .ticket-public_seats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+
+        li {
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: var(--ColorVeryLightGray);
+            font-weight: 700;
+            font-size: 14px;
+        }
+    }
+
+    .ticket-public_info {
+        margin-top: 8px !important;
+        color: var(--ColorDarkGray);
+        white-space: pre-line;
+    }
+
+    .ticket-public_actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    @media print {
+        .ticket-public_actions,
+        .ticket-public_success {
+            display: none;
+        }
+    }
+}

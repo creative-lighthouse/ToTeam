@@ -1,0 +1,173 @@
+@use "../../base/variables" as *;
+
+// Seitenbaum des Text-Totems (TextTree + TextTreeNode), kompakt wie in Notion
+.text-tree-panel_empty {
+    margin: 0;
+    padding: 0.25rem 0.5rem;
+    opacity: 0.6;
+}
+
+.text-tree-panel_root-drop {
+    margin: 0.5rem 0.25rem 0;
+    padding: 0.4rem;
+    border: 2px dashed var(--ColorLightGray);
+    border-radius: 0.375rem;
+    text-align: center;
+    font-size: 0.75rem;
+    opacity: 0.8;
+
+    &--over {
+        border-color: var(--ColorPrimary);
+        color: var(--ColorPrimary);
+    }
+}
+
+.text-tree {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.text-tree-node {
+    &--dragging > .text-tree-node_row {
+        opacity: 0.4;
+    }
+
+    &--drop-inside > .text-tree-node_row {
+        background: var(--ColorPrimaryLight);
+        box-shadow: inset 0 0 0 2px var(--ColorPrimary);
+    }
+}
+
+.text-tree-node_row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: 1.75rem;
+    padding: 0 0.25rem 0 calc(0.25rem + var(--TextTreeDepth, 0) * 1rem);
+    border-radius: 0.375rem;
+    cursor: pointer;
+    user-select: none;
+    color: var(--ColorBlack);
+
+    &:hover {
+        background: var(--ColorLightGray);
+
+        .text-tree-node_add,
+        .text-tree-node_handle {
+            opacity: 0.6;
+        }
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: -2px;
+    }
+
+    &--active {
+        background: var(--ColorLightGray);
+        font-weight: 600;
+    }
+
+    &--drop-before::before,
+    &--drop-after::after {
+        content: "";
+        position: absolute;
+        left: 0.25rem;
+        right: 0.25rem;
+        height: 2px;
+        background: var(--ColorPrimary);
+        border-radius: 1px;
+    }
+
+    &--drop-before::before {
+        top: -1px;
+    }
+
+    &--drop-after::after {
+        bottom: -1px;
+    }
+}
+
+.text-tree-node_toggle {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.1rem;
+    height: 1.1rem;
+    padding: 0;
+    border: none;
+    border-radius: 0.25rem;
+    background: none;
+    color: inherit;
+    opacity: 0.6;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+
+    &:hover {
+        opacity: 1;
+        background: var(--ColorGray);
+    }
+
+    &--empty {
+        visibility: hidden;
+    }
+}
+
+.text-tree-node[aria-expanded="true"] > .text-tree-node_row .text-tree-node_toggle,
+.text-tree-node_row[aria-expanded="true"] .text-tree-node_toggle {
+    transform: rotate(90deg);
+}
+
+.text-tree-node_icon {
+    flex: 0 0 auto;
+    opacity: 0.75;
+}
+
+.text-tree-node_title {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.text-tree-node_lock {
+    flex: 0 0 auto;
+    opacity: 0.5;
+}
+
+// Griff: nur für Touch nötig (Maus zieht die ganze Zeile), daher nur bei grobem Zeiger sichtbar
+.text-tree-node_handle {
+    display: none;
+    touch-action: none;
+
+    @media (pointer: coarse) {
+        display: inline-flex;
+        opacity: 0.4;
+    }
+}
+
+.text-tree-node_add {
+    flex: 0 0 auto;
+    display: inline-flex;
+    padding: 0.1rem;
+    border: none;
+    border-radius: 0.25rem;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    opacity: 0;
+
+    &:hover,
+    &:focus-visible {
+        opacity: 1 !important;
+        background: var(--ColorGray);
+    }
+
+    @media (pointer: coarse) {
+        opacity: 0.5;
+    }
+}

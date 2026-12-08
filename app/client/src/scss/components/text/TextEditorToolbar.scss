@@ -1,0 +1,60 @@
+@use "../../base/variables" as *;
+
+.text-editor-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.3rem;
+    background: var(--ColorWhite);
+    border: 1px solid var(--ColorLightGray);
+    border-radius: 0.5rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.text-editor-toolbar_btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.9rem;
+    height: 1.9rem;
+    padding: 0 0.35rem;
+    border: none;
+    border-radius: 0.35rem;
+    background: none;
+    color: var(--ColorBlack);
+    cursor: pointer;
+
+    &:hover {
+        background: var(--ColorVeryLightGray);
+    }
+
+    &--active {
+        background: var(--ColorPrimary);
+        color: var(--ColorWhite);
+
+        &:hover {
+            background: var(--ColorPrimaryDark);
+        }
+    }
+
+    &--text {
+        font-size: 0.8rem;
+    }
+}
+
+.text-editor-toolbar_select {
+    height: 1.9rem;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: 0.35rem;
+    background: var(--ColorWhite);
+    color: var(--ColorBlack);
+    padding: 0 0.3rem;
+}
+
+.text-editor-toolbar_sep {
+    width: 1px;
+    align-self: stretch;
+    margin: 0.2rem 0.25rem;
+    background: var(--ColorLightGray);
+}

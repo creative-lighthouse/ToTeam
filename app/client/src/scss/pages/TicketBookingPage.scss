@@ -1,0 +1,202 @@
+@use "../base/variables" as *;
+
+// Öffentliche Buchungsseite (views/TicketBooking.vue)
+.section--TicketBookingPage {
+    .section_content {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        max-width: var(--WidthMedium);
+        margin: 0 auto;
+    }
+
+    .ticket-booking_head {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+
+    .ticket-booking_org,
+    .ticket-booking_address {
+        margin: 0;
+        color: var(--ColorGray);
+        font-size: 14px;
+    }
+
+    .ticket-booking_title {
+        margin: 0;
+    }
+
+    .ticket-booking_step {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 20px;
+        border-radius: var(--BorderRadiusMedium);
+        background: var(--ColorWhite);
+        box-shadow: var(--BoxShadowLight);
+
+        h2 {
+            margin: 0;
+        }
+    }
+
+    .ticket-booking_shows {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .ticket-booking_show {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        width: 100%;
+        height: 100%;
+        padding: 10px 12px;
+        border: 2px solid var(--ColorLightGray);
+        border-radius: var(--BorderRadiusSmall);
+        background: var(--ColorWhite);
+        color: var(--ColorBlack);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+
+        &.is-active {
+            border-color: var(--ColorPrimary);
+            background: var(--ColorPrimaryLight);
+        }
+
+        &.is-sold-out {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+    }
+
+    .ticket-booking_show-date {
+        font-weight: 700;
+    }
+
+    .ticket-booking_show-title,
+    .ticket-booking_show-free {
+        font-size: 13px;
+        color: var(--ColorDarkGray);
+    }
+
+    .ticket-booking_info {
+        margin: 0;
+        padding: 10px 12px;
+        border-radius: var(--BorderRadiusSmall);
+        background: var(--ColorVeryLightGray);
+        white-space: pre-line;
+    }
+
+    .ticket-booking_hint {
+        margin: 0;
+        color: var(--ColorGray);
+        font-size: 14px;
+    }
+
+    .ticket-booking_selected {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+
+        li {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 6px 4px 12px;
+            border-radius: 999px;
+            background: var(--ColorPrimaryLight);
+            color: var(--ColorPrimaryDark);
+            font-weight: 700;
+            font-size: 14px;
+        }
+    }
+
+    .ticket-booking_remove {
+        display: grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        color: inherit;
+        font-size: 12px;
+        cursor: pointer;
+
+        @include hover {
+            background: var(--ColorWhite);
+        }
+    }
+
+    // Honigtopf: aus dem Bild, aber nicht display:none (manche Bots prüfen das)
+    .ticket-booking_hp {
+        position: absolute;
+        left: -9999px;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+
+    .ticket-booking_privacy {
+        margin: 0;
+        color: var(--ColorGray);
+        font-size: 13px;
+    }
+}
+
+// Legende — auch in der Buchungsverwaltung (TicketAdmin.vue)
+.ticket-booking_legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+    color: var(--ColorDarkGray);
+
+    li {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+}
+
+.ticket-booking_swatch {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 1.5px solid;
+    border-radius: 50%;
+}
+
+.ticket-booking_swatch--free {
+    border-color: var(--SeatFreeBorder);
+    background: var(--SeatFree);
+}
+
+.ticket-booking_swatch--selected {
+    border-color: var(--ColorPrimaryDark);
+    background: var(--ColorPrimary);
+}
+
+.ticket-booking_swatch--taken {
+    border-color: var(--SeatTakenBorder);
+    background: var(--SeatTaken);
+}
+
+.ticket-booking_swatch--manual {
+    border-color: var(--SeatManualBorder);
+    background: var(--SeatManual);
+}

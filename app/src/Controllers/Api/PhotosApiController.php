@@ -9,8 +9,8 @@ use App\Photos\PhotoStorageConfig;
 use App\Photos\PhotoTag;
 use App\Maps\MapPOI;
 use App\Rooms\Room;
-use App\Skript\Script;
 use App\Skript\ScriptRole;
+use App\Text\TextPage;
 use App\Teams\Organization;
 use App\Teams\OrganizationMembership;
 use App\Teams\OrgEvent;
@@ -419,7 +419,7 @@ class PhotosApiController extends ApiController
 
     private function formatCharacter(ScriptRole $role): array
     {
-        $script = $role->Script();
+        $script = $role->Page();
         return [
             'ID'     => $role->ID,
             'Title'  => $role->Title,
@@ -441,8 +441,8 @@ class PhotosApiController extends ApiController
     /** @return int[] Skript-Rollen aus Skripten der Organisation */
     private function orgCharacterIDs(int $orgID): array
     {
-        $scriptIDs = Script::get()->filter('OrganizationID', $orgID)->column('ID');
-        return $scriptIDs ? array_map('intval', ScriptRole::get()->filter('ScriptID', $scriptIDs)->column('ID')) : [];
+        $scriptIDs = TextPage::live()->filter(['OrganizationID' => $orgID, 'Type' => 'script'])->column('ID');
+        return $scriptIDs ? array_map('intval', ScriptRole::get()->filter('PageID', $scriptIDs)->column('ID')) : [];
     }
 
     /** IDs aus der Eingabe auf die erlaubten beschränken */

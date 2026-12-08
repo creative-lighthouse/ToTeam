@@ -1,0 +1,314 @@
+import { defineStore } from 'pinia'
+import { ref, computed } from 'vue'
+import { apiGet, apiPost, apiPut, apiDelete, apiPostForm } from '@utils/api'
+
+/**
+ * Text-Totem: Seitenbaum der gewählten Organisation und die geöffnete Seite.
+ * Seiten werden über `/text` (Baum), `/text/page?hash=` (Seite) usw. geladen —
+ * siehe App\Controllers\Api\TextApiController. Nichts davon wird gecacht: Seiten
+ * ändern sich oft und mehrere Leute arbeiten gleichzeitig daran.
+ */
+export const useTextStore = defineStore('text', () => {
+  const organizations = ref([])
+  const organizationId = ref(null)
+  const pages = ref([]) // flach: { ID, Hash, Title, Icon, Type, ParentID, SortOrder, Restricted }
+  const roles = ref([]) // OrgRoles der Organisation (Sichtbarkeit)
+  const types = ref([]) // { Key, Label, Icon }
+  const loading = ref(false)
+  const currentPage = ref(null)
+
+  const organization = computed(() => organizations.value.find(o => o.ID === organizationId.value) ?? null)
+  const byId = computed(() => new Map(pages.value.map(p => [p.ID, p])))
+
+  function childrenOf(parentId) {
+    return pages.value
+      .filter(p => (p.ParentID || 0) === (parentId || 0))
+      .sort((a, b) => a.SortOrder - b.SortOrder || a.ID - b.ID)
+  }
+
+  const rootPages = computed(() => childrenOf(0))
+
+  function descendantIds(id) {
+    const result = new Set()
+    const queue = [id]
+    while (queue.length) {
+      const current = queue.shift()
+      for (const child of childrenOf(current)) {
+        if (!result.has(child.ID)) {
+          result.add(child.ID)
+          queue.push(child.ID)
+        }
+      }
+    }
+    return result
+  }
+
+  /** IDs von der Wurzel bis zur Seite (für das Aufklappen im Baum) */
+  function ancestorIds(id) {
+    const result = []
+    let current = byId.value.get(id)
+    const seen = new Set()
+    while (current?.ParentID && !seen.has(current.ParentID)) {
+      seen.add(current.ParentID)
+      result.unshift(current.ParentID)
+      current = byId.value.get(current.ParentID)
+    }
+    return result
+  }
+
+  async function fetchIndex(orgId = null) {
+    loading.value = pages.value.length === 0
+    try {
+      const query = orgId ? `?organization=${orgId}` : ''
+      const response = await apiGet(`/text${query}`, false)
+      organizations.value = response.organizations || []
+      organizationId.value = response.organization ?? null
+      pages.value = response.pages || []
+      roles.value = response.roles || []
+      types.value = response.types || []
+      return response
+    } finally {
+      loading.value = false
+    }
+  }
+
+  /** Lädt eine Seite per Hash; wechselt bei Bedarf die Organisation des Baums */
+  async function fetchPage(hash) {
+    const response = await apiGet(`/text/page?hash=${encodeURIComponent(hash)}`, false)
+    if (!response?.page) {
+      currentPage.value = null
+      return response
+    }
+    currentPage.value = response.page
+    // Baum neu laden bei anderer Organisation — oder wenn die Seite (bzw. ihre
+    // Eltern) noch fehlen, z.B. ein Protokoll, das gerade im Kalender angelegt wurde
+    const missing = [response.page.ID, ...(response.page.Breadcrumbs || []).map(c => c.ID)].some(id => !byId.value.has(id))
+    if (response.page.Organization?.ID !== organizationId.value || missing) {
+      await fetchIndex(response.page.Organization.ID)
+    }
+    return response
+  }
+
+  function syncTreeEntry(page) {
+    const entry = byId.value.get(page.ID)
+    if (entry) {
+      Object.assign(entry, { Title: page.Title, Icon: page.Icon, Type: page.Type, Hash: page.Hash })
+    }
+  }
+
+  async function createPage(data) {
+    const response = await apiPost('/text/store', { OrganizationID: organizationId.value, ...data })
+    if (response.success && response.data?.page) {
+      const page = response.data.page
+      pages.value.push({
+        ID: page.ID,
+        Hash: page.Hash,
+        Title: page.Title,
+        Icon: page.Icon,
+        Type: page.Type,
+        ParentID: page.ParentID,
+        SortOrder: Number.MAX_SAFE_INTEGER,
+        Restricted: false,
+      })
+    }
+    return response
+  }
+
+  /**
+   * Speichert Titel/Icon/Inhalt. Antwortet die API mit 409 (jemand anderes hat
+   * inzwischen gespeichert), kommt `{ conflict: true, page }` zurück.
+   */
+  async function savePage(id, data) {
+    const response = await apiPut(`/text/update/${id}`, data)
+    if (response.success && response.data?.page) {
+      syncTreeEntry(response.data.page)
+      if (currentPage.value?.ID === id) {
+        // Inhalt nicht überschreiben: der Editor ist schon weiter (Autosave läuft weiter)
+        const { Content, ...rest } = response.data.page
+        Object.assign(currentPage.value, rest)
+      }
+    }
+    return response
+  }
+
+  async function movePage(id, parentId, orderedIds) {
+    const response = await apiPost(`/text/move/${id}`, { ParentID: parentId || 0, OrderedIDs: orderedIds })
+    if (response.success && response.data?.pages) {
+      pages.value = response.data.pages
+    }
+    return response
+  }
+
+  /** Seitentyp wechseln (Dokument ⇄ Skript); ersetzt die geöffnete Seite samt Inhalt */
+  async function convertPage(id, type) {
+    const response = await apiPost(`/text/convert/${id}`, { Type: type })
+    if (response.success && response.data?.page) {
+      syncTreeEntry(response.data.page)
+      if (currentPage.value?.ID === id) currentPage.value = response.data.page
+    }
+    return response
+  }
+
+  async function setVisibility(id, roleIds) {
+    const response = await apiPut(`/text/visibility/${id}`, { RoleIDs: roleIds })
+    if (response.success && response.data?.page) {
+      const entry = byId.value.get(id)
+      if (entry) entry.Restricted = roleIds.length > 0
+      if (currentPage.value?.ID === id) {
+        currentPage.value.VisibleForRoleIDs = response.data.page.VisibleForRoleIDs
+      }
+    }
+    return response
+  }
+
+  async function trashPage(id) {
+    const response = await apiDelete(`/text/remove/${id}`)
+    if (response.success) {
+      const gone = descendantIds(id)
+      gone.add(id)
+      pages.value = pages.value.filter(p => !gone.has(p.ID))
+    }
+    return response
+  }
+
+  function fetchTrash() {
+    return apiGet(`/text/trash/${organizationId.value}`, false)
+  }
+
+  async function restorePage(id) {
+    const response = await apiPost(`/text/restore/${id}`, {})
+    if (response.success) await fetchIndex(organizationId.value)
+    return response
+  }
+
+  function purgePage(id) {
+    return apiDelete(`/text/purge/${id}`)
+  }
+
+  function fetchVersions(id) {
+    return apiGet(`/text/versions/${id}`, false)
+  }
+
+  function fetchVersion(versionId) {
+    return apiGet(`/text/version/${versionId}`, false)
+  }
+
+  function restoreVersion(versionId) {
+    return apiPost(`/text/restoreVersion/${versionId}`, {})
+  }
+
+  function search(q, orgId = null) {
+    const params = new URLSearchParams({ q })
+    if (orgId) params.set('organization', orgId)
+    return apiGet(`/text/search?${params}`, false)
+  }
+
+  /** Datei importieren (CSV, Markdown, JSON, ZIP) als Seiten unter parentId; lädt danach den Baum */
+  async function importFile(file, parentId = 0) {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('OrganizationID', organizationId.value)
+    form.append('ParentID', parentId || 0)
+    const response = await apiPostForm('/text/import', form)
+    if (response?.success) await fetchIndex(organizationId.value)
+    return response
+  }
+
+  /** Bild hochladen; 409 mit `needsStorage`, wenn die Organisation keinen Bunny-Speicher hat */
+  async function uploadImage(pageId, file) {
+    const form = new FormData()
+    form.append('file', file)
+    const response = await apiPostForm(`/text/image/${pageId}`, form)
+    if (response.success && response.data?.image && currentPage.value?.ID === pageId) {
+      const image = response.data.image
+      currentPage.value.Images = { ...currentPage.value.Images, [image.id]: image }
+    }
+    return response
+  }
+
+  async function refreshImages(pageId) {
+    const response = await apiGet(`/text/images/${pageId}`, false)
+    if (response?.images && currentPage.value?.ID === pageId) {
+      currentPage.value.Images = response.images
+    }
+    return response
+  }
+
+  // ── Protokolle ──────────────────────────────────────────────────────
+
+  function applyPage(response) {
+    if (response.success && response.data?.page && currentPage.value?.ID === response.data.page.ID) {
+      // Inhalt nicht anfassen (der Editor ist evtl. weiter), nur Typ-Daten/Metadaten
+      const { Content, ...rest } = response.data.page
+      Object.assign(currentPage.value, rest)
+    }
+    return response
+  }
+
+  function fetchProtocolAppointments(pageId, q = '') {
+    return apiGet(`/text/protocolAppointments/${pageId}${q ? `?q=${encodeURIComponent(q)}` : ''}`, false)
+  }
+
+  /** data: { AppointmentID?, ProtocolDate? } */
+  async function saveProtocol(pageId, data) {
+    return applyPage(await apiPut(`/text/protocol/${pageId}`, data))
+  }
+
+  /** "Aus Zusagen übernehmen" — überschreibt die Anwesenheit */
+  async function syncProtocol(pageId) {
+    return applyPage(await apiPost(`/text/protocolSync/${pageId}`, {}))
+  }
+
+  async function setAttendee(pageId, memberId, present) {
+    return applyPage(await apiPut(`/text/protocolAttendee/${pageId}`, { MemberID: memberId, Present: present }))
+  }
+
+  /** Für den Termin-Dialog: { protocols, organizations } */
+  function fetchAppointmentProtocols(appointmentId) {
+    return apiGet(`/text/appointmentProtocols/${appointmentId}`, false)
+  }
+
+  function createAppointmentProtocol(appointmentId, organizationId = null) {
+    return apiPost(`/text/appointmentProtocol/${appointmentId}`, organizationId ? { OrganizationID: organizationId } : {})
+  }
+
+  return {
+    fetchProtocolAppointments,
+    saveProtocol,
+    syncProtocol,
+    setAttendee,
+    fetchAppointmentProtocols,
+    createAppointmentProtocol,
+    organizations,
+    organizationId,
+    organization,
+    pages,
+    roles,
+    types,
+    loading,
+    currentPage,
+    byId,
+    rootPages,
+    childrenOf,
+    descendantIds,
+    ancestorIds,
+    fetchIndex,
+    fetchPage,
+    createPage,
+    savePage,
+    movePage,
+    convertPage,
+    setVisibility,
+    trashPage,
+    fetchTrash,
+    restorePage,
+    purgePage,
+    fetchVersions,
+    fetchVersion,
+    restoreVersion,
+    search,
+    uploadImage,
+    importFile,
+    refreshImages,
+  }
+})

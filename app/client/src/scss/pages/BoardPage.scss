@@ -1,0 +1,187 @@
+@use "../base/variables" as *;
+
+// Das Board nutzt die volle Höhe unter der App-Kopfzeile und läuft bewusst
+// hinter dem schwebenden Menüband durch — das ist eine abgerundete Leiste mit
+// Luft drumherum, die Zeichenfläche wirkt dadurch größer statt abgeschnitten.
+//
+// Höhe statt `bottom`: `body .area_content .section:last-of-type` setzt
+// margin-bottom: 100px und ist spezifischer als diese Regel. Bei einem festen
+// Kasten mit top + bottom würde dieser Rand die Höhe kürzen — mit gesetzter
+// Höhe wird `bottom` (und damit der Rand) schlicht ignoriert.
+.area_content .section.section--BoardView {
+    position: fixed;
+    top: var(--AppHeaderHeight);
+    right: 0;
+    left: 0;
+    height: calc(100dvh - var(--AppHeaderHeight));
+    max-width: var(--WidthFull);
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    background: var(--ColorWhite);
+
+    .board-view_toolbar {
+        position: absolute;
+        z-index: 3;
+        inset: 0 0 auto;
+        min-height: 60px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 16px;
+        background: var(--ColorWhite);
+        box-shadow: var(--BoxShadowLight);
+    }
+
+    .board-view_title {
+        flex: 1;
+        min-width: 100px;
+
+        input {
+            width: 100%;
+            padding: 6px 8px;
+            border: 1px solid transparent;
+            border-radius: var(--BorderRadiusSmall);
+            background: transparent;
+            color: var(--ColorBlack);
+            font-size: 18px;
+            font-weight: 700;
+
+            &:focus {
+                border-color: var(--ColorPrimary);
+                outline: none;
+            }
+        }
+
+        strong {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    }
+
+    .board-view_actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .board-view_message {
+        position: absolute;
+        inset: 60px 0 0;
+        display: grid;
+        place-content: center;
+        gap: 12px;
+        text-align: center;
+    }
+
+    .board-view_message--error {
+        color: var(--ColorPrimary);
+    }
+
+    .board-viewport {
+        position: absolute;
+        inset: 60px 0 0;
+        // Punktraster: Größe und Ursprung setzt Board.vue, damit es beim
+        // Navigieren mitläuft und die Einrastpunkte dort liegen, wo sie aussehen
+        background-position: 0 0;
+        overflow: hidden;
+        touch-action: none;
+        background-color: var(--ColorWhite);
+        background-image: radial-gradient(var(--ColorLightGray) 1px, transparent 1px);
+        cursor: grab;
+        user-select: none;
+    }
+
+    .board-viewport.is-panning {
+        cursor: grabbing;
+    }
+
+    .board-viewport.is-connecting {
+        cursor: crosshair;
+    }
+
+    // Bilddateien werden über die Zeichenfläche gezogen: die ganze Fläche
+    // leicht blau tönen. Als Überlagerung ohne Zeigerereignisse, damit das
+    // Ablegen weiter bei der Zeichenfläche ankommt.
+    .board-viewport.is-file-over::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        background: color-mix(in srgb, var(--ColorPrimary) 12%, transparent);
+        pointer-events: none;
+    }
+
+    .board-view_drop-hint,
+    .board-view_notice {
+        position: absolute;
+        z-index: 4;
+        left: 50%;
+        transform: translateX(-50%);
+        margin: 0;
+        padding: 8px 16px;
+        border-radius: 999px;
+        box-shadow: var(--BoxShadowLight);
+        font-size: 14px;
+        pointer-events: none;
+    }
+
+    .board-view_drop-hint {
+        top: 16px;
+        background: var(--ColorPrimary);
+        color: var(--ColorWhite);
+        font-weight: 700;
+    }
+
+    .board-view_notice {
+        bottom: 110px;
+        max-width: min(90%, var(--WidthMedium));
+        background: var(--ColorWhite);
+        color: var(--ColorBlack);
+        text-align: center;
+    }
+
+    // Vorschau der gerade gezogenen Verbindung — im Bildschirmraum, damit sie
+    // nicht mit der Bühne skaliert
+    .board-connect-preview {
+        position: absolute;
+        z-index: 2;
+        inset: 0;
+        overflow: visible;
+        pointer-events: none;
+
+        path {
+            fill: none;
+            stroke: var(--ColorPrimary);
+            stroke-width: 2;
+            stroke-dasharray: 6 4;
+        }
+    }
+
+    .board-stage {
+        position: absolute;
+        top: 0;
+        left: 0;
+        transform-origin: 0 0;
+        will-change: transform;
+    }
+
+    // Auf dem Desktop legt die Elemente-Leiste (BoardSidebar) Elemente an. Sie
+    // schwebt über der Zeichenfläche, die deshalb bis an den linken Rand reicht.
+    @include media(desktop) {
+        .board-view_add {
+            display: none;
+        }
+    }
+
+    // Seit dem Wegfall des Zurück-Knopfs passen Titel und "+ Karte" auch auf
+    // schmalen Geräten in eine Zeile — die Leiste bleibt einzeilig
+    @include media(max-medium) {
+        .board-view_toolbar {
+            gap: 8px;
+            padding: 8px;
+        }
+    }
+}

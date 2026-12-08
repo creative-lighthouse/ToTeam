@@ -1,0 +1,216 @@
+@use "../../base/variables" as *;
+
+// Modals des Text-Totems (Sichtbarkeit, Versionen, Papierkorb)
+.text-visibility-modal_note {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.4rem;
+    background: var(--ColorStatusWarningAccent);
+}
+
+.text-visibility-modal_option {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    padding: 0.5rem 0;
+    cursor: pointer;
+
+    span {
+        display: flex;
+        flex-direction: column;
+    }
+
+    small {
+        opacity: 0.7;
+    }
+}
+
+.text-visibility-modal_roles {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding-left: 1.8rem;
+}
+
+.text-visibility-modal_role {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.text-versions-modal {
+    width: min(64rem, 95vw);
+}
+
+.text-versions-modal_layout {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    gap: 1rem;
+    min-height: 50vh;
+
+    @include media(max-medium) {
+        grid-template-columns: 1fr;
+    }
+}
+
+.text-versions-modal_list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 60vh;
+    overflow-y: auto;
+    border-right: 1px solid var(--ColorVeryLightGray);
+}
+
+.text-versions-modal_item {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 0.4rem 0.6rem;
+    border: none;
+    border-radius: 0.4rem;
+    background: none;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover,
+    &--active {
+        background: var(--ColorVeryLightGray);
+    }
+}
+
+.text-versions-modal_date {
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.text-versions-modal_author {
+    font-size: 0.8rem;
+    opacity: 0.7;
+}
+
+.text-versions-modal_preview {
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
+.text-versions-modal_title {
+    margin-top: 0;
+}
+
+.text-versions-modal_empty,
+.text-trash-modal_empty {
+    opacity: 0.6;
+}
+
+.text-trash-modal_note {
+    font-size: 0.9rem;
+    opacity: 0.8;
+}
+
+.text-trash-modal_list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.text-trash-modal_item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--ColorVeryLightGray);
+}
+
+.text-trash-modal_icon {
+    font-size: 1.3rem;
+}
+
+.text-trash-modal_info {
+    flex: 1;
+    min-width: 12rem;
+    display: flex;
+    flex-direction: column;
+
+    small {
+        opacity: 0.7;
+    }
+}
+
+.text-trash-modal_actions {
+    display: flex;
+    gap: 0.4rem;
+}
+
+.text-import-modal_body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    text-align: left;
+}
+
+.text-import-modal_target,
+.text-import-modal_done {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    font-weight: 600;
+}
+
+.text-import-modal_drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1.5rem 1rem;
+    border: 2px dashed var(--ColorLightGray);
+    border-radius: 0.6rem;
+    text-align: center;
+    cursor: pointer;
+    opacity: 0.85;
+
+    &:hover,
+    &.is-over {
+        border-color: var(--ColorPrimary);
+        opacity: 1;
+    }
+
+    &.has-file {
+        border-style: solid;
+    }
+}
+
+.text-import-modal_formats,
+.text-import-modal_warnings {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+
+    li {
+        display: block;
+
+        svg {
+            vertical-align: -2px;
+            margin-right: 0.3rem;
+        }
+    }
+}
+
+.text-import-modal_warnings li {
+    color: var(--ColorStatusBad);
+}
+
+.text-import-modal_hint {
+    margin: 0;
+    font-size: 0.8rem;
+    opacity: 0.7;
+}

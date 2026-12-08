@@ -2,10 +2,15 @@
 
 namespace App\Controllers\Api;
 
+use App\Maps\BoardImage;
+use App\Maps\BoardPresence;
 use App\Maps\Map;
 use App\Maps\MapTilesSettings;
 use App\Maps\MapLayer;
 use App\Maps\MapPOI;
+use App\Maps\SeatingPlanContent;
+use App\Tickets\TicketBookingSeat;
+use App\Photos\PhotoStorageConfig;
 use App\Inventory\InventoryItem;
 use App\Inventory\InventoryRental;
 use App\Rooms\Room;
@@ -19,6 +24,7 @@ use SilverStripe\Assets\Upload;
 use SilverStripe\Assets\Upload_Validator;
 use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Control\HTTPResponse;
+use SilverStripe\ORM\FieldType\DBDatetime;
 use SilverStripe\Security\Member;
 
 /**
@@ -36,6 +42,13 @@ class MapsApiController extends ApiController
         'index',
         'view',
         'managedorgs',
+        'createboard',
+        'saveboard',
+        'createseating',
+        'saveseating',
+        'boardsync',
+        'boardimage',
+        'boardimages',
         'createmap',
         'updatemap',
         'deletemap',
@@ -74,6 +87,14 @@ class MapsApiController extends ApiController
                     break;
                 }
             }
+            if (!$canManageAny) {
+                foreach (OrgEvent::get()->filter('OrganizationID', $organizationIDs ?: [0]) as $event) {
+                    if ($this->canManageEventPlans($event, $member)) {
+                        $canManageAny = true;
+                        break;
+                    }
+                }
+            }
 
             if (empty($organizationIDs)) {
                 return $this->jsonResponse(['maps' => [], 'eventPlans' => [], 'canManageAny' => $canManageAny]);
@@ -84,19 +105,21 @@ class MapsApiController extends ApiController
                 ->filter(['Active' => true, 'ParentID' => $organizationIDs, 'EventID' => 0])
                 ->sort('Created', 'DESC');
 
+            $activeByBoard = $this->activeBoardMembers($organizationIDs);
             $mapsData = [];
             foreach ($maps as $map) {
                 $org = $map->Parent();
                 $mapsData[] = [
                     'id'                  => $map->ID,
                     'title'               => $map->Title,
+                    'type'                => $map->apiType(),
                     'shortText'           => $map->ShortText,
                     'thumbnailUrl'        => $map->BackgroundImage()->exists()
                         ? $map->BackgroundImage()->FillMax(400, 300)->getURL()
                         : null,
                     'organizationTitle'   => $org->exists() ? $org->Title : null,
                     'organizationLogoUrl' => $org->exists() ? $org->RenderLogo(80) : null,
-                ];
+                ] + $this->overviewDetails($map, $activeByBoard);
             }
 
             return $this->jsonResponse([
@@ -130,6 +153,10 @@ class MapsApiController extends ApiController
             }
 
             $data = $this->formatMap($map) + ['canEdit' => $this->canManageMap($map, $member)];
+            if (!$map->isSitePlan()) {
+                $data['boardImages'] = BoardImage::urlsForBoard($map);
+                $data['imageStorage'] = $this->imageStorageInfo($map, $member);
+            }
 
             // Umgebungskarte hinter dem Plan (MapDetail.vue) — nur mit echten Eckkoordinaten,
             // vorhandenen Kartendaten und wenn der Plan im heruntergeladenen Bereich liegt
@@ -155,10 +182,12 @@ class MapsApiController extends ApiController
                     'Title'      => $event->Title,
                     'URLSegment' => $event->URLSegment,
                 ];
-                $data['eventPlans'] = array_map(
-                    fn (Map $plan) => ['ID' => $plan->ID, 'Title' => $plan->Title],
-                    $event->SitePlans()->sort('Title', 'ASC')->toArray()
-                );
+                $data['eventPlans'] = [];
+                foreach ($event->SitePlans()->sort('Title', 'ASC') as $plan) {
+                    if ($plan->isSitePlan()) {
+                        $data['eventPlans'][] = ['ID' => $plan->ID, 'Title' => $plan->Title];
+                    }
+                }
                 $data['items'] = $this->eventItems($event);
             }
 
@@ -181,6 +210,7 @@ class MapsApiController extends ApiController
         ]);
         $entries = [];
         $eventData = [];
+        $activeByBoard = $this->activeBoardMembers($organizationIDs);
         foreach ($maps as $map) {
             $event = $map->Event();
             if (!isset($eventData[$event->ID])) {
@@ -207,14 +237,230 @@ class MapsApiController extends ApiController
             $entries[] = [
                 'mapId'        => $map->ID,
                 'title'        => $map->Title,
+                'type'         => $map->apiType(),
                 'thumbnailUrl' => $map->BackgroundImage()->exists()
                     ? $map->BackgroundImage()->FillMax(400, 300)->getURL()
                     : null,
                 'placedCount'  => $placed,
                 'event'        => $eventData[$event->ID],
-            ];
+            ] + $this->overviewDetails($map, $activeByBoard);
         }
         return $entries;
+    }
+
+    /** Höchstzahl Elemente/Verbindungen in der Vorschau einer Board-Kachel */
+    private const PREVIEW_MAX_ITEMS = 150;
+    private const PREVIEW_MAX_CONNECTIONS = 200;
+
+    /**
+     * Typspezifische Angaben für die Kachel in der Übersicht: Lagepläne zählen
+     * Ebenen und Marker, Boards liefern eine verkleinerte Vorschau (nur die
+     * Geometrie, ohne Text), die Anzahl der Elemente, die letzte Änderung und
+     * wer gerade daran arbeitet.
+     *
+     * @param array<int, array<int, array>> $activeByBoard aus activeBoardMembers()
+     */
+    private function overviewDetails(Map $map, array $activeByBoard): array
+    {
+        if ($map->isSeating()) {
+            return [
+                'seatCount' => SeatingPlanContent::seatCount($map),
+                'showCount' => (int) $map->TicketShows()->count(),
+                'editedAt'  => $map->LastEdited ? date('c', strtotime($map->LastEdited)) : null,
+                'seatingPreview' => SeatingPlanContent::preview($map),
+            ];
+        }
+        if ($map->Type !== 'board') {
+            $layerIDs = $map->MapLayers()->column('ID');
+            return [
+                'layerCount'  => count($layerIDs),
+                'markerCount' => $layerIDs ? MapPOI::get()->filter('ParentID', $layerIDs)->count() : 0,
+            ];
+        }
+
+        $content = $this->decodeBoardContent($map);
+        $keys = ['id', 'type', 'x', 'y', 'width', 'height', 'color', 'radius', 'borderWidth', 'borderStyle', 'borderColor', 'rotation'];
+        $items = [];
+        foreach (array_slice($content['items'], 0, self::PREVIEW_MAX_ITEMS) as $item) {
+            if (is_array($item)) {
+                // Statt des Texts nur, ob es welchen gibt — die Kachel deutet ihn als Zeilen an
+                $items[] = array_intersect_key($item, array_flip($keys))
+                    + ['hasText' => trim((string) ($item['text'] ?? '')) !== ''];
+            }
+        }
+
+        return [
+            'itemCount'     => count($content['items']),
+            'editedAt'      => $map->LastEdited ? date('c', strtotime($map->LastEdited)) : null,
+            'activeMembers' => $activeByBoard[$map->ID] ?? [],
+            'preview'       => [
+                'items'       => $items,
+                'connections' => array_values(array_filter(
+                    array_slice($content['connections'], 0, self::PREVIEW_MAX_CONNECTIONS),
+                    'is_array'
+                )),
+            ],
+        ];
+    }
+
+    /**
+     * Wer gerade an welchem Board der Organisationen ist (BoardPresence, siehe
+     * boardsync) — in einer Abfrage für alle Kacheln der Übersicht.
+     *
+     * @return array<int, array<int, array{memberId: int, name: string, avatarUrl: ?string}>>
+     */
+    private function activeBoardMembers(array $organizationIDs): array
+    {
+        $boardIDs = Map::get()->filter([
+            'Type'     => 'board',
+            'ParentID' => $organizationIDs ?: [0],
+        ])->column('ID');
+        if (!$boardIDs) {
+            return [];
+        }
+
+        $byBoard = [];
+        $active = BoardPresence::get()->filter([
+            'MapID'                => $boardIDs,
+            'LastSeen:GreaterThan' => BoardPresence::thresholdFor(BoardPresence::ACTIVE_SECONDS),
+        ]);
+        foreach ($active as $entry) {
+            $member = $entry->Member();
+            if (!$member || !$member->exists()) {
+                continue;
+            }
+            $byBoard[$entry->MapID][] = [
+                'memberId'  => (int) $member->ID,
+                'name'      => $member->getDisplayName(),
+                'avatarUrl' => $member->hasMethod('RenderProfileImage') ? $member->RenderProfileImage() : null,
+            ];
+        }
+        return $byBoard;
+    }
+
+    /**
+     * Ob Bilder auf diesem Board möglich sind: Sie liegen im Bunny-Speicher der
+     * Organisation (derselbe wie für das Foto-Totem). Fehlt er, zeigt das Board
+     * einen Hinweis — und wer die Organisation verwalten darf, kann ihn dort einrichten.
+     */
+    private function imageStorageInfo(Map $board, Member $member): array
+    {
+        $org = $board->Parent();
+        $config = PhotoStorageConfig::forOrganization((int) $board->ParentID);
+        return [
+            'configured'        => $config && $config->isComplete(),
+            'canManage'         => $org->exists() && $member->hasOrgPermission($org, OrgPermissions::ORG_MANAGE_SETTINGS),
+            'organizationId'    => (int) $board->ParentID,
+            'organizationTitle' => $org->exists() ? $org->Title : null,
+        ];
+    }
+
+    /**
+     * POST /api/v1/maps/boardimage/$ID (multipart: file) — ein Bild für das Board
+     * in den Bunny-Speicher der Organisation hochladen. Das Element dazu legt der
+     * Client an und speichert es wie jedes andere mit `saveboard` (`imageId`).
+     * Dasselbe Bild auf demselben Board wird nur einmal gespeichert.
+     */
+    public function boardimage(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $board = Map::get()->byID((int) $request->param('ID'));
+        if (!$board || !$board->exists() || $board->isSitePlan()) {
+            return $this->errorResponse('Board nicht gefunden', 404);
+        }
+        if (!$this->canManageMap($board, $member)) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+        $config = PhotoStorageConfig::forOrganization((int) $board->ParentID);
+        if (!$config || !$config->isComplete()) {
+            return $this->jsonResponse([
+                'success'      => false,
+                'needsStorage' => true,
+                'error'        => 'Für diese Organisation ist noch kein Bunny-Speicher eingerichtet.',
+            ], 409);
+        }
+
+        $file = $_FILES['file'] ?? null;
+        if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
+            return $this->errorResponse('Datei fehlt oder ist zu groß', 400);
+        }
+        if ($file['size'] > self::BOARD_IMAGE_MAX_SIZE) {
+            return $this->errorResponse('Das Bild darf höchstens 15 MB groß sein', 400);
+        }
+        $mime = mime_content_type($file['tmp_name']);
+        $extension = self::BOARD_IMAGE_TYPES[$mime] ?? null;
+        $size = $extension ? getimagesize($file['tmp_name']) : false;
+        if (!$extension || !$size) {
+            return $this->errorResponse('Nur JPEG, PNG und WebP werden angenommen', 400);
+        }
+
+        $hash = sha1_file($file['tmp_name']);
+        $image = BoardImage::get()->filter(['MapID' => $board->ID, 'Hash' => $hash])->first();
+        if (!$image) {
+            $image = BoardImage::create([
+                'MapID'        => $board->ID,
+                'UploadedByID' => $member->ID,
+                'StoragePath'  => sprintf(
+                    'boards/%d/%d/%s.%s',
+                    $board->ParentID,
+                    $board->ID,
+                    bin2hex(random_bytes(16)),
+                    $extension
+                ),
+                'Hash'         => $hash,
+                'Width'        => (int) $size[0],
+                'Height'       => (int) $size[1],
+                'FileSize'     => (int) $file['size'],
+            ]);
+            try {
+                $config->client()->upload($file['tmp_name'], $image->StoragePath, $mime);
+            } catch (\RuntimeException $e) {
+                return $this->errorResponse($e->getMessage(), 502);
+            }
+            $image->write();
+        }
+
+        return $this->successResponse([
+            'image' => [
+                'id'     => (int) $image->ID,
+                'url'    => $config->client()->publicURL($image->StoragePath),
+                'width'  => (int) $image->Width,
+                'height' => (int) $image->Height,
+            ],
+        ]);
+    }
+
+    /**
+     * GET /api/v1/maps/boardimages/$ID — frische (neu signierte) Links aller
+     * Bilder eines Boards; der Client fragt sie ab, wenn ein Link abgelaufen ist.
+     */
+    public function boardimages(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        $board = Map::get()->byID((int) $request->param('ID'));
+        if (!$board || !$board->exists() || $board->isSitePlan()
+            || !in_array($board->ParentID, $member->getOrganizationIDs())) {
+            return $this->errorResponse('Board nicht gefunden', 404);
+        }
+        $event = $board->EventID ? $board->Event() : null;
+        if ($event && $event->exists() && !$event->isInternalFor($member)) {
+            return $this->errorResponse('Board nicht gefunden', 404);
+        }
+
+        return $this->jsonResponse([
+            'images'  => BoardImage::urlsForBoard($board),
+            'storage' => $this->imageStorageInfo($board, $member),
+        ]);
     }
 
     /**
@@ -278,8 +524,18 @@ class MapsApiController extends ApiController
             ];
         }
 
+        $boardContent = $map->isBoard()
+            ? $this->decodeBoardContent($map)
+            : ['items' => [], 'connections' => []];
+        $seating = $map->isSeating() ? SeatingPlanContent::decode($map) : null;
+
         return [
             'id'                    => $map->ID,
+            'type'                  => $map->apiType(),
+            'eventId'               => (int) $map->EventID ?: null,
+            'seatingItems'          => $seating['items'] ?? [],
+            'seatingWalls'          => $seating['walls'] ?? [],
+            'seatingSettings'       => $seating['settings'] ?? null,
             'organizationId'        => $map->ParentID,
             'title'                 => $map->Title,
             'shortText'             => $map->ShortText,
@@ -291,6 +547,9 @@ class MapsApiController extends ApiController
             'coordinatesLowerLeft'  => $map->CoordinatesLowerLeft,
             'coordinatesLowerRight' => $map->CoordinatesLowerRight,
             'layers'                => $layersData,
+            'boardItems'            => $boardContent['items'],
+            'boardConnections'      => $boardContent['connections'],
+            'boardVersion'          => (int) $map->BoardVersion,
         ];
     }
 
@@ -316,10 +575,596 @@ class MapsApiController extends ApiController
                 $data[] = ['id' => $org->ID, 'title' => $org->Title, 'logoUrl' => $org->RenderLogo(40)];
             }
 
-            return $this->jsonResponse(['organizations' => $data]);
+            $events = [];
+            foreach (OrgEvent::get()->filter('OrganizationID', $member->getOrganizationIDs() ?: [0])->sort('Title', 'ASC') as $event) {
+                if (!$this->canManageEventPlans($event, $member)) {
+                    continue;
+                }
+                $org = $event->Organization();
+                $events[] = [
+                    'id' => $event->ID,
+                    'title' => $event->Title,
+                    'organizationTitle' => $org->exists() ? $org->Title : '',
+                ];
+            }
+
+            return $this->jsonResponse(['organizations' => $data, 'events' => $events]);
         } catch (\Exception $e) {
             return $this->errorResponse('Fehler: ' . $e->getMessage(), 500);
         }
+    }
+
+    /**
+     * Erlaubte Formen und Farben der Board-Elemente — die Gegenstücke stehen in
+     * app/client/src/vue/utils/boardItems.js (BOARD_ITEM_TYPES / BOARD_COLORS).
+     */
+    private const BOARD_ITEM_TYPES = ['text', 'sticky', 'rect', 'ellipse', 'diamond', 'triangle', 'heart', 'cloud', 'image'];
+
+    /** Board-Bilder: höchstens so groß (der Browser verkleinert vorher auf 2560px) */
+    private const BOARD_IMAGE_MAX_SIZE = 15 * 1024 * 1024;
+
+    private const BOARD_IMAGE_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+
+    private const BOARD_ITEM_COLORS = [
+        'default', 'gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink',
+    ];
+
+    private const BOARD_BORDER_STYLES = ['solid', 'dashed', 'longdashed'];
+
+    /** 'auto' = Rahmenton der Füllfarbe, sonst eine Board-Farbe oder 'dark' (BORDER_COLORS in boardItems.js) */
+    private const BOARD_BORDER_COLORS = [
+        'auto', 'default', 'gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'dark',
+    ];
+
+    /** Kleinster Bildausschnitt (Anteil des Originals) — MIN_CROP in boardItems.js */
+    private const BOARD_MIN_CROP = 0.02;
+
+    private const BOARD_ALIGN_X = ['left', 'center', 'right'];
+
+    private const BOARD_ALIGN_Y = ['top', 'middle', 'bottom'];
+
+    private const BOARD_CONNECTION_SIDES = ['n', 'e', 's', 'w'];
+
+    private const BOARD_CONNECTION_SHAPES = ['elbow', 'curved'];
+
+    private const BOARD_MIN_SIZE = 40;
+    private const BOARD_MAX_SIZE = 2000;
+    private const BOARD_MAX_RADIUS = 48;
+    private const BOARD_MAX_BORDER_WIDTH = 12;
+    private const BOARD_MAX_CONNECTIONS = 1000;
+
+    /**
+     * Board-Inhalt entpacken. Ältere Boards speichern nur eine Liste von
+     * Elementen, neuere ein Objekt mit `items` und `connections`.
+     *
+     * @return array{items: array<int, mixed>, connections: array<int, mixed>}
+     */
+    private function decodeBoardContent(Map $map): array
+    {
+        $decoded = json_decode((string) $map->BoardContent, true);
+        if (!is_array($decoded)) {
+            return ['items' => [], 'connections' => []];
+        }
+        if (array_is_list($decoded)) {
+            return ['items' => $decoded, 'connections' => []];
+        }
+
+        return [
+            'items' => is_array($decoded['items'] ?? null) ? $decoded['items'] : [],
+            'connections' => is_array($decoded['connections'] ?? null) ? $decoded['connections'] : [],
+        ];
+    }
+
+    /**
+     * Bildausschnitt {x, y, w, h} als Anteile des Originals, auf das Bild begrenzt.
+     * Ungültiges ergibt das ganze Bild.
+     */
+    private function cleanCrop(mixed $crop): array
+    {
+        $crop = is_array($crop) ? $crop : [];
+        $number = fn (string $key, float $default) => is_numeric($crop[$key] ?? null) ? (float) $crop[$key] : $default;
+        $width = max(self::BOARD_MIN_CROP, min(1.0, $number('w', 1.0)));
+        $height = max(self::BOARD_MIN_CROP, min(1.0, $number('h', 1.0)));
+
+        return [
+            'x' => max(0.0, min(1.0 - $width, $number('x', 0.0))),
+            'y' => max(0.0, min(1.0 - $height, $number('y', 0.0))),
+            'w' => $width,
+            'h' => $height,
+        ];
+    }
+
+    /** POST /api/v1/maps/createboard {title, organizationId? | eventId?} */
+    public function createboard(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $data = $this->getJsonBody();
+        $title = trim((string) ($data['title'] ?? ''));
+        if ($title === '' || mb_strlen($title) > 255) {
+            return $this->errorResponse('Bitte gib einen gültigen Titel ein.', 400);
+        }
+
+        $eventID = (int) ($data['eventId'] ?? 0);
+        $orgID = (int) ($data['organizationId'] ?? 0);
+        if (($eventID > 0) === ($orgID > 0)) {
+            return $this->errorResponse('Wähle genau eine Organisation oder ein Event.', 400);
+        }
+
+        if ($eventID > 0) {
+            $event = OrgEvent::get()->byID($eventID);
+            if (!$event || !$event->isInternalFor($member)) {
+                return $this->errorResponse('Event nicht gefunden', 404);
+            }
+            if (!$this->canManageEventPlans($event, $member)) {
+                return $this->errorResponse('Keine Berechtigung', 403);
+            }
+            $orgID = (int) $event->OrganizationID;
+        } else {
+            $org = Organization::get()->byID($orgID);
+            if (!$org || !in_array($orgID, array_map('intval', $member->getOrganizationIDs()), true)) {
+                return $this->errorResponse('Organisation nicht gefunden', 404);
+            }
+            if (!$member->hasOrgPermission($org, OrgPermissions::MAPS_MANAGE_MAPS)) {
+                return $this->errorResponse('Keine Berechtigung', 403);
+            }
+        }
+
+        $board = Map::create([
+            'Title' => $title,
+            'Type' => 'board',
+            'BoardContent' => '[]',
+            'ParentID' => $orgID,
+            'EventID' => $eventID ?: 0,
+            'AuthorID' => $member->ID,
+            'Active' => true,
+        ]);
+        $board->write();
+
+        return $this->successResponse(['boardId' => $board->ID], 'Board erstellt');
+    }
+
+    /** POST /api/v1/maps/saveboard/$ID {title, items} */
+    public function saveboard(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $board = Map::get()->byID((int) $request->param('ID'));
+        if (!$board || !$board->exists() || $board->Type !== 'board') {
+            return $this->errorResponse('Board nicht gefunden', 404);
+        }
+        if (!$this->canManageMap($board, $member)) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+
+        $data = $this->getJsonBody();
+        $title = trim((string) ($data['title'] ?? $board->Title));
+        $items = $data['items'] ?? null;
+        $connections = $data['connections'] ?? [];
+        $titleIsValid = $title !== '' && mb_strlen($title) <= 255;
+        $itemsAreValid = is_array($items) && count($items) <= 500;
+        $connectionsAreValid = is_array($connections) && count($connections) <= self::BOARD_MAX_CONNECTIONS;
+        if (!$titleIsValid || !$itemsAreValid || !$connectionsAreValid) {
+            return $this->errorResponse('Ungültiger Board-Inhalt.', 400);
+        }
+
+        $cleanItems = [];
+        $itemIDs = [];
+        // Bilder dürfen nur auf Bilder dieses Boards zeigen
+        $boardImageIDs = array_map('intval', $board->BoardImages()->column('ID'));
+        $usedImageIDs = [];
+        foreach ($items as $item) {
+            if (!is_array($item) || !isset($item['id'], $item['text'])) {
+                return $this->errorResponse('Ungültiges Board-Element.', 400);
+            }
+            $id = mb_substr((string) $item['id'], 0, 80);
+            $text = (string) $item['text'];
+            if ($id === '' || isset($itemIDs[$id]) || mb_strlen($text) > 10000) {
+                return $this->errorResponse('Ungültiges oder zu langes Board-Element.', 400);
+            }
+            // Unbekannte Typen/Farben fallen auf den Standard zurück, statt den
+            // ganzen Speichervorgang zu verwerfen — alte Boards kennen nur Textkarten.
+            $type = in_array($item['type'] ?? '', self::BOARD_ITEM_TYPES, true)
+                ? (string) $item['type']
+                : self::BOARD_ITEM_TYPES[0];
+            $imageID = null;
+            if ($type === 'image') {
+                $imageID = (int) ($item['imageId'] ?? 0);
+                // Bild fehlt (noch im Hochladen oder fremd): Element still weglassen
+                if (!in_array($imageID, $boardImageIDs, true)) {
+                    continue;
+                }
+                $usedImageIDs[$imageID] = $imageID;
+                // Bilder tragen keinen Text
+                $text = '';
+            }
+            $itemIDs[$id] = true;
+            $color = in_array($item['color'] ?? '', self::BOARD_ITEM_COLORS, true)
+                ? (string) $item['color']
+                : self::BOARD_ITEM_COLORS[0];
+            $borderStyle = in_array($item['borderStyle'] ?? '', self::BOARD_BORDER_STYLES, true)
+                ? (string) $item['borderStyle']
+                : self::BOARD_BORDER_STYLES[0];
+            // Nur Haftnotizen beginnen links oben, alles andere mittig
+            $defaultAlignX = $type === 'sticky' ? 'left' : 'center';
+            $defaultAlignY = $type === 'sticky' ? 'top' : 'middle';
+            $cleanItems[] = [
+                'id' => $id,
+                'type' => $type,
+                'text' => $text,
+                'x' => max(-100000, min(100000, (float) ($item['x'] ?? 0))),
+                'y' => max(-100000, min(100000, (float) ($item['y'] ?? 0))),
+                'width' => max(self::BOARD_MIN_SIZE, min(self::BOARD_MAX_SIZE, (float) ($item['width'] ?? 240))),
+                'height' => max(self::BOARD_MIN_SIZE, min(self::BOARD_MAX_SIZE, (float) ($item['height'] ?? 160))),
+                'color' => $color,
+                'radius' => max(0, min(self::BOARD_MAX_RADIUS, (float) ($item['radius'] ?? 0))),
+                'borderStyle' => $borderStyle,
+                'borderWidth' => max(0, min(self::BOARD_MAX_BORDER_WIDTH, (float) ($item['borderWidth'] ?? 0))),
+                'alignX' => in_array($item['alignX'] ?? '', self::BOARD_ALIGN_X, true)
+                    ? (string) $item['alignX']
+                    : $defaultAlignX,
+                'alignY' => in_array($item['alignY'] ?? '', self::BOARD_ALIGN_Y, true)
+                    ? (string) $item['alignY']
+                    : $defaultAlignY,
+                'rotation' => fmod(fmod((float) ($item['rotation'] ?? 0), 360) + 360, 360),
+                'borderColor' => in_array($item['borderColor'] ?? '', self::BOARD_BORDER_COLORS, true)
+                    ? (string) $item['borderColor']
+                    : 'auto',
+            ] + ($imageID !== null ? ['imageId' => $imageID, 'crop' => $this->cleanCrop($item['crop'] ?? null)] : []);
+        }
+
+        // Verbindungen hängen an zwei Elementen. Fehlt eines (z.B. weil es
+        // zwischendurch gelöscht wurde), wird die Verbindung still verworfen
+        // statt das ganze Speichern abzulehnen.
+        $cleanConnections = [];
+        $connectionIDs = [];
+        foreach ($connections as $connection) {
+            if (!is_array($connection)) {
+                continue;
+            }
+            $id = mb_substr((string) ($connection['id'] ?? ''), 0, 80);
+            $fromID = mb_substr((string) ($connection['fromId'] ?? ''), 0, 80);
+            $toID = mb_substr((string) ($connection['toId'] ?? ''), 0, 80);
+            $idIsUsable = $id !== '' && !isset($connectionIDs[$id]);
+            $endsExist = isset($itemIDs[$fromID], $itemIDs[$toID]) && $fromID !== $toID;
+            if (!$idIsUsable || !$endsExist) {
+                continue;
+            }
+            $connectionIDs[$id] = true;
+            $axis = $connection['offsetAxis'] ?? null;
+            $offsetAxis = in_array($axis, ['x', 'y'], true) && is_numeric($connection['offset'] ?? null)
+                ? (string) $axis
+                : null;
+            $cleanConnections[] = [
+                'id' => $id,
+                'fromId' => $fromID,
+                'fromSide' => in_array($connection['fromSide'] ?? '', self::BOARD_CONNECTION_SIDES, true)
+                    ? (string) $connection['fromSide']
+                    : 'e',
+                'toId' => $toID,
+                'toSide' => in_array($connection['toSide'] ?? '', self::BOARD_CONNECTION_SIDES, true)
+                    ? (string) $connection['toSide']
+                    : 'w',
+                'color' => in_array($connection['color'] ?? '', self::BOARD_ITEM_COLORS, true)
+                    ? (string) $connection['color']
+                    : self::BOARD_ITEM_COLORS[0],
+                'borderStyle' => in_array($connection['borderStyle'] ?? '', self::BOARD_BORDER_STYLES, true)
+                    ? (string) $connection['borderStyle']
+                    : self::BOARD_BORDER_STYLES[0],
+                'borderWidth' => max(1, min(self::BOARD_MAX_BORDER_WIDTH, (float) ($connection['borderWidth'] ?? 2))),
+                'shape' => in_array($connection['shape'] ?? '', self::BOARD_CONNECTION_SHAPES, true)
+                    ? (string) $connection['shape']
+                    : self::BOARD_CONNECTION_SHAPES[0],
+                'arrowStart' => (bool) ($connection['arrowStart'] ?? false),
+                'arrowEnd' => (bool) ($connection['arrowEnd'] ?? true),
+                // Seitlich verschobener Zwischenabschnitt; ohne gültige Achse automatisch
+                'offset' => $offsetAxis === null ? null : max(-100000, min(100000, (float) $connection['offset'])),
+                'offsetAxis' => $offsetAxis,
+            ];
+        }
+
+        $content = json_encode(
+            ['items' => $cleanItems, 'connections' => $cleanConnections],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+        if ($content === false || strlen($content) > 1000000) {
+            return $this->errorResponse('Der Board-Inhalt ist zu groß.', 400);
+        }
+
+        // Hat zwischendurch jemand anders gespeichert, gewinnt niemand blind:
+        // der Client bekommt den aktuellen Stand zurück, mischt ihn und schickt erneut
+        $clientVersion = isset($data['version']) ? (int) $data['version'] : null;
+        if ($clientVersion !== null && $clientVersion !== (int) $board->BoardVersion) {
+            $current = $this->decodeBoardContent($board);
+
+            return $this->jsonResponse([
+                'success' => false,
+                'conflict' => true,
+                'error' => 'Das Board wurde zwischenzeitlich geändert.',
+                'version' => (int) $board->BoardVersion,
+                'title' => $board->Title,
+                'items' => $current['items'],
+                'connections' => $current['connections'],
+                'images' => BoardImage::urlsForBoard($board),
+            ], 409);
+        }
+
+        $board->Title = $title;
+        $board->BoardContent = $content;
+        $board->BoardVersion = (int) $board->BoardVersion + 1;
+        $board->write();
+        BoardImage::pruneUnused($board, array_values($usedImageIDs));
+
+        return $this->successResponse(['version' => (int) $board->BoardVersion], 'Board gespeichert');
+    }
+
+    /**
+     * POST /api/v1/maps/createseating {title, eventId | organizationId, sourceId?}
+     *
+     * Ein Sitzplan gehört entweder einer Organisation — eine wiederverwendbare
+     * Vorlage, z.B. der Saal im Gemeindehaus, Tab "Allgemein" — oder einem Event;
+     * gebucht wird nur auf Sitzplänen eines Events. Mit `sourceId` wird ein
+     * vorhandener Sitzplan der eigenen Organisationen kopiert (samt Grundriss-
+     * Bildern, {@see SeatingPlanContent::copy()}).
+     */
+    public function createseating(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $data = $this->getJsonBody();
+        $title = trim((string) ($data['title'] ?? ''));
+        if ($title === '' || mb_strlen($title) > 255) {
+            return $this->errorResponse('Bitte gib einen gültigen Titel ein.', 400);
+        }
+
+        $eventID = (int) ($data['eventId'] ?? 0);
+        $orgID = (int) ($data['organizationId'] ?? 0);
+        if (($eventID > 0) === ($orgID > 0)) {
+            return $this->errorResponse('Wähle genau eine Organisation oder ein Event.', 400);
+        }
+        if ($eventID > 0) {
+            $event = OrgEvent::get()->byID($eventID);
+            if (!$event || !$event->isInternalFor($member)) {
+                return $this->errorResponse('Event nicht gefunden', 404);
+            }
+            if (!$this->canManageEventPlans($event, $member)) {
+                return $this->errorResponse('Keine Berechtigung', 403);
+            }
+            $orgID = (int) $event->OrganizationID;
+        } else {
+            $org = Organization::get()->byID($orgID);
+            if (!$org || !in_array($orgID, array_map('intval', $member->getOrganizationIDs()), true)) {
+                return $this->errorResponse('Organisation nicht gefunden', 404);
+            }
+            if (!$member->hasOrgPermission($org, OrgPermissions::MAPS_MANAGE_MAPS)) {
+                return $this->errorResponse('Keine Berechtigung', 403);
+            }
+        }
+
+        $sourceID = (int) ($data['sourceId'] ?? 0);
+        if ($sourceID > 0) {
+            $source = Map::get()->filter([
+                'ID' => $sourceID,
+                'ParentID' => $member->getOrganizationIDs() ?: [0],
+            ])->first();
+            if (!$source || !$source->isSeating()) {
+                return $this->errorResponse('Vorlage nicht gefunden', 404);
+            }
+            $copy = SeatingPlanContent::copy($source, $orgID, $eventID, $title, (int) $member->ID);
+            return $this->successResponse([
+                'seatingId' => (int) $copy['plan']->ID,
+                'droppedImages' => $copy['droppedImages'],
+            ], 'Sitzplan kopiert');
+        }
+
+        $plan = Map::create([
+            'Title' => $title,
+            'Type' => Map::TYPE_SEATING,
+            'BoardContent' => json_encode(['items' => [], 'walls' => [], 'settings' => []]),
+            'ParentID' => $orgID,
+            'EventID' => $eventID,
+            'AuthorID' => $member->ID,
+            'Active' => true,
+        ]);
+        $plan->write();
+
+        return $this->successResponse(['seatingId' => (int) $plan->ID, 'droppedImages' => 0], 'Sitzplan erstellt');
+    }
+
+    /**
+     * POST /api/v1/maps/saveseating/$ID {title, items, walls, settings, version}
+     *
+     * Wie saveboard: der Client schickt den ganzen Plan; hat jemand anders
+     * zwischendurch gespeichert (version weicht ab), kommt 409 mit dem aktuellen
+     * Stand zurück, den der Client einmischt und erneut schickt.
+     *
+     * Sitze, auf die schon Buchungen verweisen, dürfen trotzdem gelöscht werden —
+     * die Buchungen behalten ihre Platzbeschriftung, in der Verwaltung erscheinen
+     * sie dann als "nicht mehr im Plan". Die Antwort meldet solche Sitze
+     * (`orphanedSeats`), damit der Editor warnen kann.
+     */
+    public function saveseating(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $plan = Map::get()->byID((int) $request->param('ID'));
+        if (!$plan || !$plan->exists() || !$plan->isSeating()) {
+            return $this->errorResponse('Sitzplan nicht gefunden', 404);
+        }
+        if (!$this->canManageMap($plan, $member)) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+
+        $data = $this->getJsonBody();
+        $title = trim((string) ($data['title'] ?? $plan->Title));
+        if ($title === '' || mb_strlen($title) > 255) {
+            return $this->errorResponse('Bitte gib einen gültigen Titel ein.', 400);
+        }
+
+        $imageIDs = array_map('intval', $plan->BoardImages()->column('ID'));
+        $clean = SeatingPlanContent::clean($data['items'] ?? null, $data['walls'] ?? [], $data['settings'] ?? [], $imageIDs);
+        if (is_string($clean)) {
+            return $this->errorResponse($clean, 400);
+        }
+
+        $clientVersion = isset($data['version']) ? (int) $data['version'] : null;
+        if ($clientVersion !== null && $clientVersion !== (int) $plan->BoardVersion) {
+            $current = SeatingPlanContent::decode($plan);
+            return $this->jsonResponse([
+                'success' => false,
+                'conflict' => true,
+                'error' => 'Der Sitzplan wurde zwischenzeitlich geändert.',
+                'version' => (int) $plan->BoardVersion,
+                'title' => $plan->Title,
+                'items' => $current['items'],
+                'walls' => $current['walls'],
+                'settings' => $current['settings'],
+                'images' => BoardImage::urlsForBoard($plan),
+            ], 409);
+        }
+
+        $content = json_encode(
+            ['items' => $clean['items'], 'walls' => $clean['walls'], 'settings' => $clean['settings']],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+        if ($content === false || strlen($content) > 4000000) {
+            return $this->errorResponse('Der Sitzplan ist zu groß.', 400);
+        }
+
+        $plan->Title = $title;
+        $plan->BoardContent = $content;
+        $plan->BoardVersion = (int) $plan->BoardVersion + 1;
+        $plan->write();
+        BoardImage::pruneUnused($plan, $clean['usedImageIDs']);
+
+        // Gebuchte Sitze, die es im Plan nicht mehr gibt
+        $seatIDs = [];
+        foreach ($clean['items'] as $item) {
+            if ($item['type'] === 'seat') {
+                $seatIDs[$item['id']] = true;
+            }
+        }
+        $orphaned = [];
+        foreach (TicketBookingSeat::get()->filter('ShowID', $plan->TicketShows()->column('ID') ?: [0]) as $seat) {
+            if (!isset($seatIDs[$seat->SeatID])) {
+                $orphaned[$seat->SeatID] = $seat->SeatLabel;
+            }
+        }
+
+        return $this->successResponse([
+            'version' => (int) $plan->BoardVersion,
+            'orphanedSeats' => array_values($orphaned),
+        ], 'Sitzplan gespeichert');
+    }
+
+    /**
+     * POST /api/v1/maps/boardsync/$ID {version, cursor?: {x, y}, leave?: bool}
+     *
+     * Ein Aufruf für beides: er frischt die eigene Anwesenheit auf und liefert
+     * die der anderen zurück — und den Board-Inhalt nur dann, wenn sich die
+     * Version seit dem Stand des Clients geändert hat. Zwei getrennte
+     * Endpunkte würden die Zahl der Anfragen beim Abfragen im Sekundentakt
+     * ohne Gegenwert verdoppeln.
+     */
+    public function boardsync(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $board = Map::get()->byID((int) $request->param('ID'));
+        if (!$board || !$board->exists() || $board->Type !== 'board') {
+            return $this->errorResponse('Board nicht gefunden', 404);
+        }
+        if (!in_array((int) $board->ParentID, array_map('intval', $member->getOrganizationIDs()), true)) {
+            return $this->errorResponse('Zugriff verweigert', 403);
+        }
+
+        $data = $this->getJsonBody();
+
+        if (!empty($data['leave'])) {
+            $presence = BoardPresence::get()->filter(['MapID' => $board->ID, 'MemberID' => $member->ID])->first();
+            $presence?->delete();
+
+            return $this->jsonResponse(['version' => (int) $board->BoardVersion, 'presence' => []]);
+        }
+
+        $cursor = is_array($data['cursor'] ?? null) ? $data['cursor'] : null;
+        $presence = BoardPresence::forBoard((int) $board->ID, (int) $member->ID);
+        $presence->HasCursor = $cursor !== null;
+        $presence->CursorX = $cursor === null ? 0 : max(-100000, min(100000, (float) ($cursor['x'] ?? 0)));
+        $presence->CursorY = $cursor === null ? 0 : max(-100000, min(100000, (float) ($cursor['y'] ?? 0)));
+        $presence->LastSeen = DBDatetime::now()->Rfc2822();
+        $presence->write();
+
+        BoardPresence::get()
+            ->filter([
+                'MapID' => $board->ID,
+                'LastSeen:LessThan' => BoardPresence::thresholdFor(BoardPresence::PRUNE_SECONDS),
+            ])
+            ->removeAll();
+
+        $others = [];
+        $active = BoardPresence::get()->filter([
+            'MapID' => $board->ID,
+            'MemberID:not' => $member->ID,
+            'LastSeen:GreaterThan' => BoardPresence::thresholdFor(BoardPresence::ACTIVE_SECONDS),
+        ]);
+        foreach ($active as $entry) {
+            $other = $entry->Member();
+            if (!$other || !$other->exists()) {
+                continue;
+            }
+            $others[] = [
+                'memberId' => (int) $other->ID,
+                'name' => $other->getDisplayName(),
+                'avatarUrl' => $other->hasMethod('RenderProfileImage') ? $other->RenderProfileImage() : null,
+                'cursor' => $entry->HasCursor
+                    ? ['x' => (float) $entry->CursorX, 'y' => (float) $entry->CursorY]
+                    : null,
+            ];
+        }
+
+        $response = ['version' => (int) $board->BoardVersion, 'presence' => $others];
+
+        $clientVersion = isset($data['version']) ? (int) $data['version'] : -1;
+        if ($clientVersion !== (int) $board->BoardVersion) {
+            $content = $this->decodeBoardContent($board);
+            $response['title'] = $board->Title;
+            $response['items'] = $content['items'];
+            $response['connections'] = $content['connections'];
+            $response['images'] = BoardImage::urlsForBoard($board);
+        }
+
+        return $this->jsonResponse($response);
     }
 
     public function deletemap(HTTPRequest $request): HTTPResponse
@@ -909,6 +1754,9 @@ class MapsApiController extends ApiController
 
         $plans = [];
         foreach ($event->SitePlans()->sort('Title', 'ASC') as $map) {
+            if (!$map->isSitePlan()) {
+                continue;
+            }
             $plans[] = [
                 'ID'           => $map->ID,
                 'Title'        => $map->Title,
@@ -925,6 +1773,9 @@ class MapsApiController extends ApiController
             $maps = Map::get()->filter(['ParentID' => $member->getOrganizationIDs() ?: [0], 'Active' => true])
                 ->sort('Title', 'ASC');
             foreach ($maps as $map) {
+                if (!$map->isSitePlan()) {
+                    continue;
+                }
                 $mapEvent = $map->EventID ? $map->Event() : null;
                 $sources[] = [
                     'ID'                => $map->ID,
@@ -990,7 +1841,7 @@ class MapsApiController extends ApiController
         $sourceID = (int) ($body['SourceMapID'] ?? 0);
         if ($sourceID) {
             $source = Map::get()->filter(['ID' => $sourceID, 'ParentID' => $member->getOrganizationIDs() ?: [0]])->first();
-            if (!$source) {
+            if (!$source || !$source->isSitePlan()) {
                 return $this->errorResponse('Vorlage nicht gefunden', 404);
             }
             $map = $source->copyForEvent($event, $title, $member->ID);
@@ -1043,7 +1894,8 @@ class MapsApiController extends ApiController
         if (array_key_exists('MapID', $body)) {
             $mapID = (int) $body['MapID'];
             if ($mapID) {
-                if (!$event->SitePlans()->byID($mapID)) {
+                $map = $event->SitePlans()->byID($mapID);
+                if (!$map || !$map->isSitePlan()) {
                     return $this->errorResponse('Lageplan gehört nicht zu diesem Event', 400);
                 }
                 $position = $this->normalizePosition((string) ($body['Position'] ?? ''));

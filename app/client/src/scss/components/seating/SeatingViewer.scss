@@ -1,0 +1,72 @@
+@use "../../base/variables" as *;
+
+// Sitzplan zum Ansehen und Antippen (SeatingViewer.vue) — Buchungsseite und
+// Buchungsverwaltung
+.seating-viewer {
+    position: relative;
+    overflow: hidden;
+    height: min(70vh, 640px);
+    min-height: 320px;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: var(--BorderRadiusMedium);
+    background-color: var(--ColorWhite);
+    background-image: radial-gradient(var(--ColorLightGray) 1px, transparent 1px);
+    background-size: 20px 20px;
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+
+    &.is-dragging {
+        cursor: grabbing;
+    }
+
+    .seating-viewer_svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+    }
+
+    .seating-viewer_controls {
+        position: absolute;
+        right: 10px;
+        bottom: 10px;
+        display: flex;
+        gap: 2px;
+        padding: 4px;
+        border-radius: var(--BorderRadiusMedium);
+        background: var(--ColorWhite);
+        box-shadow: var(--BoxShadowMenu);
+
+        button {
+            display: grid;
+            place-items: center;
+            width: 34px;
+            height: 34px;
+            padding: 0;
+            border: 0;
+            border-radius: var(--BorderRadiusSmall);
+            background: transparent;
+            color: var(--ColorDarkGray);
+            font-size: 20px;
+            line-height: 1;
+            cursor: pointer;
+
+            @include hover {
+                background: var(--ColorVeryLightGray);
+            }
+        }
+
+        svg {
+            width: 18px;
+            height: 18px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.6;
+            stroke-linecap: round;
+        }
+    }
+
+    @include media(max-medium) {
+        height: 60vh;
+    }
+}

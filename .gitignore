@@ -5,6 +5,8 @@
 /.idea
 /app/client/dist
 /node_modules
+/hocuspocus/node_modules
+/hocuspocus/.env
 /storybook-static
 /firebase-service-account.json
 

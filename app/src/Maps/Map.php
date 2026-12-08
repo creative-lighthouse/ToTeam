@@ -11,11 +11,15 @@ use SilverStripe\Security\Member;
 use SilverStripe\Security\Permission;
 use SilverStripe\Security\PermissionProvider;
 use App\Notifications\PushNotificationService;
+use App\Tickets\TicketShow;
 
 /**
  * Class \App\Maps\Map
  *
  * @property ?string $Title
+ * @property ?string $Type
+ * @property ?string $BoardContent
+ * @property int $BoardVersion
  * @property ?string $ShortText
  * @property ?string $CoordinatesUpperLeft
  * @property ?string $CoordinatesUpperRight
@@ -31,6 +35,8 @@ use App\Notifications\PushNotificationService;
  * @method \SilverStripe\Assets\Image BackgroundImage()
  * @method \App\Teams\OrgEvent Event()
  * @method \SilverStripe\ORM\DataList|\App\Maps\MapLayer[] MapLayers()
+ * @method \SilverStripe\ORM\DataList|\App\Maps\BoardImage[] BoardImages()
+ * @method \SilverStripe\ORM\DataList|\App\Tickets\TicketShow[] TicketShows()
  * @mixin \SilverStripe\Assets\AssetControlExtension
  * @mixin \SilverStripe\Assets\Shortcodes\FileLinkTracking
  * @mixin \SilverStripe\CMS\Model\SiteTreeLinkTracking
@@ -41,6 +47,11 @@ class Map extends DataObject implements PermissionProvider
 {
     private static $db = [
         "Title" => "Varchar(255)",
+        "Type" => "Varchar(20)",
+        "BoardContent" => "Text",
+        // Zählt bei jedem Speichern hoch: daran erkennen die Clients beim
+        // Abgleich, ob sich seit ihrem Stand etwas geändert hat
+        "BoardVersion" => "Int",
         "ShortText" => "Text",
         "CoordinatesUpperLeft" => "Varchar(100)",
         "CoordinatesUpperRight" => "Varchar(100)",
@@ -60,16 +71,23 @@ class Map extends DataObject implements PermissionProvider
 
     private static $has_many = [
         "MapLayers" => MapLayer::class,
+        // Bilder eines Whiteboards oder Sitzplans (Dateien im Bunny-Speicher der Organisation)
+        "BoardImages" => BoardImage::class,
+        // Vorstellungen, die auf diesem Sitzplan gebucht werden
+        "TicketShows" => TicketShow::class . '.SeatingPlan',
     ];
 
     // Ebenen (und über sie die Marker und Räume) gehören zum Plan — früher blieben sie
-    // beim Löschen verwaist zurück
+    // beim Löschen verwaist zurück. Board-Bilder löschen dabei auch ihre Datei bei Bunny.
     private static $cascade_deletes = [
         "MapLayers",
+        "BoardImages",
     ];
 
     private static $defaults = [
         "Active" => true,
+        "Type" => "map",
+        "BoardContent" => "[]",
     ];
 
     private static $owns = [
@@ -79,6 +97,8 @@ class Map extends DataObject implements PermissionProvider
 
     private static $field_labels = [
         "Title" => "Titel",
+        "Type" => "Typ",
+        "BoardContent" => "Board-Inhalt",
         "ShortText" => "Kurztext",
         "CoordinatesUpperLeft" => "Koordinaten obere linke Ecke",
         "CoordinatesLowerRight" => "Koordinaten untere rechte Ecke",
@@ -99,6 +119,11 @@ class Map extends DataObject implements PermissionProvider
         "Active.Nice" => "Aktiv",
     ];
 
+    /** Typen: Lageplan (Marker auf Ebenen), Whiteboard, Sitzplan eines Events */
+    public const TYPE_MAP = 'map';
+    public const TYPE_BOARD = 'board';
+    public const TYPE_SEATING = 'seating';
+
     private static $table_name = 'Map';
     private static $singular_name = "Lageplan";
     private static $plural_name = "Lagepläne";
@@ -107,6 +132,29 @@ class Map extends DataObject implements PermissionProvider
     {
         $fields = parent::getCMSFields();
         return $fields;
+    }
+
+    public function isBoard(): bool
+    {
+        return $this->Type === self::TYPE_BOARD;
+    }
+
+    /** Sitzplan eines Events (Sitze, Tische, Wände) — Grundlage der Ticketbuchung */
+    public function isSeating(): bool
+    {
+        return $this->Type === self::TYPE_SEATING;
+    }
+
+    /** Klassischer Lageplan mit Ebenen und Markern (alles, was weder Board noch Sitzplan ist) */
+    public function isSitePlan(): bool
+    {
+        return !$this->isBoard() && !$this->isSeating();
+    }
+
+    /** Typ für die API: 'map' | 'board' | 'seating' */
+    public function apiType(): string
+    {
+        return $this->isSitePlan() ? self::TYPE_MAP : $this->Type;
     }
 
     public function getLink()
@@ -126,7 +174,7 @@ class Map extends DataObject implements PermissionProvider
         $isNew = isset($changedFields['ID']) && empty($changedFields['ID']['before']);
 
         // Lagepläne eines Events sind interne Planung — kein Hinweis an alle Mitglieder
-        if ($isNew && !$this->EventID) {
+        if ($isNew && !$this->EventID && $this->isSitePlan()) {
             PushNotificationService::notifyNewMap($this);
         }
     }
@@ -250,6 +298,13 @@ class Map extends DataObject implements PermissionProvider
     protected function onBeforeDelete()
     {
         parent::onBeforeDelete();
+        // Vorstellungen auf einem gelöschten Sitzplan bleiben samt Buchungen erhalten,
+        // sind aber nicht mehr buchbar, bis ihnen ein anderer Sitzplan zugewiesen wird
+        foreach ($this->TicketShows() as $show) {
+            $show->SeatingPlanID = 0;
+            $show->BookingOpen = false;
+            $show->write();
+        }
         foreach (OrgEventItemPlacement::get()->filter('MapID', $this->ID) as $placement) {
             $placement->MapID = 0;
             $placement->Coordinates = null;

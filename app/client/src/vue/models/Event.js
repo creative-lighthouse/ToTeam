@@ -56,6 +56,7 @@ export class Event {
     this.EnableMeals = data.EnableMeals ?? true
     this.EnableAgenda = data.EnableAgenda ?? true
     this.EnableRoleCasting = data.EnableRoleCasting ?? false
+    this.EnableProtocol = data.EnableProtocol ?? true
 
     // Rollenplan: Zuteilungen der Skript-Rollen des Events an den Tagen dieses Termins
     this.RoleAssignments = data.RoleAssignments || []
@@ -215,6 +216,7 @@ export class Event {
       EnableMeals: this.EnableMeals,
       EnableAgenda: this.EnableAgenda,
       EnableRoleCasting: this.EnableRoleCasting,
+      EnableProtocol: this.EnableProtocol,
       RoleAssignments: this.RoleAssignments,
       EventURLSegment: this.EventURLSegment,
       Meals: this.Meals,
