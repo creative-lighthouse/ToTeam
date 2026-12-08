@@ -1,0 +1,899 @@
+<?php
+
+namespace App\Controllers\Api;
+
+use App\Controllers\ApiController;
+use App\Photos\PhotoStorageConfig;
+use App\Teams\Organization;
+use App\Teams\OrgRole;
+use App\Text\TextAccess;
+use App\Text\TextContent;
+use App\Text\TextImage;
+use App\Text\TextPage;
+use App\Text\TextPageVersion;
+use SilverStripe\Control\HTTPRequest;
+use SilverStripe\Control\HTTPResponse;
+use SilverStripe\ORM\DB;
+use SilverStripe\Core\Validation\ValidationException;
+use SilverStripe\Security\Member;
+
+/**
+ * API des Text-Totems (`api/v1/text`): Seitenbaum pro Organisation, Seiten
+ * lesen/anlegen/bearbeiten/verschieben, Sichtbarkeit, Papierkorb, Versionen,
+ * Suche und Bilder. Rechte: {@see TextAccess} (Mitglied + Totem aktiv +
+ * Sichtbarkeit; bearbeiten mit TEXT_EDIT).
+ */
+class TextApiController extends ApiController
+{
+    private static $url_segment = 'api/v1/text';
+
+    private static $allowed_actions = [
+        'index',
+        'page',
+        'store',
+        'update',
+        'move',
+        'visibility',
+        'remove',
+        'trash',
+        'restore',
+        'purge',
+        'versions',
+        'version',
+        'restoreVersion',
+        'search',
+        'image',
+        'images',
+    ];
+
+    protected function getDefaultAction()
+    {
+        return 'index';
+    }
+
+    // ── Hilfen ──────────────────────────────────────────────────────────
+
+    /** Organisationen des Mitglieds mit aktivem Text-Totem */
+    private function textOrganizations(Member $member): array
+    {
+        $orgs = [];
+        foreach ($member->getOrganizationIDs() as $orgID) {
+            $access = TextAccess::for($member, (int) $orgID);
+            if ($access && $access->isMember) {
+                $orgs[] = $access;
+            }
+        }
+        usort($orgs, fn ($a, $b) => strnatcasecmp($a->org->Title, $b->org->Title));
+        return $orgs;
+    }
+
+    private function formatOrg(TextAccess $access): array
+    {
+        return [
+            'ID'             => (int) $access->org->ID,
+            'Title'          => $access->org->Title,
+            'LogoURL'        => $access->org->RenderLogo(40),
+            'CanEdit'        => $access->canEdit,
+            'CanManageRoles' => $access->canManageRoles,
+            'IsAdmin'        => $access->isAdmin,
+        ];
+    }
+
+    /**
+     * Seite per ID (oder ?hash=) laden und Zugriff prüfen.
+     * @return array{0: ?TextPage, 1: ?TextAccess, 2: ?HTTPResponse}
+     */
+    private function loadPage(HTTPRequest $request, Member $member, bool $allowTrashed = false): array
+    {
+        $hash = (string) $request->getVar('hash');
+        $id = (int) $request->param('ID');
+        $page = $hash !== ''
+            ? TextPage::get()->filter('Hash', $hash)->first()
+            : ($id ? TextPage::get()->byID($id) : null);
+        if (!$page) {
+            return [null, null, $this->errorResponse('Seite nicht gefunden', 404)];
+        }
+        $access = TextAccess::for($member, (int) $page->OrganizationID);
+        if (!$access || !$access->canView($page)) {
+            // Nicht verraten, dass es die Seite gibt
+            return [null, null, $this->errorResponse('Seite nicht gefunden', 404)];
+        }
+        if ($page->isTrashed() && !$allowTrashed) {
+            return [null, null, $this->errorResponse('Die Seite liegt im Papierkorb', 410)];
+        }
+        return [$page, $access, null];
+    }
+
+    private function writePage(TextPage $page): ?string
+    {
+        try {
+            $page->write();
+            return null;
+        } catch (ValidationException $e) {
+            $messages = array_map(fn ($m) => $m['message'], $e->getResult()->getMessages());
+            return implode(' ', $messages) ?: 'Ungültige Eingabe';
+        }
+    }
+
+    private function formatMember(?Member $member): ?array
+    {
+        return $member && $member->exists() ? [
+            'ID'     => (int) $member->ID,
+            'Name'   => $member->getDisplayName(),
+            'Avatar' => $member->RenderProfileImage(),
+        ] : null;
+    }
+
+    /** Sichtbare, nicht gelöschte Seiten einer Organisation (für den Baum) */
+    private function treeFor(TextAccess $access): array
+    {
+        $pages = [];
+        foreach (TextPage::live()->filter('OrganizationID', $access->org->ID) as $page) {
+            if ($access->canView($page)) {
+                $pages[] = $page->toTreeApi($access);
+            }
+        }
+        // Seiten, deren Eltern unsichtbar/gelöscht sind, gibt es nicht im Baum:
+        // ihre Eltern sind entweder ebenfalls unsichtbar (Vererbung) oder im Papierkorb
+        // (dann liegen sie mit im Papierkorb). Sicherheitshalber auf Wurzel hängen.
+        $ids = array_flip(array_column($pages, 'ID'));
+        foreach ($pages as &$entry) {
+            if ($entry['ParentID'] && !isset($ids[$entry['ParentID']])) {
+                $entry['ParentID'] = 0;
+            }
+        }
+        return $pages;
+    }
+
+    private function formatPage(TextPage $page, TextAccess $access): array
+    {
+        $org = $page->Organization();
+        $breadcrumbs = [];
+        foreach ($page->ancestors() as $ancestor) {
+            $breadcrumbs[] = [
+                'ID'    => (int) $ancestor->ID,
+                'Hash'  => $ancestor->Hash,
+                'Title' => $ancestor->Title,
+                'Icon'  => $ancestor->Icon,
+            ];
+        }
+        $children = [];
+        foreach (TextPage::live()->filter('ParentID', $page->ID) as $child) {
+            if ($access->canView($child)) {
+                $children[] = $child->toTreeApi($access);
+            }
+        }
+        $doc = $page->contentDoc();
+        $linked = TextContent::collectIds($doc, 'pageId');
+        $links = [];
+        if ($linked) {
+            foreach (TextPage::get()->filter(['ID' => $linked, 'OrganizationID' => $page->OrganizationID]) as $target) {
+                // Unsichtbare oder gelöschte Ziele zeigt das Frontend als "nicht verfügbar"
+                $links[(string) $target->ID] = $access->canView($target) && !$target->isTrashed()
+                    ? ['Hash' => $target->Hash, 'Title' => $target->Title, 'Icon' => $target->Icon]
+                    : null;
+            }
+        }
+
+        $editable = $access->canEditPage($page) && !$page->isTrashed();
+
+        return [
+            'ID'                   => (int) $page->ID,
+            'Hash'                 => $page->Hash,
+            'Title'                => $page->Title,
+            'Icon'                 => $page->Icon,
+            'Type'                 => $page->Type,
+            'ParentID'             => (int) $page->ParentID,
+            'Version'              => (int) $page->Version,
+            'Content'              => $doc,
+            'Created'              => $page->Created,
+            'LastEdited'           => $page->LastEdited,
+            'CreatedBy'            => $this->formatMember($page->CreatedBy()),
+            'LastEditedBy'         => $this->formatMember($page->LastEditedBy()),
+            'Organization'         => [
+                'ID'      => (int) $org->ID,
+                'Title'   => $org->Title,
+                'LogoURL' => $org->RenderLogo(40),
+            ],
+            'Breadcrumbs'          => $breadcrumbs,
+            'Children'             => $children,
+            'Links'                => (object) $links,
+            'Images'               => (object) TextImage::urlsForPage($page),
+            'VisibleForRoleIDs'    => array_map('intval', $page->VisibleForRoles()->column('ID')),
+            'RestrictedByAncestor' => $page->ParentID ? $access->isRestrictedInPath((int) $page->ParentID) : false,
+            'Trashed'              => $page->isTrashed(),
+            'CanEdit'              => $editable,
+            'CanDelete'            => $editable,
+            'TypeData'             => (object) $page->pageType()->apiData($page, $access),
+        ];
+    }
+
+    // ── Baum & Seiten ───────────────────────────────────────────────────
+
+    /**
+     * GET /api/v1/text?organization=ID — Organisationen mit Text-Totem und der
+     * Seitenbaum der gewählten (ohne Angabe: der ersten). `roles` sind die
+     * OrgRoles der Organisation (für die Sichtbarkeits-Auswahl).
+     */
+    public function index(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+
+        $orgs = $this->textOrganizations($member);
+        $orgID = (int) $request->getVar('organization');
+        $current = null;
+        foreach ($orgs as $access) {
+            if (!$current || (int) $access->org->ID === $orgID) {
+                $current = $access;
+            }
+            if ((int) $access->org->ID === $orgID) {
+                break;
+            }
+        }
+
+        $types = [];
+        foreach (TextPage::pageTypes() as $key => $type) {
+            $types[] = ['Key' => $key, 'Label' => $type->label(), 'Icon' => $type->defaultIcon()];
+        }
+
+        $roles = [];
+        if ($current) {
+            foreach (OrgRole::get()->filter('OrganizationID', $current->org->ID)->sort('SortOrder') as $role) {
+                $roles[] = ['ID' => (int) $role->ID, 'Title' => $role->Title];
+            }
+        }
+
+        return $this->jsonResponse([
+            'organizations' => array_map(fn ($a) => $this->formatOrg($a), $orgs),
+            'organization'  => $current ? (int) $current->org->ID : null,
+            'pages'         => $current ? $this->treeFor($current) : [],
+            'roles'         => $roles,
+            'types'         => $types,
+        ]);
+    }
+
+    /** GET /api/v1/text/page/$ID oder /page?hash=… */
+    public function page(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member, true);
+        if ($error) {
+            return $error;
+        }
+        return $this->jsonResponse(['page' => $this->formatPage($page, $access)]);
+    }
+
+    /**
+     * POST /api/v1/text/store {OrganizationID, ParentID?, Title, Type?, Icon?, Content?}
+     */
+    public function store(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $body = $this->getJsonBody();
+        $access = TextAccess::for($member, (int) ($body['OrganizationID'] ?? 0));
+        if (!$access || !$access->canEdit) {
+            return $this->errorResponse('Keine Berechtigung für diese Organisation', 403);
+        }
+        $parentID = (int) ($body['ParentID'] ?? 0);
+        if ($parentID) {
+            $parent = TextPage::get()->byID($parentID);
+            if (!$parent || (int) $parent->OrganizationID !== (int) $access->org->ID || $parent->isTrashed() || !$access->canView($parent)) {
+                return $this->errorResponse('Übergeordnete Seite nicht gefunden', 404);
+            }
+        }
+        $type = (string) ($body['Type'] ?? 'document');
+        if (!TextPage::typeFor($type)) {
+            return $this->errorResponse('Unbekannter Seitentyp', 400);
+        }
+
+        $page = TextPage::create([
+            'OrganizationID' => $access->org->ID,
+            'ParentID'       => $parentID,
+            'Title'          => mb_substr(trim((string) ($body['Title'] ?? '')), 0, 255) ?: 'Unbenannt',
+            'Type'           => $type,
+            'Icon'           => $this->cleanIcon($body['Icon'] ?? null),
+            'CreatedByID'    => $member->ID,
+            'LastEditedByID' => $member->ID,
+        ]);
+        if ($error = $page->pageType()->applyBody($page, $body, $access)) {
+            return $this->errorResponse($error, 400);
+        }
+        if ($error = $this->writePage($page)) {
+            return $this->errorResponse($error, 400);
+        }
+        if (isset($body['Content'])) {
+            $page->setContentDoc($body['Content']);
+        } else {
+            $page->refreshPlainText();
+        }
+        $page->write();
+        $page->snapshot($member, true);
+
+        return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Seite angelegt');
+    }
+
+    private function cleanIcon(mixed $icon): ?string
+    {
+        if (!is_string($icon)) {
+            return null;
+        }
+        $icon = trim($icon);
+        // Ein Emoji (bis zu ein paar Codepoints) oder ein Lucide-Name
+        if ($icon === '' || mb_strlen($icon) > 32 || preg_match('/[<>"\'&\s]/', $icon)) {
+            return null;
+        }
+        return $icon;
+    }
+
+    /**
+     * PUT /api/v1/text/update/$ID {Title?, Icon?, Content?, BaseVersion?, Force?, …Typfelder}
+     *
+     * Konfliktwarnung: Wird mit einer BaseVersion gespeichert, die nicht mehr der
+     * aktuellen Version entspricht (jemand anderes hat inzwischen gespeichert),
+     * antwortet die API mit 409 und dem aktuellen Stand — außer bei Force.
+     */
+    public function update(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'PUT') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        if (strlen((string) $request->getBody()) > TextContent::MAX_BYTES) {
+            return $this->errorResponse('Die Seite ist zu groß', 413);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member);
+        if ($error) {
+            return $error;
+        }
+        if (!$access->canEditPage($page)) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+
+        $body = $this->getJsonBody();
+        $base = isset($body['BaseVersion']) ? (int) $body['BaseVersion'] : null;
+        $changesContent = array_key_exists('Title', $body) || array_key_exists('Content', $body);
+        if ($changesContent && $base !== null && $base !== (int) $page->Version && empty($body['Force'])) {
+            $last = $page->LastEditedBy();
+            return $this->jsonResponse([
+                'success'  => false,
+                'conflict' => true,
+                'error'    => ($last && $last->exists() ? $last->getDisplayName() : 'Jemand') . ' hat die Seite inzwischen geändert.',
+                'page'     => $this->formatPage($page, $access),
+            ], 409);
+        }
+
+        $before = [$page->Title, $page->Content];
+        if (array_key_exists('Title', $body)) {
+            $title = mb_substr(trim((string) $body['Title']), 0, 255);
+            if ($title === '') {
+                return $this->errorResponse('Bitte einen Titel angeben', 400);
+            }
+            $page->Title = $title;
+        }
+        if (array_key_exists('Icon', $body)) {
+            $page->Icon = $this->cleanIcon($body['Icon']) ?? $page->pageType()->defaultIcon();
+        }
+        if (array_key_exists('Content', $body)) {
+            $page->setContentDoc($body['Content']);
+        }
+        if ($error = $page->pageType()->applyBody($page, $body, $access)) {
+            return $this->errorResponse($error, 400);
+        }
+
+        $changed = [$page->Title, $page->Content] !== $before;
+        if ($changed) {
+            $page->Version = (int) $page->Version + 1;
+            $page->LastEditedByID = $member->ID;
+            if ($page->Title !== $before[0]) {
+                $page->refreshPlainText();
+            }
+        }
+        if ($error = $this->writePage($page)) {
+            return $this->errorResponse($error, 400);
+        }
+        if ($changed) {
+            $page->snapshot($member);
+        }
+
+        return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Gespeichert');
+    }
+
+    /**
+     * POST /api/v1/text/move/$ID {ParentID, OrderedIDs} — wie im Lager: neue
+     * Elternseite (0 = oberste Ebene) und die Reihenfolge der Ebene inkl. der Seite.
+     */
+    public function move(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member);
+        if ($error) {
+            return $error;
+        }
+        if (!$access->canEditPage($page)) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+
+        $body = $this->getJsonBody();
+        $orderedIDs = array_values(array_unique(array_map('intval', (array) ($body['OrderedIDs'] ?? []))));
+        if (!in_array((int) $page->ID, $orderedIDs, true)) {
+            return $this->errorResponse('Ungültige Reihenfolge', 400);
+        }
+        $parentID = (int) ($body['ParentID'] ?? 0);
+        if ($parentID) {
+            $parent = TextPage::get()->byID($parentID);
+            if (!$parent || (int) $parent->OrganizationID !== (int) $page->OrganizationID || $parent->isTrashed() || !$access->canEditPage($parent)) {
+                return $this->errorResponse('Ziel nicht gefunden', 404);
+            }
+            if ($access->isInSubtree((int) $page->ID, $parentID)) {
+                return $this->errorResponse('Eine Seite kann nicht unter sich selbst verschoben werden', 400);
+            }
+        }
+
+        $page->ParentID = $parentID;
+        $page->keepSortOrder = true;
+        $page->SortOrder = array_search((int) $page->ID, $orderedIDs, true);
+        if ($error = $this->writePage($page)) {
+            return $this->errorResponse($error, 400);
+        }
+
+        $siblings = TextPage::get()->filter([
+            'ID'             => $orderedIDs,
+            'ParentID'       => $parentID,
+            'OrganizationID' => $page->OrganizationID,
+        ])->exclude('ID', $page->ID);
+        foreach ($siblings as $sibling) {
+            $index = array_search((int) $sibling->ID, $orderedIDs, true);
+            if ($index !== false && (int) $sibling->SortOrder !== $index && $access->canView($sibling)) {
+                $sibling->keepSortOrder = true;
+                $sibling->SortOrder = $index;
+                $sibling->write();
+            }
+        }
+
+        TextAccess::reset();
+        $access = TextAccess::for($member, (int) $page->OrganizationID);
+        return $this->successResponse(['pages' => $this->treeFor($access)], 'Seite verschoben');
+    }
+
+    /** PUT /api/v1/text/visibility/$ID {RoleIDs: int[]} — leer = alle Mitglieder */
+    public function visibility(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'PUT') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member);
+        if ($error) {
+            return $error;
+        }
+        if (!$access->canEditPage($page)) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+
+        $body = $this->getJsonBody();
+        $requested = array_values(array_unique(array_map('intval', (array) ($body['RoleIDs'] ?? []))));
+        $roleIDs = $requested
+            ? array_map('intval', OrgRole::get()->filter(['ID' => $requested, 'OrganizationID' => $page->OrganizationID])->column('ID'))
+            : [];
+        if (count($roleIDs) !== count($requested)) {
+            return $this->errorResponse('Unbekannte Rolle', 400);
+        }
+        if (!$access->canRestrictTo($roleIDs)) {
+            return $this->errorResponse('Du würdest die Seite danach selbst nicht mehr sehen. Wähle mindestens eine deiner Rollen aus.', 400);
+        }
+
+        $page->VisibleForRoles()->setByIDList($roleIDs);
+        TextAccess::reset();
+        $access = TextAccess::for($member, (int) $page->OrganizationID);
+
+        return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Sichtbarkeit gespeichert');
+    }
+
+    // ── Papierkorb ──────────────────────────────────────────────────────
+
+    /** DELETE /api/v1/text/remove/$ID — Seite samt Unterseiten in den Papierkorb */
+    public function remove(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'DELETE') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member);
+        if ($error) {
+            return $error;
+        }
+        if (!$access->canEditPage($page)) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+        // Unterseiten, die der Nutzer nicht sieht, dürfen nicht unbemerkt mit verschwinden
+        foreach ($page->subtree(false) as $descendant) {
+            if (!$access->canView($descendant)) {
+                return $this->errorResponse('Unter dieser Seite liegen Seiten, die du nicht sehen kannst. Bitte eine Administratorin oder einen Administrator fragen.', 403);
+            }
+        }
+
+        $page->moveToTrash($member);
+
+        return $this->successResponse([], 'In den Papierkorb verschoben');
+    }
+
+    /** GET /api/v1/text/trash/$ID — Papierkorb der Organisation (ID) */
+    public function trash(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        $access = TextAccess::for($member, (int) $request->param('ID'));
+        if (!$access || !$access->canEdit) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+
+        TextPage::purgeExpired((int) $access->org->ID);
+
+        $entries = [];
+        $roots = TextPage::get()
+            ->filter(['OrganizationID' => $access->org->ID, 'DeletedAt:not' => null])
+            ->where('"TrashRootID" = "TextPage"."ID"')
+            ->sort('DeletedAt', 'DESC');
+        foreach ($roots as $root) {
+            if (!$access->canView($root)) {
+                continue;
+            }
+            $entries[] = $root->toTreeApi($access) + [
+                'DeletedAt'  => $root->DeletedAt,
+                'PurgeAt'    => date('Y-m-d H:i:s', strtotime((string) $root->DeletedAt) + TextPage::TRASH_DAYS * 86400),
+                'DeletedBy'  => $this->formatMember($root->DeletedBy()),
+                'ChildCount' => TextPage::get()->filter('TrashRootID', $root->ID)->exclude('ID', $root->ID)->count(),
+            ];
+        }
+
+        return $this->jsonResponse(['pages' => $entries, 'days' => TextPage::TRASH_DAYS]);
+    }
+
+    /** POST /api/v1/text/restore/$ID */
+    public function restore(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member, true);
+        if ($error) {
+            return $error;
+        }
+        if (!$access->canEdit || !$page->isTrashed() || (int) $page->TrashRootID !== (int) $page->ID) {
+            return $this->errorResponse('Diese Seite kann nicht wiederhergestellt werden', 400);
+        }
+
+        $page->restoreFromTrash();
+
+        return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Seite wiederhergestellt');
+    }
+
+    /** DELETE /api/v1/text/purge/$ID — endgültig löschen (nur aus dem Papierkorb) */
+    public function purge(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'DELETE') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member, true);
+        if ($error) {
+            return $error;
+        }
+        if (!$access->canEdit || !$page->isTrashed() || (int) $page->TrashRootID !== (int) $page->ID) {
+            return $this->errorResponse('Nur Seiten im Papierkorb können endgültig gelöscht werden', 400);
+        }
+
+        $page->purge();
+
+        return $this->successResponse([], 'Seite endgültig gelöscht');
+    }
+
+    // ── Versionen ───────────────────────────────────────────────────────
+
+    /** GET /api/v1/text/versions/$ID */
+    public function versions(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member, true);
+        if ($error) {
+            return $error;
+        }
+        $versions = [];
+        foreach ($page->Versions()->sort('ID', 'DESC')->limit(200) as $version) {
+            $versions[] = $version->toApi();
+        }
+        return $this->jsonResponse(['versions' => $versions, 'CanRestore' => $access->canEditPage($page) && !$page->isTrashed()]);
+    }
+
+    /** GET /api/v1/text/version/$ID — eine Version mit Inhalt (ID = Versions-ID) */
+    public function version(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        $version = TextPageVersion::get()->byID((int) $request->param('ID'));
+        $page = $version ? $version->Page() : null;
+        $access = $page && $page->exists() ? TextAccess::for($member, (int) $page->OrganizationID) : null;
+        if (!$access || !$access->canView($page)) {
+            return $this->errorResponse('Version nicht gefunden', 404);
+        }
+        return $this->jsonResponse(['version' => $version->toApi(true), 'images' => (object) TextImage::urlsForPage($page)]);
+    }
+
+    /** POST /api/v1/text/restoreVersion/$ID — Stand einer Version als neue Änderung übernehmen */
+    public function restoreVersion(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        $version = TextPageVersion::get()->byID((int) $request->param('ID'));
+        $page = $version ? $version->Page() : null;
+        $access = $page && $page->exists() ? TextAccess::for($member, (int) $page->OrganizationID) : null;
+        if (!$access || !$access->canView($page)) {
+            return $this->errorResponse('Version nicht gefunden', 404);
+        }
+        if (!$access->canEditPage($page) || $page->isTrashed()) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+
+        $page->Title = $version->Title ?: $page->Title;
+        // Erneut bereinigen: Rollen/Bilder könnten inzwischen gelöscht sein
+        $page->setContentDoc(TextContent::decode($version->Content));
+        $page->Version = (int) $page->Version + 1;
+        $page->LastEditedByID = $member->ID;
+        $page->write();
+        $page->snapshot($member, true);
+
+        return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Version wiederhergestellt');
+    }
+
+    // ── Suche ───────────────────────────────────────────────────────────
+
+    /**
+     * GET /api/v1/text/search?q=…&organization=ID — Volltextsuche über Titel und
+     * Inhalt (MySQL FULLTEXT, Präfixsuche je Wort); Wörter unter 3 Zeichen, die
+     * der Index nicht kennt, per LIKE. Nur sichtbare, nicht gelöschte Seiten.
+     */
+    public function search(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        $q = trim((string) $request->getVar('q'));
+        $orgID = (int) $request->getVar('organization');
+        $accesses = [];
+        foreach ($this->textOrganizations($member) as $access) {
+            if (!$orgID || (int) $access->org->ID === $orgID) {
+                $accesses[(int) $access->org->ID] = $access;
+            }
+        }
+        if ($q === '' || !$accesses) {
+            return $this->jsonResponse(['results' => []]);
+        }
+
+        $words = array_slice(array_filter(preg_split('/\s+/u', mb_strtolower($q)) ?: []), 0, 8);
+        $where = ['"TextPage"."DeletedAt" IS NULL', '"TextPage"."OrganizationID" IN (' . implode(',', array_keys($accesses)) . ')'];
+        $params = [];
+        $boolean = [];
+        foreach ($words as $word) {
+            // Zeichen, die im Boolean-Modus Operatoren sind, entfernen
+            $clean = preg_replace('/[+\-><()~*"@]+/u', ' ', $word) ?? '';
+            $clean = trim($clean);
+            if ($clean === '') {
+                continue;
+            }
+            if (mb_strlen($clean) >= 3 && !preg_match('/\s/u', $clean)) {
+                $boolean[] = '+' . $clean . '*';
+            } else {
+                $where[] = '(LOWER("TextPage"."Title") LIKE ? OR LOWER("TextPage"."PlainText") LIKE ?)';
+                $like = '%' . addcslashes($clean, '%_\\') . '%';
+                $params[] = $like;
+                $params[] = $like;
+            }
+        }
+        $score = '0';
+        if ($boolean) {
+            $match = 'MATCH("TextPage"."Title", "TextPage"."PlainText") AGAINST (? IN BOOLEAN MODE)';
+            $where[] = $match;
+            $params[] = implode(' ', $boolean);
+            $score = 'MATCH("TextPage"."Title", "TextPage"."PlainText") AGAINST (?)';
+            array_unshift($params, implode(' ', array_map(fn ($b) => trim($b, '+*'), $boolean)));
+        }
+
+        $rows = DB::prepared_query(
+            'SELECT "TextPage"."ID", ' . $score . ' AS "Score" FROM "TextPage" WHERE ' . implode(' AND ', $where)
+            . ' ORDER BY "Score" DESC, "TextPage"."LastEdited" DESC LIMIT 200',
+            $params
+        );
+
+        $results = [];
+        foreach ($rows as $row) {
+            $page = TextPage::get()->byID((int) $row['ID']);
+            $access = $page ? ($accesses[(int) $page->OrganizationID] ?? null) : null;
+            if (!$access || !$access->canView($page)) {
+                continue;
+            }
+            $results[] = $page->toTreeApi($access) + [
+                'OrganizationID' => (int) $page->OrganizationID,
+                'Snippet'        => $this->snippet((string) $page->PlainText, $words),
+                'Path'           => implode(' / ', array_map(fn ($p) => $p->Title, $page->ancestors())),
+            ];
+            if (count($results) >= 50) {
+                break;
+            }
+        }
+
+        return $this->jsonResponse(['results' => $results]);
+    }
+
+    /** Textausschnitt um den ersten Treffer */
+    private function snippet(string $text, array $words): string
+    {
+        $text = preg_replace('/\s+/u', ' ', $text) ?? '';
+        $pos = false;
+        foreach ($words as $word) {
+            $pos = mb_stripos($text, $word);
+            if ($pos !== false) {
+                break;
+            }
+        }
+        $start = max(0, ($pos ?: 0) - 60);
+        $snippet = mb_substr($text, $start, 180);
+        return ($start > 0 ? '…' : '') . $snippet . (mb_strlen($text) > $start + 180 ? '…' : '');
+    }
+
+    // ── Bilder ──────────────────────────────────────────────────────────
+
+    /**
+     * POST /api/v1/text/image/$ID (multipart `file`) — Bild für eine Seite in
+     * den Bunny-Speicher der Organisation. Ohne Speicher 409 `needsStorage`.
+     */
+    public function image(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member);
+        if ($error) {
+            return $error;
+        }
+        if (!$access->canEditPage($page)) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+        $config = PhotoStorageConfig::forOrganization((int) $page->OrganizationID);
+        if (!$config || !$config->isComplete()) {
+            return $this->jsonResponse([
+                'success'      => false,
+                'needsStorage' => true,
+                'error'        => 'Für diese Organisation ist noch kein Bunny-Speicher eingerichtet.',
+            ], 409);
+        }
+
+        $file = $_FILES['file'] ?? null;
+        if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
+            return $this->errorResponse('Datei fehlt oder ist zu groß', 400);
+        }
+        try {
+            $image = self::storeImage($page, $file['tmp_name'], (int) $file['size'], $member);
+        } catch (\InvalidArgumentException $e) {
+            return $this->errorResponse($e->getMessage(), 400);
+        } catch (\RuntimeException $e) {
+            return $this->errorResponse($e->getMessage(), 502);
+        }
+
+        return $this->successResponse([
+            'image' => [
+                'id'     => (int) $image->ID,
+                'url'    => $config->client()->publicURL($image->StoragePath),
+                'width'  => (int) $image->Width,
+                'height' => (int) $image->Height,
+            ],
+        ]);
+    }
+
+    /**
+     * Bild aus einer lokalen (temporären) Datei zu Bunny hochladen und als
+     * TextImage der Seite anlegen — dieselbe Datei zweimal wird nur einmal gespeichert.
+     *
+     * @throws \InvalidArgumentException bei ungültiger Datei
+     * @throws \RuntimeException wenn Bunny fehlt oder der Upload scheitert
+     */
+    public static function storeImage(TextPage $page, string $path, int $size, ?Member $by): TextImage
+    {
+        if ($size > TextImage::MAX_SIZE) {
+            throw new \InvalidArgumentException('Das Bild darf höchstens 15 MB groß sein');
+        }
+        $mime = mime_content_type($path) ?: '';
+        $extension = TextImage::TYPES[$mime] ?? null;
+        $dimensions = $extension ? getimagesize($path) : false;
+        if (!$extension || !$dimensions) {
+            throw new \InvalidArgumentException('Nur JPEG, PNG, WebP und GIF werden angenommen');
+        }
+        $config = PhotoStorageConfig::forOrganization((int) $page->OrganizationID);
+        if (!$config || !$config->isComplete()) {
+            throw new \RuntimeException('Für diese Organisation ist noch kein Bunny-Speicher eingerichtet.');
+        }
+
+        $hash = sha1_file($path);
+        $image = TextImage::get()->filter(['PageID' => $page->ID, 'Hash' => $hash])->first();
+        if ($image) {
+            return $image;
+        }
+        $image = TextImage::create([
+            'PageID'       => $page->ID,
+            'UploadedByID' => $by?->ID ?? 0,
+            'StoragePath'  => sprintf('text/%d/%d/%s.%s', $page->OrganizationID, $page->ID, bin2hex(random_bytes(16)), $extension),
+            'Hash'         => $hash,
+            'Width'        => (int) $dimensions[0],
+            'Height'       => (int) $dimensions[1],
+            'FileSize'     => $size,
+        ]);
+        $config->client()->upload($path, $image->StoragePath, $mime);
+        $image->write();
+        return $image;
+    }
+
+    /** GET /api/v1/text/images/$ID — frisch signierte Bild-URLs einer Seite */
+    public function images(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        [$page, , $error] = $this->loadPage($request, $member, true);
+        if ($error) {
+            return $error;
+        }
+        return $this->jsonResponse(['images' => (object) TextImage::urlsForPage($page)]);
+    }
+}

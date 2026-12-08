@@ -67,6 +67,7 @@ use SilverStripe\View\Parsers\URLSegmentFilter;
  * @method \SilverStripe\ORM\ManyManyList|\App\Teams\OrgEventAgeGroup[] AgeGroups()
  * @method \SilverStripe\ORM\ManyManyList|\SilverStripe\Assets\Image[] Images()
  * @method \SilverStripe\ORM\ManyManyList|\App\Skript\Script[] Scripts()
+ * @method \SilverStripe\ORM\ManyManyList|\App\Text\TextPage[] TextPages()
  * @method \SilverStripe\ORM\DataList|\App\Skript\ScriptRoleAssignment[] RoleAssignments()
  * @method \SilverStripe\ORM\DataList|\App\Money\MoneyAccount[] MoneyAccounts()
  * @method \SilverStripe\ORM\DataList|\App\Teams\OrgEventInterest[] Interests()
@@ -149,6 +150,11 @@ class OrgEvent extends DataObject
         // Skripte der Organisation, die bei diesem Event gespielt werden — ein Skript
         // kann zu mehreren Events gehören
         "Scripts"   => Script::class,
+    ];
+
+    // Seiten des Text-Totems (v.a. Skripte), die zu diesem Event gehören
+    private static $belongs_many_many = [
+        "TextPages" => \App\Text\TextPage::class . '.Events',
     ];
 
     private static $cascade_deletes = [
@@ -665,6 +671,7 @@ class OrgEvent extends DataObject
         $this->AgeGroups()->removeAll();
         // Die Skripte selbst bleiben erhalten, nur die Verknüpfung fällt weg
         $this->Scripts()->removeAll();
+        $this->TextPages()->removeAll();
         // Im Feed geteilte Events: Beiträge ohne eigenen Text verschwinden, die anderen verlieren nur das Event
         foreach (FeedPost::get()->filter('EventID', $this->ID) as $post) {
             if (FeedPost::plainText((string) $post->Content) === '') {

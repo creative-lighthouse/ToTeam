@@ -47,7 +47,10 @@ class OrgPermissions
     public const ROOMS_VIEW = 'ROOMS_VIEW';
     public const ROOMS_DELETE = 'ROOMS_DELETE';
 
-    public const SCRIPT_EDIT = 'SCRIPT_EDIT';
+    /** Text-Totem: Seiten anlegen, bearbeiten, verschieben, Sichtbarkeit setzen (früher SCRIPT_EDIT) */
+    public const TEXT_EDIT = 'TEXT_EDIT';
+    /** Nur noch für die Datenmigration (MigrateScriptsToTextTask) */
+    public const LEGACY_SCRIPT_EDIT = 'SCRIPT_EDIT';
     public const SCRIPT_MANAGE_ROLES = 'SCRIPT_MANAGE_ROLES';
 
     public const MARKETING_MANAGE_SIZES = 'MARKETING_MANAGE_SIZES';
@@ -123,8 +126,8 @@ class OrgPermissions
                 self::ROOMS_VIEW => 'Räume ansehen',
                 self::ROOMS_DELETE => 'Räume löschen',
             ],
-            'Skript' => [
-                self::SCRIPT_EDIT => 'Skripte bearbeiten',
+            'Texte' => [
+                self::TEXT_EDIT => 'Seiten & Skripte anlegen und bearbeiten',
                 self::SCRIPT_MANAGE_ROLES => 'Skript-Rollen verwalten & zuweisen',
             ],
             'Marketing' => [

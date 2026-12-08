@@ -51,7 +51,7 @@ class Organization extends DataObject implements PermissionProvider
         'links'         => 'EnableLinks',
         'map'           => 'EnableMap',
         'tasks'         => 'EnableTasks',
-        'skript'        => 'EnableSkript',
+        'text'          => 'EnableSkript', // Text-Totem (früher "skript"; Feldname bleibt)
         'marketing'     => 'EnableMarketing',
         'inventory'     => 'EnableInventory',
         'feedback'      => 'EnableFeedback',
@@ -131,7 +131,7 @@ class Organization extends DataObject implements PermissionProvider
         "EnableLinks"         => "Links & Downloads",
         "EnableMap"           => "Lagepläne",
         "EnableTasks"         => "Aufgaben",
-        "EnableSkript"        => "Skript",
+        "EnableSkript"        => "Texte & Skripte",
         "EnableMarketing"     => "Marketing",
         "EnableInventory"     => "Inventar",
         "EnableFeedback"      => "Feedback",
