@@ -1,8 +1,8 @@
 <template>
   <nav class="text-tree-panel" aria-label="Seiten">
-    <ul v-if="store.rootPages.length" class="text-tree text-tree--root" role="tree">
+    <ul v-if="roots.length" class="text-tree text-tree--root" role="tree">
       <TextTreeNode
-        v-for="page in store.rootPages"
+        v-for="page in roots"
         :key="page.ID"
         :page="page"
         :active-id="activeId"
@@ -12,14 +12,14 @@
         @navigate="emit('navigate')"
       />
     </ul>
-    <p v-else class="text-tree-panel_empty">Noch keine Seiten.</p>
+    <p v-else class="text-tree-panel_empty">{{ emptyText }}</p>
 
     <!-- Ganz nach oben ziehen = oberste Ebene, ans Ende -->
     <div
-      v-if="canEdit && dragging"
+      v-if="canEdit && dragging && rootDrop"
       class="text-tree-panel_root-drop"
-      :class="{ 'text-tree-panel_root-drop--over': overZone === 'root' }"
-      data-drop-zone="root"
+      :class="{ 'text-tree-panel_root-drop--over': overZone === `root:${section}` }"
+      :data-drop-zone="`root:${section}`"
     >Auf oberste Ebene verschieben</div>
   </nav>
 </template>
@@ -32,6 +32,13 @@ import TextTreeNode from '@components/text/TextTreeNode.vue'
 
 const props = defineProps({
   activeId: { type: Number, default: null },
+  // Seiten der obersten Ebene dieses Abschnitts (Favoriten, Notizbücher, Seiten)
+  roots: { type: Array, required: true },
+  // Name des Abschnitts (für das Merken des Aufklapp-Zustands)
+  section: { type: String, default: 'pages' },
+  // Ablagefläche "Auf oberste Ebene verschieben" anbieten
+  rootDrop: { type: Boolean, default: true },
+  emptyText: { type: String, default: 'Noch keine Seiten.' },
 })
 const emit = defineEmits(['navigate'])
 
@@ -39,7 +46,7 @@ const store = useTextStore()
 const canEdit = computed(() => !!store.organization?.CanEdit)
 
 // Aufgeklappte Seiten, pro Organisation gemerkt
-const storageKey = computed(() => `toteam_text_tree_${store.organizationId}`)
+const storageKey = computed(() => `toteam_text_tree_${props.section}_${store.organizationId}`)
 const expandedIds = ref(new Set())
 
 function loadExpanded() {
@@ -90,6 +97,11 @@ function resolveTarget(page, zone, ratio) {
   const targetId = Number(match[1])
   if (targetId === page.ID || store.descendantIds(page.ID).has(targetId)) return null
   const position = ratio < EDGE ? 'before' : ratio > 1 - EDGE ? 'after' : 'inside'
+  // Notizbücher bleiben auf der obersten Ebene
+  if (page.Type === 'notebook') {
+    const target = store.byId.get(targetId)
+    if (position === 'inside' || (target?.ParentID || 0) !== 0) return null
+  }
   return { targetId, position }
 }
 
@@ -117,7 +129,7 @@ async function drop(page, zone, ratio) {
   clearTimeout(expandTimer)
   let parentId
   let siblings
-  if (zone === 'root') {
+  if (zone?.startsWith('root:')) {
     parentId = 0
     siblings = [...store.rootPages.filter(p => p.ID !== page.ID), page]
   } else {

@@ -15,6 +15,9 @@ use App\Text\TextPageVersion;
 use App\Text\TextProtocolAttendee;
 use App\Text\TextProtocol;
 use App\Text\TextCollab;
+use App\Text\TextPageFavorite;
+use App\Text\Types\NotebookType;
+use App\Teams\OrgEvent;
 use App\Text\Export\TextExporter;
 use App\Text\Import\TextImporter;
 use App\Calendar\Appointment;
@@ -42,6 +45,10 @@ class TextApiController extends ApiController
         'update',
         'move',
         'convert',
+        'favorite',
+        'home',
+        'pageEvents',
+        'eventNotebooks',
         'export',
         'import',
         'visibility',
@@ -223,6 +230,7 @@ class TextApiController extends ApiController
             'RestrictedByAncestor' => $page->ParentID ? $access->isRestrictedInPath((int) $page->ParentID) : false,
             'Trashed'              => $page->isTrashed(),
             'ExportFormats'        => TextExporter::formatsFor($page),
+            'IsFavorite'           => TextPageFavorite::get()->filter(['PageID' => $page->ID, 'MemberID' => $access->member->ID])->exists(),
             // Echtzeit (Hocuspocus): null, wenn nicht eingerichtet
             'Collab'               => TextCollab::apiInfo($page, $access->member),
             'CanEdit'              => $editable,
@@ -272,6 +280,7 @@ class TextApiController extends ApiController
         return $this->jsonResponse([
             'organizations' => array_map(fn ($a) => $this->formatOrg($a), $orgs),
             'organization'  => $current ? (int) $current->org->ID : null,
+            'favorites'     => $current ? $this->favoriteIDs($current) : [],
             'pages'         => $current ? $this->treeFor($current) : [],
             'roles'         => $roles,
             'types'         => $types,
@@ -552,9 +561,12 @@ class TextApiController extends ApiController
             return $this->errorResponse('Unbekannter Seitentyp', 400);
         }
         // Nur Text-Seiten untereinander: Tabellen haben ein anderes Inhaltsformat
-        $convertible = ['document', 'script'];
+        $convertible = ['document', 'script', 'notebook'];
         if (!in_array($type, $convertible, true) || !in_array($page->Type, $convertible, true)) {
             return $this->errorResponse('Diese Seite lässt sich nicht umwandeln', 400);
+        }
+        if ($type === 'notebook' && $page->ParentID) {
+            return $this->errorResponse('Nur Seiten auf der obersten Ebene können Notizbücher werden', 400);
         }
         if ($type === $page->Type) {
             return $this->successResponse(['page' => $this->formatPage($page, $access)]);
@@ -565,9 +577,10 @@ class TextApiController extends ApiController
             foreach ($page->ScriptRoles() as $role) {
                 $role->delete(); // Besetzungen, Foto-Charaktere und Absatz-Verweise gehen mit
             }
-            $page->Events()->removeAll();
         }
-        if ($page->AppointmentID || $page->ProtocolAttendees()->exists()) {
+        // Event-Zuordnungen gibt es nur bei Skripten und Notizbüchern — jeweils mit eigener Bedeutung
+        $page->Events()->removeAll();
+        if ($type !== 'document' && ($page->AppointmentID || $page->ProtocolAttendees()->exists())) {
             TextProtocol::unlink($page);
         }
 
@@ -590,6 +603,173 @@ class TextApiController extends ApiController
             ['page' => $this->formatPage($page, $access)],
             'Umgewandelt in ' . $newType->label()
         );
+    }
+
+    // ── Favoriten, Startseite, Notizbücher ──────────────────────────────
+
+    /** Favoriten des Nutzers in der Organisation (sichtbar, nicht im Papierkorb), in seiner Reihenfolge */
+    private function favoriteIDs(TextAccess $access): array
+    {
+        $ids = [];
+        $favorites = TextPageFavorite::get()->filter([
+            'MemberID'            => $access->member->ID,
+            'Page.OrganizationID' => $access->org->ID,
+            'Page.DeletedAt'      => null,
+        ]);
+        foreach ($favorites as $favorite) {
+            if ($access->canView((int) $favorite->PageID)) {
+                $ids[] = (int) $favorite->PageID;
+            }
+        }
+        return $ids;
+    }
+
+    /** POST /api/v1/text/favorite/$ID {Favorite: bool} — Stern an/aus (persönlich) */
+    public function favorite(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member);
+        if ($error) {
+            return $error;
+        }
+        $existing = TextPageFavorite::get()->filter(['PageID' => $page->ID, 'MemberID' => $member->ID])->first();
+        if (!empty($this->getJsonBody()['Favorite'])) {
+            if (!$existing) {
+                TextPageFavorite::create([
+                    'PageID'    => $page->ID,
+                    'MemberID'  => $member->ID,
+                    'SortOrder' => TextPageFavorite::get()->filter('MemberID', $member->ID)->max('SortOrder') + 1,
+                ])->write();
+            }
+        } elseif ($existing) {
+            $existing->delete();
+        }
+        return $this->successResponse(['favorites' => $this->favoriteIDs($access)]);
+    }
+
+    /**
+     * GET /api/v1/text/home?organization=ID — Startseite: Notizbücher und die
+     * zuletzt bearbeiteten Seiten (sichtbar, nicht im Papierkorb).
+     */
+    public function home(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        $access = TextAccess::for($member, (int) $request->getVar('organization'));
+        if (!$access || !$access->isMember) {
+            return $this->errorResponse('Keine Berechtigung für diese Organisation', 403);
+        }
+
+        $card = function (TextPage $page) use ($access) {
+            return $page->toTreeApi($access) + [
+                'LastEdited'   => $page->LastEdited,
+                'LastEditedBy' => $this->formatMember($page->LastEditedBy()),
+                'Path'         => implode(' / ', array_map(fn ($p) => $p->Title, $page->ancestors())),
+                'Excerpt'      => mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $page->PlainText) ?? ''), 0, 160),
+            ];
+        };
+
+        $recent = [];
+        foreach (TextPage::live()->filter('OrganizationID', $access->org->ID)->sort('LastEdited', 'DESC')->limit(60) as $page) {
+            if ($access->canView($page)) {
+                $recent[] = $card($page);
+            }
+            if (count($recent) >= 12) {
+                break;
+            }
+        }
+
+        $notebooks = [];
+        foreach (TextPage::live()->filter(['OrganizationID' => $access->org->ID, 'Type' => 'notebook']) as $page) {
+            if ($access->canView($page)) {
+                $notebooks[] = $card($page) + (new NotebookType())->apiData($page, $access);
+            }
+        }
+
+        return $this->jsonResponse(['recent' => $recent, 'notebooks' => $notebooks]);
+    }
+
+    /** Events der Organisation zur Auswahl (neueste zuerst) */
+    private function orgEvents(TextPage $page): array
+    {
+        return array_map(
+            fn (OrgEvent $event) => NotebookType::formatEvent($event),
+            OrgEvent::get()->filter('OrganizationID', $page->OrganizationID)->sort('DateStart', 'DESC')->limit(100)->toArray()
+        );
+    }
+
+    /**
+     * GET/PUT /api/v1/text/pageEvents/$ID {EventIDs} — Events eines Notizbuchs
+     * (GET liefert zusätzlich die wählbaren Events der Organisation).
+     */
+    public function pageEvents(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member);
+        if ($error) {
+            return $error;
+        }
+        if ($page->Type !== 'notebook') {
+            return $this->errorResponse('Nur Notizbücher lassen sich hier Events zuordnen', 400);
+        }
+        if ($request->httpMethod() === 'GET') {
+            return $this->jsonResponse([
+                'events'   => $this->orgEvents($page),
+                'selected' => array_map('intval', $page->Events()->column('ID')),
+            ]);
+        }
+        if ($request->httpMethod() !== 'PUT') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        if (!$access->canEditPage($page)) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+        $requested = array_values(array_unique(array_map('intval', (array) ($this->getJsonBody()['EventIDs'] ?? []))));
+        $valid = $requested
+            ? array_map('intval', OrgEvent::get()->filter(['ID' => $requested, 'OrganizationID' => $page->OrganizationID])->column('ID'))
+            : [];
+        if (count($valid) !== count($requested)) {
+            return $this->errorResponse('Unbekanntes Event', 400);
+        }
+        $page->Events()->setByIDList($valid);
+        return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Gespeichert');
+    }
+
+    /** GET /api/v1/text/eventNotebooks/$ID — Notizbücher eines Events (für die Event-Seite) */
+    public function eventNotebooks(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        $event = OrgEvent::get()->byID((int) $request->param('ID'));
+        if (!$event || !$event->isInternalFor($member)) {
+            return $this->errorResponse('Event nicht gefunden', 404);
+        }
+        $access = TextAccess::for($member, (int) $event->OrganizationID);
+        $notebooks = [];
+        if ($access && $access->isMember) {
+            foreach ($event->TextPages()->filter(['Type' => 'notebook', 'DeletedAt' => null])->sort('Title') as $page) {
+                if ($access->canView($page)) {
+                    $notebooks[] = $page->toTreeApi($access) + [
+                        'PageCount'  => count($page->subtree(false)) - 1,
+                        'LastEdited' => $page->LastEdited,
+                    ];
+                }
+            }
+        }
+        return $this->jsonResponse(['notebooks' => $notebooks]);
     }
 
     /**

@@ -111,6 +111,50 @@ body .area_content .section.section--TextPage.section--TextPage {
         padding: 0.25rem 0.4rem 0.1rem 0.5rem;
     }
 
+    .text-sidebar_home {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.3rem 0.5rem;
+        border-radius: 0.375rem;
+        color: var(--ColorBlack);
+        text-decoration: none;
+
+        &:hover,
+        &.is-active {
+            background: var(--ColorLightGray);
+        }
+
+        &.is-active {
+            font-weight: 600;
+        }
+    }
+
+    // Einklappbare Abschnitte (Favoriten, Notizbücher, Seiten)
+    .text-sidebar_section-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.2rem;
+        padding: 0.1rem 0.2rem 0.1rem 0;
+        border: none;
+        background: none;
+        color: var(--ColorBlack);
+        cursor: pointer;
+
+        &[aria-expanded="true"] .text-sidebar_section-chevron {
+            transform: rotate(90deg);
+        }
+    }
+
+    .text-sidebar_section-chevron {
+        opacity: 0.5;
+        transition: transform 0.15s ease;
+    }
+
+    .text-sidebar_section {
+        margin-top: 0.4rem;
+    }
+
     .text-sidebar_section-title {
         font-size: 0.75rem;
         font-weight: 600;
@@ -162,26 +206,6 @@ body .area_content .section.section--TextPage.section--TextPage {
         opacity: 0.7;
     }
 
-    .text-welcome {
-        max-width: 50rem;
-        margin: 0 auto;
-        padding: 3rem clamp(1rem, 5vw, 4rem);
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-        align-items: flex-start;
-
-        .app-button {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.3rem;
-        }
-    }
-
-    .text-welcome_title {
-        margin: 0;
-        font-size: 2rem;
-    }
 }
 
 @media print {

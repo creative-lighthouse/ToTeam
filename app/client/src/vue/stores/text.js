@@ -14,6 +14,7 @@ export const useTextStore = defineStore('text', () => {
   const pages = ref([]) // flach: { ID, Hash, Title, Icon, Type, ParentID, SortOrder, Restricted }
   const roles = ref([]) // OrgRoles der Organisation (Sichtbarkeit)
   const types = ref([]) // { Key, Label, Icon }
+  const favorites = ref([]) // persönliche Favoriten (Seiten-IDs) in dieser Organisation
   const loading = ref(false)
   const currentPage = ref(null)
 
@@ -27,6 +28,10 @@ export const useTextStore = defineStore('text', () => {
   }
 
   const rootPages = computed(() => childrenOf(0))
+  // Notizbücher stehen in einem eigenen Abschnitt, die übrigen Seiten der obersten Ebene darunter
+  const notebooks = computed(() => rootPages.value.filter(p => p.Type === 'notebook'))
+  const plainRootPages = computed(() => rootPages.value.filter(p => p.Type !== 'notebook'))
+  const favoritePages = computed(() => favorites.value.map(id => byId.value.get(id)).filter(Boolean))
 
   function descendantIds(id) {
     const result = new Set()
@@ -66,6 +71,7 @@ export const useTextStore = defineStore('text', () => {
       pages.value = response.pages || []
       roles.value = response.roles || []
       types.value = response.types || []
+      favorites.value = response.favorites || []
       return response
     } finally {
       loading.value = false
@@ -234,6 +240,37 @@ export const useTextStore = defineStore('text', () => {
     return response
   }
 
+  // ── Favoriten, Startseite, Notizbücher ──────────────────────────────
+
+  async function toggleFavorite(id, favorite) {
+    const response = await apiPost(`/text/favorite/${id}`, { Favorite: favorite })
+    if (response.success) {
+      favorites.value = response.data.favorites
+      if (currentPage.value?.ID === id) currentPage.value.IsFavorite = favorite
+    }
+    return response
+  }
+
+  function fetchHome() {
+    return apiGet(`/text/home?organization=${organizationId.value}`, false)
+  }
+
+  function fetchPageEvents(id) {
+    return apiGet(`/text/pageEvents/${id}`, false)
+  }
+
+  async function savePageEvents(id, eventIds) {
+    const response = await apiPut(`/text/pageEvents/${id}`, { EventIDs: eventIds })
+    if (response.success && currentPage.value?.ID === id) {
+      currentPage.value.TypeData = response.data.page.TypeData
+    }
+    return response
+  }
+
+  function fetchEventNotebooks(eventId) {
+    return apiGet(`/text/eventNotebooks/${eventId}`, false)
+  }
+
   // ── Protokolle ──────────────────────────────────────────────────────
 
   function applyPage(response) {
@@ -273,6 +310,15 @@ export const useTextStore = defineStore('text', () => {
   }
 
   return {
+    favorites,
+    favoritePages,
+    notebooks,
+    plainRootPages,
+    toggleFavorite,
+    fetchHome,
+    fetchPageEvents,
+    savePageEvents,
+    fetchEventNotebooks,
     fetchProtocolAppointments,
     saveProtocol,
     syncProtocol,
