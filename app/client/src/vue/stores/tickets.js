@@ -91,6 +91,32 @@ export const useTicketsStore = defineStore('tickets', () => {
     return unwrap(await apiPost(`/tickets/linkReset/${eventId}`, {})).data.BookingLink
   }
 
+  // ── Preisklassen ─────────────────────────────────────────────────────────
+
+  /** Anlegen oder speichern ({ title, price (null = ohne), color }); liefert { priceClass, priceClasses } */
+  async function savePriceClass(eventId, classId, data) {
+    const result = classId
+      ? await apiPost(`/tickets/priceClassUpdate/${classId}`, data)
+      : await apiPost(`/tickets/priceClassStore/${eventId}`, data)
+    const payload = unwrap(result).data
+    toast.success(classId ? 'Preisklasse gespeichert' : 'Preisklasse angelegt', { text: payload.priceClass?.Title })
+    return payload
+  }
+
+  async function deletePriceClass(classId) {
+    const payload = unwrap(await apiPost(`/tickets/priceClassDelete/${classId}`, {})).data
+    toast.success('Preisklasse gelöscht')
+    return payload
+  }
+
+  /** Plätze eines Sitzplans einer Klasse zuordnen (0 = Klasse entfernen); liefert { seatClasses, priceClasses } */
+  async function assignPriceClass(planId, seatIds, priceClassId) {
+    const payload = unwrap(await apiPost(`/tickets/priceClassAssign/${planId}`, { seatIds, priceClassId })).data
+    const count = seatIds.length === 1 ? '1 Platz' : `${seatIds.length} Plätze`
+    toast.success(priceClassId ? `${count} zugeordnet` : `Preisklasse bei ${count === '1 Platz' ? '1 Platz' : count} entfernt`)
+    return payload
+  }
+
   async function deleteShow(showId) {
     unwrap(await apiPost(`/tickets/showDelete/${showId}`, {}))
     toast.success('Vorstellung gelöscht')
@@ -160,6 +186,9 @@ export const useTicketsStore = defineStore('tickets', () => {
     createSeatingPlan,
     saveShow,
     deleteShow,
+    savePriceClass,
+    deletePriceClass,
+    assignPriceClass,
     resetBookingLink,
     fetchBookings,
     fetchCheckIn,

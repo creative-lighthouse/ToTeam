@@ -12,6 +12,7 @@ use App\Maps\MapTilesSettings;
 use App\Money\MoneyAccount;
 use App\OrgFeedback\OrgFeedback;
 use App\Skript\ScriptRoleAssignment;
+use App\Tickets\TicketPriceClass;
 use App\Tickets\TicketShow;
 use Psr\Log\LoggerInterface;
 use SilverStripe\Assets\Image;
@@ -75,6 +76,7 @@ use SilverStripe\View\Parsers\URLSegmentFilter;
  * @method \SilverStripe\ORM\HasManyList|\App\OrgFeedback\OrgFeedback[] Feedbacks()
  * @method \SilverStripe\ORM\DataList|\App\Maps\Map[] SitePlans()
  * @method \SilverStripe\ORM\DataList|\App\Tickets\TicketShow[] TicketShows()
+ * @method \SilverStripe\ORM\DataList|\App\Tickets\TicketPriceClass[] TicketPriceClasses()
  */
 class OrgEvent extends DataObject
 {
@@ -144,6 +146,7 @@ class OrgEvent extends DataObject
         "Feedbacks" => OrgFeedback::class . '.Event',
         // Buchbare Vorstellungen (Ticketbuchung auf dem Sitzplan)
         "TicketShows" => TicketShow::class . '.Event',
+        "TicketPriceClasses" => TicketPriceClass::class . '.Event',
     ];
 
     private static $many_many = [
@@ -165,6 +168,7 @@ class OrgEvent extends DataObject
         "ItemPlacements",
         "SitePlans",
         "TicketShows",
+        "TicketPriceClasses",
     ];
 
     private static $default_sort = "Title ASC";

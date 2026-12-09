@@ -13,6 +13,7 @@ use App\Teams\OrgRole;
 use App\Tickets\TicketBooking;
 use App\Tickets\TicketBookingSeat;
 use App\Tickets\TicketCheckIn;
+use App\Tickets\TicketPriceClass;
 use App\Tickets\TicketShow;
 use SilverStripe\Control\Director;
 use SilverStripe\Dev\SapphireTest;
@@ -361,6 +362,13 @@ class TicketBookingTest extends SapphireTest
         $this->assertNotSame($state['fingerprint'], $set['fingerprint']);
         $this->assertSame(400, $this->tickets($this->admin, 'POST', 'checkinSet/' . $showID, ['seatIds' => ['Z9'], 'checked' => true])['_status']);
 
+        // Am Einlass besetzt = für die Buchung belegt (live), auch in der Verwaltung
+        $public = $this->tickets(null, 'GET', 'show/' . $showID);
+        $this->assertContains('A4', $public['taken']);
+        $this->assertSame(1, $public['show']['FreeCount']);
+        $this->assertSame(409, $this->tickets(null, 'POST', 'book/' . $showID, ['seatIds' => ['A4'], 'name' => 'Spät', 'email' => 'spaet@example.com'])['_status']);
+        $this->assertSame(['A4'], $this->tickets($this->admin, 'GET', 'bookings/' . $showID)['checkedInUnbooked']);
+
         // Scan: Code ohne Strich und klein geschrieben hakt alle Plätze der Buchung ab
         $scan = $this->tickets($this->admin, 'POST', 'checkinScan/' . $showID, ['code' => strtolower(str_replace('-', '', $code))]);
         $this->assertSame(200, $scan['_status'], $scan['error'] ?? '');
@@ -468,6 +476,53 @@ class TicketBookingTest extends SapphireTest
         $this->assertCount(1, $this->tickets($this->member, 'GET', 'event/' . $this->event->URLSegment)['shows']);
         $booked = $this->tickets($this->member, 'POST', 'book/' . $showID, $guest);
         $this->assertSame(200, $booked['_status'], $booked['error'] ?? '');
+    }
+
+    public function testPriceClasses(): void
+    {
+        $showID = $this->createBookableShow(['A1', 'A2', 'A3', 'A4']);
+        $planID = (int) TicketShow::get()->byID($showID)->SeatingPlanID;
+
+        // Nur mit TICKETS_MANAGE
+        $this->assertSame(403, $this->tickets($this->member, 'POST', 'priceClassStore/' . $this->event->ID, ['title' => 'X'])['_status']);
+        $this->assertSame(400, $this->tickets($this->admin, 'POST', 'priceClassStore/' . $this->event->ID, ['title' => ''])['_status']);
+        $this->assertSame(400, $this->tickets($this->admin, 'POST', 'priceClassStore/' . $this->event->ID, ['title' => 'X', 'price' => 'abc'])['_status']);
+
+        $parkett = $this->tickets($this->admin, 'POST', 'priceClassStore/' . $this->event->ID, ['title' => 'Parkett', 'price' => '25,50', 'color' => 'red']);
+        $this->assertSame(200, $parkett['_status'], $parkett['error'] ?? '');
+        $parkettID = $parkett['data']['priceClass']['ID'];
+        $this->assertEquals(25.5, $parkett['data']['priceClass']['Price']);
+        $loge = $this->tickets($this->admin, 'POST', 'priceClassStore/' . $this->event->ID, ['title' => 'Loge', 'price' => null, 'color' => 'nope']);
+        $logeID = $loge['data']['priceClass']['ID'];
+        $this->assertNull($loge['data']['priceClass']['Price'], 'Preis ist optional');
+        $this->assertSame('blue', $loge['data']['priceClass']['Color'], 'Unbekannte Farbe fällt zurück');
+
+        $assigned = $this->tickets($this->admin, 'POST', 'priceClassAssign/' . $planID, ['seatIds' => ['A1', 'A2', 'Z9'], 'priceClassId' => $parkettID]);
+        $this->assertSame(200, $assigned['_status'], $assigned['error'] ?? '');
+        $this->assertSame(['A1' => $parkettID, 'A2' => $parkettID], $assigned['data']['seatClasses'], 'Unbekannte Plätze fallen weg');
+        $this->tickets($this->admin, 'POST', 'priceClassAssign/' . $planID, ['seatIds' => ['A3'], 'priceClassId' => $logeID]);
+
+        // Öffentlich sichtbar im Plan
+        $show = $this->tickets(null, 'GET', 'show/' . $showID);
+        $this->assertCount(2, $show['plan']['priceClasses']);
+        $this->assertSame($logeID, $show['plan']['seatClasses']['A3']);
+
+        // Buchung gruppiert nach Klasse, Plätze ohne Klasse zuletzt, Summe nur über Preise
+        $booked = $this->tickets(null, 'POST', 'book/' . $showID, ['seatIds' => ['A4', 'A2', 'A3', 'A1'], 'name' => 'Erika', 'email' => 'erika@example.com']);
+        $this->assertSame(200, $booked['_status'], $booked['error'] ?? '');
+        $ticket = $this->tickets(null, 'GET', 'ticket/' . $booked['data']['token'])['booking'];
+        $this->assertSame(['Parkett', 'Loge', null], array_column($ticket['PriceGroups'], 'Title'));
+        $this->assertSame(['Reihe A, Platz 1–2'], $ticket['PriceGroups'][0]['SeatGroups']);
+        $this->assertEquals(51, $ticket['TotalPrice']);
+
+        // Klasse ändern/löschen ändert das gebuchte Ticket nicht
+        $this->tickets($this->admin, 'POST', 'priceClassUpdate/' . $parkettID, ['price' => 99]);
+        $deleted = $this->tickets($this->admin, 'POST', 'priceClassDelete/' . $logeID);
+        $this->assertCount(1, $deleted['data']['priceClasses']);
+        $this->assertSame([], array_keys(array_filter(TicketPriceClass::seatMap($planID), fn ($id) => $id === $logeID)));
+        $again = $this->tickets(null, 'GET', 'ticket/' . $booked['data']['token'])['booking'];
+        $this->assertEquals(51, $again['TotalPrice']);
+        $this->assertSame('Loge', $again['PriceGroups'][1]['Title']);
     }
 
     public function testSeatLabelsAreGrouped(): void

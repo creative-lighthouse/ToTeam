@@ -16,6 +16,16 @@
     user-select: none;
     cursor: grab;
 
+    // Auswahlrechteck (boxSelect)
+    .seating-viewer_box {
+        position: absolute;
+        z-index: 2;
+        border: 1.5px dashed var(--ColorPrimary);
+        border-radius: 2px;
+        background: color-mix(in srgb, var(--ColorPrimary) 12%, transparent);
+        pointer-events: none;
+    }
+
     &.is-dragging {
         cursor: grabbing;
     }

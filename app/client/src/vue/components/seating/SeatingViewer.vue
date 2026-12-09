@@ -5,6 +5,9 @@
     Fingern, dem Mausrad oder den Knöpfen. Ein Tippen ohne Verschieben auf
     einen Sitz meldet `seat` mit dessen id; welche Sitze antippbar sind,
     bestimmt `clickableStates`.
+    Mit `boxSelect` zieht ein Finger/die Maus stattdessen ein Auswahlrechteck auf
+    (`select-box` mit den Sitz-ids darin); verschoben wird dann mit zwei Fingern,
+    der mittleren Maustaste oder dem Mausrad mit Umschalt.
   -->
   <div
     ref="root"
@@ -33,9 +36,21 @@
           :state="item.type === 'seat' ? (seatStates[item.id] ?? 'free') : ''"
           :interactive="item.type === 'seat' && clickableStates.includes(seatStates[item.id] ?? 'free')"
           :title="item.type === 'seat' ? seatTitle(item) : ''"
+          :class-color="item.type === 'seat' ? (seatClasses[item.id] ?? '') : ''"
         />
       </g>
     </svg>
+
+    <div
+      v-if="box"
+      class="seating-viewer_box"
+      :style="{
+        left: `${Math.min(box.start.x, box.end.x)}px`,
+        top: `${Math.min(box.start.y, box.end.y)}px`,
+        width: `${Math.abs(box.end.x - box.start.x)}px`,
+        height: `${Math.abs(box.end.y - box.start.y)}px`,
+      }"
+    />
 
     <div class="seating-viewer_controls" @pointerdown.stop>
       <button type="button" aria-label="Verkleinern" title="Verkleinern" @click="zoomBy(0.8)">−</button>
@@ -52,7 +67,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import SeatingItemShape from '@components/seating/SeatingItemShape.vue'
-import { contentBounds, seatDisplay, wallPath } from '@utils/seatingItems'
+import { contentBounds, itemCenter, seatDisplay, wallPath } from '@utils/seatingItems'
 
 const props = defineProps({
   items: { type: Array, default: () => [] },
@@ -65,15 +80,21 @@ const props = defineProps({
   // Zusatz im Tooltip eines Sitzes, z.B. der Name der Buchung
   seatHint: { type: Function, default: null },
   ariaLabel: { type: String, default: 'Sitzplan' },
+  // Sitz-id → Farbschlüssel der Preisklasse (Rand des Sitzes)
+  seatClasses: { type: Object, default: () => ({}) },
+  // Ziehen = Auswahlrechteck statt Verschieben
+  boxSelect: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['seat', 'image-error'])
+const emit = defineEmits(['seat', 'image-error', 'select-box'])
 
 const TAP_TOLERANCE = 6
 const root = ref(null)
 const zoom = ref(1)
 const offset = ref({ x: 0, y: 0 })
 const dragging = ref(false)
+// Auswahlrechteck in Bildschirmkoordinaten des Viewers ({ start, end }) oder null
+const box = ref(null)
 // Hat die Person selbst navigiert, passt eine Größenänderung nicht mehr neu ein
 let touchedView = false
 const pointers = new Map()
@@ -125,6 +146,10 @@ function onWheel(event) {
   const rect = root.value.getBoundingClientRect()
   const delta = event.deltaMode === 1 ? event.deltaY * 40 : event.deltaY
   touchedView = true
+  if (event.shiftKey && !event.ctrlKey) {
+    offset.value = { x: offset.value.x - (event.deltaX || delta), y: offset.value.y }
+    return
+  }
   zoomAt(event.clientX - rect.left, event.clientY - rect.top, Math.exp(-delta * (event.ctrlKey ? 0.01 : 0.0015)))
 }
 
@@ -140,15 +165,23 @@ function onPointerDown(event) {
   if (pointers.size === 1) {
     const point = localPoint(event)
     gesture = {
-      kind: 'pan',
+      // Mittlere Maustaste verschiebt immer, auch im Auswahlmodus
+      kind: props.boxSelect && event.button !== 1 ? 'box' : 'pan',
       start: point,
       last: point,
       moved: false,
+      additive: event.shiftKey || event.ctrlKey || event.metaKey,
       seatId: event.target.closest?.('.seating-item--seat.is-interactive')?.dataset?.id ?? null,
     }
   } else if (pointers.size === 2) {
     const [a, b] = [...pointers.values()]
-    gesture = { kind: 'pinch', distance: Math.hypot(a.x - b.x, a.y - b.y), moved: true }
+    box.value = null
+    gesture = {
+      kind: 'pinch',
+      distance: Math.hypot(a.x - b.x, a.y - b.y),
+      center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+      moved: true,
+    }
   }
 }
 
@@ -160,25 +193,53 @@ function onPointerMove(event) {
   if (gesture.kind === 'pinch' && pointers.size >= 2) {
     const [a, b] = [...pointers.values()]
     const distance = Math.hypot(a.x - b.x, a.y - b.y)
-    if (gesture.distance > 0) {
-      zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, distance / gesture.distance)
-    }
+    const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+    // Zwei Finger verschieben und zoomen zugleich
+    offset.value = { x: offset.value.x + center.x - gesture.center.x, y: offset.value.y + center.y - gesture.center.y }
+    if (gesture.distance > 0) zoomAt(center.x, center.y, distance / gesture.distance)
     gesture.distance = distance
+    gesture.center = center
     touchedView = true
     return
   }
-  if (gesture.kind !== 'pan') return
   if (!gesture.moved && Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < TAP_TOLERANCE) return
   gesture.moved = true
+  if (gesture.kind === 'box') {
+    box.value = { start: gesture.start, end: point }
+    return
+  }
+  if (gesture.kind !== 'pan') return
   dragging.value = true
   touchedView = true
   offset.value = { x: offset.value.x + point.x - gesture.last.x, y: offset.value.y + point.y - gesture.last.y }
   gesture.last = point
 }
 
+/** Sitze, deren Mitte im Auswahlrechteck liegt */
+function seatsInBox(rect) {
+  const toWorld = p => ({ x: (p.x - offset.value.x) / zoom.value, y: (p.y - offset.value.y) / zoom.value })
+  const a = toWorld(rect.start)
+  const b = toWorld(rect.end)
+  const minX = Math.min(a.x, b.x)
+  const maxX = Math.max(a.x, b.x)
+  const minY = Math.min(a.y, b.y)
+  const maxY = Math.max(a.y, b.y)
+  return props.items
+    .filter(item => item.type === 'seat')
+    .filter((item) => {
+      const c = itemCenter(item)
+      return c.x >= minX && c.x <= maxX && c.y >= minY && c.y <= maxY
+    })
+    .map(item => item.id)
+}
+
 function onPointerUp(event) {
-  const wasTap = gesture?.kind === 'pan' && !gesture.moved && event.type === 'pointerup'
+  const wasTap = gesture && (gesture.kind === 'pan' || gesture.kind === 'box') && !gesture.moved && event.type === 'pointerup'
   const seatId = gesture?.seatId
+  if (gesture?.kind === 'box' && box.value && event.type === 'pointerup') {
+    emit('select-box', { ids: seatsInBox(box.value), additive: gesture.additive })
+  }
+  box.value = null
   pointers.delete(event.pointerId)
   if (pointers.size === 0) {
     gesture = null

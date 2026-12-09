@@ -1,0 +1,60 @@
+@use "../../base/variables" as *;
+
+.ticket-price-class-modal {
+    .ticket-price-class-modal_colors {
+        padding: 0;
+        border: 0;
+
+        legend {
+            margin-bottom: 4px;
+            padding: 0;
+            font-size: 13px;
+            font-weight: 600;
+        }
+    }
+
+    // Alle Farben in einer Zeile
+    .ticket-price-class-modal_swatches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+    }
+
+    .modalform .field > label.ticket-price-class-modal_color,
+    .ticket-price-class-modal_color {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        margin: 0;
+        border: 2px solid transparent;
+        border-radius: 50%;
+        cursor: pointer;
+
+        input {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .price-class-dot {
+            width: 18px;
+            height: 18px;
+            border-width: 4px;
+        }
+
+        &:has(input:checked) {
+            border-color: var(--ColorBlack);
+        }
+
+        &:has(input:focus-visible) {
+            outline: 2px solid var(--ColorPrimary);
+            outline-offset: 1px;
+        }
+    }
+}

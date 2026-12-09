@@ -53,10 +53,12 @@
                 :aria-pressed="show.ID === selectedShowId"
                 @click="selectShow(show.ID)"
               >
-                <span class="ticket-admin_show-date">{{ show.DateLabel }}</span>
-                <span v-if="show.Title" class="ticket-admin_show-title">{{ show.Title }}</span>
-                <span class="ticket-admin_show-stats">{{ show.TakenCount }} / {{ show.SeatCount }} belegt</span>
-                <span class="ticket-admin_show-status" :class="`is-${showStatus(show).key}`">{{ showStatus(show).label }}</span>
+                <span class="ticket-admin_show-date" :title="show.DateLabel">{{ shortWhen(show) }}</span>
+                <span class="ticket-admin_show-meta">
+                  <span class="ticket-admin_show-status" :class="`is-${showStatus(show).key}`">{{ showStatus(show).label }}</span>
+                  <template v-if="show.Title"> • {{ show.Title }}</template>
+                  • {{ show.TakenCount }}/{{ show.SeatCount }} belegt
+                </span>
               </button>
             </li>
           </ul>
@@ -64,17 +66,41 @@
           <template v-if="state">
             <div class="ticket-admin_layout">
               <section class="ticket-admin_plan-card">
+                <!-- Kopf: Hinweis, rechts die Aktionen der Vorstellung -->
                 <div class="ticket-admin_plan-head">
-                  <h2 class="hl3">{{ state.show.DateLabel }}</h2>
+                  <p class="ticket-admin_hint ticket-admin_plan-hint">
+                    Plätze antippen oder ein Rechteck darüber ziehen, um sie auszuwählen. Ein belegter Platz öffnet seine Buchung.
+                    Verschieben mit zwei Fingern, mittlerer Maustaste oder Umschalt + Mausrad.
+                  </p>
                   <div class="ticket-admin_plan-actions">
-                    <AppButton variant="secondary" size="small" @click="copyBookingLink">{{ linkCopied ? 'Link kopiert' : 'Buchungslink kopieren' }}</AppButton>
-                    <AppButton variant="secondary" size="small" @click="toggleOpen">{{ state.show.BookingOpen ? 'Buchung schließen' : 'Buchung öffnen' }}</AppButton>
-                    <AppButton variant="secondary" size="small" @click="showForm?.open(state.show)">Bearbeiten</AppButton>
+                    <AppIconButton
+                      variant="neutral"
+                      :aria-label="linkCopied ? 'Link kopiert' : 'Buchungslink kopieren'"
+                      :title="linkCopied ? 'Link kopiert' : 'Buchungslink kopieren'"
+                      @click="copyBookingLink"
+                    >
+                      <span class="icon-mask" :style="iconStyle(linkCopied ? actionCheck : actionShare)" aria-hidden="true" />
+                    </AppIconButton>
+                    <AppIconButton
+                      variant="neutral"
+                      :aria-label="state.show.BookingOpen ? 'Buchung schließen' : 'Buchung öffnen'"
+                      :title="state.show.BookingOpen ? 'Buchung ist offen — schließen' : 'Buchung ist geschlossen — öffnen'"
+                      :class="{ 'ticket-admin_toggle--closed': !state.show.BookingOpen }"
+                      @click="toggleOpen"
+                    >
+                      <span class="icon-mask" :style="iconStyle(actionEye)" aria-hidden="true" />
+                    </AppIconButton>
+                    <AppIconButton
+                      variant="neutral"
+                      aria-label="Vorstellung bearbeiten"
+                      title="Vorstellung bearbeiten"
+                      @click="showForm?.open(state.show)"
+                    >
+                      <span class="icon-mask" :style="iconStyle(actionEdit)" aria-hidden="true" />
+                    </AppIconButton>
                   </div>
                 </div>
-                <p class="ticket-admin_hint">
-                  Freie Plätze antippen, um sie auszuwählen und von Hand als besetzt zu markieren. Ein belegter Platz öffnet seine Buchung.
-                </p>
+
                 <SeatingViewer
                   v-if="state.plan"
                   :key="state.show.ID"
@@ -83,25 +109,76 @@
                   :walls="state.plan.walls"
                   :images="state.plan.images"
                   :seat-states="seatStates"
+                  :seat-classes="seatClasses"
                   :clickable-states="['free', 'selected', 'taken', 'manual', 'highlight']"
                   :seat-hint="seatHint"
+                  box-select
                   @seat="onSeat"
+                  @select-box="onSelectBox"
                   @image-error="loadState"
                 />
                 <ul class="ticket-booking_legend" aria-label="Legende">
                   <li><span class="ticket-booking_swatch ticket-booking_swatch--free" /> frei</li>
                   <li><span class="ticket-booking_swatch ticket-booking_swatch--taken" /> online gebucht</li>
                   <li><span class="ticket-booking_swatch ticket-booking_swatch--manual" /> von Hand blockiert</li>
+                  <li v-if="state.checkedInUnbooked?.length"><span class="ticket-booking_swatch ticket-booking_swatch--checked" /> am Einlass besetzt</li>
                   <li><span class="ticket-booking_swatch ticket-booking_swatch--selected" /> ausgewählt</li>
                 </ul>
+
+                <!-- Auswahl bearbeiten: Klasse/Bereich setzen, freie Plätze blockieren -->
                 <div v-if="selectedSeatIds.length" class="ticket-admin_selection" role="status">
-                  <span>{{ selectedSeatIds.length === 1 ? '1 Platz ausgewählt' : `${selectedSeatIds.length} Plätze ausgewählt` }}</span>
-                  <AppButton variant="secondary" size="small" @click="selectedSeatIds = []">Auswahl aufheben</AppButton>
-                  <AppButton variant="primary" size="small" @click="openManual">Als besetzt markieren</AppButton>
+                  <span class="ticket-admin_selection-count">
+                    {{ selectedSeatIds.length === 1 ? '1 Platz ausgewählt' : `${selectedSeatIds.length} Plätze ausgewählt` }}
+                  </span>
+                  <select
+                    v-if="priceClasses.length"
+                    class="input ticket-admin_class-select"
+                    aria-label="Preisklasse / Bereich"
+                    :value="selectionClass"
+                    :disabled="assigning"
+                    @change="assignClass(Number($event.target.value))"
+                  >
+                    <option v-if="selectionClass === ''" value="" disabled>Verschiedene Klassen</option>
+                    <option v-for="entry in priceClasses" :key="entry.ID" :value="entry.ID">{{ entry.Title }}</option>
+                    <option :value="0">Ohne Klasse/Bereich</option>
+                  </select>
+                  <AppButton
+                    variant="primary"
+                    size="small"
+                    :disabled="!freeSelectedIds.length"
+                    :title="freeSelectedIds.length ? '' : 'Nur freie Plätze lassen sich blockieren'"
+                    @click="openManual"
+                  >{{ freeSelectedIds.length && freeSelectedIds.length < selectedSeatIds.length ? `${freeSelectedIds.length} freie blockieren` : 'Blockieren' }}</AppButton>
+                  <button type="button" class="ticket-admin_selection-close" aria-label="Auswahl aufheben" title="Auswahl aufheben" @click="selectedSeatIds = []">✕</button>
                 </div>
                 <p v-if="state.orphanedSeats.length" class="ticket-admin_warning">
                   {{ state.orphanedSeats.length === 1 ? 'Ein gebuchter Platz fehlt' : `${state.orphanedSeats.length} gebuchte Plätze fehlen` }}
                   im Sitzplan: {{ state.orphanedSeats.map(seat => seat.SeatLabel).join(', ') }}. Die Buchungen bestehen weiter.
+                </p>
+              </section>
+
+              <div class="ticket-admin_side">
+              <!-- Preisklassen des Events: auf einen Blick, Klick bearbeitet -->
+              <section class="ticket-admin_list-card ticket-admin_classes-card">
+                <div class="ticket-admin_list-head">
+                  <h2 class="hl3">Preisklassen</h2>
+                  <AppButton variant="secondary" size="small" @click="priceClassModal?.open(null, priceClasses.map(entry => entry.Color))">+ Preisklasse</AppButton>
+                </div>
+                <p v-if="!priceClasses.length" class="ticket-admin_hint">
+                  Noch keine. Mit Preisklassen (z.B. Parkett, Loge) siehst du und sehen Gäste, welcher Platz in welchem Bereich liegt — optional mit Preis.
+                </p>
+                <ul v-else class="ticket-admin_classes">
+                  <li v-for="entry in priceClasses" :key="entry.ID">
+                    <button type="button" class="ticket-admin_class" title="Bearbeiten" @click="priceClassModal?.open(entry)">
+                      <span class="price-class-dot" :class="`has-class-${entry.Color}`" aria-hidden="true" />
+                      <span class="ticket-admin_class-title">{{ entry.Title }}</span>
+                      <span class="ticket-admin_class-meta">{{ classSeatCounts[entry.ID] ?? 0 }} Plätze</span>
+                      <span class="ticket-admin_class-price">{{ entry.Price !== null ? formatPrice(entry.Price) : 'ohne Preis' }}</span>
+                    </button>
+                  </li>
+                </ul>
+                <p v-if="priceClasses.length && unassignedCount" class="ticket-admin_hint">
+                  {{ unassignedCount === 1 ? '1 Platz hat' : `${unassignedCount} Plätze haben` }} noch keine Preisklasse.
                 </p>
               </section>
 
@@ -131,6 +208,7 @@
                   </li>
                 </ul>
               </section>
+              </div>
             </div>
           </template>
         </template>
@@ -153,6 +231,13 @@
       :copy-sources="overview.copySources"
       @created="onSeatingCreated"
     />
+    <TicketPriceClassModal
+      v-if="event"
+      ref="priceClassModal"
+      :event-id="event.ID"
+      @saved="onPriceClassesChanged"
+      @deleted="onPriceClassesChanged"
+    />
     <TicketManualBookingModal ref="manualModal" @saved="onManualSaved" @conflict="applyState" />
     <TicketBookingDetailModal ref="detailModal" @changed="applyState" @close="highlightedBookingId = null" />
   </div>
@@ -167,10 +252,17 @@ import { useTicketsStore } from '@stores/tickets'
 import { useOrgEventsStore } from '@stores/orgEvents'
 import OrgEventSeatingCreateModal from '@components/events/OrgEventSeatingCreateModal.vue'
 import AppButton from '@components/ui/AppButton.vue'
+import AppIconButton from '@components/ui/AppIconButton.vue'
+import actionShare from '../../../icons/actions/action_share.svg'
+import actionCheck from '../../../icons/actions/action_check.svg'
+import actionEye from '../../../icons/actions/action_eye.svg'
+import actionEdit from '../../../icons/actions/action_edit.svg'
 import SeatingViewer from '@components/seating/SeatingViewer.vue'
 import TicketShowFormModal from '@components/tickets/TicketShowFormModal.vue'
 import TicketManualBookingModal from '@components/tickets/TicketManualBookingModal.vue'
 import TicketBookingDetailModal from '@components/tickets/TicketBookingDetailModal.vue'
+import TicketPriceClassModal from '@components/tickets/TicketPriceClassModal.vue'
+import { formatPrice, seatClassColors } from '@utils/priceClasses'
 import { seatDisplay } from '@utils/seatingItems'
 
 const route = useRoute()
@@ -197,6 +289,67 @@ const seatingCreateModal = ref(null)
 const showForm = ref(null)
 const manualModal = ref(null)
 const detailModal = ref(null)
+const priceClassModal = ref(null)
+
+// ── Preisklassen ───────────────────────────────────────────────────────────
+const assigning = ref(false)
+
+const priceClasses = computed(() => state.value?.plan?.priceClasses ?? [])
+const seatClasses = computed(() => seatClassColors(state.value?.plan))
+const unassignedCount = computed(() => {
+  const map = state.value?.plan?.seatClasses ?? {}
+  let count = 0
+  seatsById.value.forEach((_, id) => { if (!map[id]) count += 1 })
+  return count
+})
+const classSeatCounts = computed(() => {
+  const counts = {}
+  const known = seatsById.value
+  Object.entries(state.value?.plan?.seatClasses ?? {}).forEach(([seatId, classId]) => {
+    if (known.has(seatId)) counts[classId] = (counts[classId] ?? 0) + 1
+  })
+  return counts
+})
+// Klasse der Auswahl fürs Dropdown: gemeinsame Klasse, 0 = keine, '' = gemischt
+const selectionClass = computed(() => {
+  const map = state.value?.plan?.seatClasses ?? {}
+  const ids = new Set(selectedSeatIds.value.map(id => map[id] ?? 0))
+  return ids.size === 1 ? [...ids][0] : ''
+})
+// Blockieren lassen sich nur freie Plätze der Auswahl
+const freeSelectedIds = computed(() => {
+  const owners = state.value?.seatOwners ?? {}
+  const checked = new Set(state.value?.checkedInUnbooked ?? [])
+  return selectedSeatIds.value.filter(id => !owners[id] && !checked.has(id))
+})
+
+/** Rechteck fügt zur Auswahl hinzu (auch belegte Plätze — für die Preisklasse) */
+function onSelectBox({ ids }) {
+  selectedSeatIds.value = [...new Set([...selectedSeatIds.value, ...ids])]
+}
+
+async function assignClass(classId) {
+  if (!state.value?.plan || !selectedSeatIds.value.length) return
+  assigning.value = true
+  try {
+    const result = await store.assignPriceClass(state.value.plan.id, selectedSeatIds.value, classId)
+    state.value.plan = { ...state.value.plan, seatClasses: result.seatClasses, priceClasses: result.priceClasses }
+  } catch (e) {
+    toast.error('Nicht zugeordnet', { text: e.message })
+  } finally {
+    assigning.value = false
+  }
+}
+
+/** Nach Anlegen/Bearbeiten/Löschen: Liste übernehmen, beim Löschen die Zuordnungen mit */
+function onPriceClassesChanged(result) {
+  if (!state.value?.plan) return
+  let seatClassMap = state.value.plan.seatClasses ?? {}
+  if (result.id) {
+    seatClassMap = Object.fromEntries(Object.entries(seatClassMap).filter(([, classId]) => classId !== result.id))
+  }
+  state.value.plan = { ...state.value.plan, priceClasses: result.priceClasses, seatClasses: seatClassMap }
+}
 
 const bookingsById = computed(() => new Map((state.value?.bookings ?? []).map(booking => [booking.ID, booking])))
 const seatsById = computed(() => new Map((state.value?.plan?.items ?? []).filter(i => i.type === 'seat').map(i => [i.id, i])))
@@ -209,6 +362,8 @@ const seatStates = computed(() => {
     if (bookingId === highlightedBookingId.value) states[seatId] = 'highlight'
     else states[seatId] = bookingsById.value.get(bookingId)?.Source === 'manual' ? 'manual' : 'taken'
   })
+  // Am Einlass besetzt, ohne Buchung: nicht mehr wählbar
+  ;(state.value?.checkedInUnbooked ?? []).forEach(id => { states[id] = 'checked' })
   selectedSeatIds.value.forEach(id => { states[id] = 'selected' })
   return states
 })
@@ -220,6 +375,15 @@ const filteredBookings = computed(() => {
     .filter(booking => !term || [booking.Name, booking.Email, booking.Code, booking.Note, ...booking.Seats]
       .some(value => String(value ?? '').toLowerCase().includes(term)))
 })
+
+const iconStyle = icon => ({ maskImage: `url("${icon}")`, WebkitMaskImage: `url("${icon}")` })
+
+/** Kachel der Vorstellung: "01.01.26 19:00" */
+function shortWhen(show) {
+  if (!show.Date) return 'Ohne Datum'
+  const [year, month, day] = show.Date.split('-')
+  return `${day}.${month}.${year.slice(2)}${show.TimeStart ? ` ${show.TimeStart}` : ''}`
+}
 
 function showStatus(show) {
   if (show.IsPast) return { key: 'past', label: 'vorbei' }
@@ -253,7 +417,7 @@ async function resetLink() {
 function seatHint(item) {
   const bookingId = state.value?.seatOwners?.[item.id]
   const booking = bookingId ? bookingsById.value.get(bookingId) : null
-  if (!booking) return 'frei'
+  if (!booking) return state.value?.checkedInUnbooked?.includes(item.id) ? 'besetzt (Einlass, ohne Buchung)' : 'frei'
   return booking.Name || (booking.Source === 'manual' ? 'blockiert' : booking.Code)
 }
 
@@ -275,7 +439,7 @@ function openBooking(booking) {
 }
 
 function openManual() {
-  const seats = selectedSeatIds.value
+  const seats = freeSelectedIds.value
     .map(id => seatsById.value.get(id))
     .filter(Boolean)
     .map(seat => ({ id: seat.id, display: seatDisplay(seat.row, seat.label) }))
@@ -289,9 +453,7 @@ function applyState(next) {
     ...next,
     plan: next.plan ?? state.value?.plan,
   }
-  // Vergebene Plätze fallen aus der Auswahl
-  const owners = next.seatOwners ?? {}
-  selectedSeatIds.value = selectedSeatIds.value.filter(id => !owners[id])
+  // Die Auswahl bleibt (auch belegte Plätze, für die Preisklasse); blockiert werden nur freie
   // Zahlen in der Vorstellungsliste nachziehen
   overview.value.shows = overview.value.shows.map(show => (show.ID === next.show.ID ? next.show : show))
 }

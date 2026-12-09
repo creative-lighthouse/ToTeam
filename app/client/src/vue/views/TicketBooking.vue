@@ -53,12 +53,22 @@
                   :disabled="!show.FreeCount"
                   @click="chooseShow(show.ID)"
                 >
-                  <span class="ticket-booking_show-date">{{ show.DateLabel }}</span>
-                  <span v-if="show.Title" class="ticket-booking_show-title">{{ show.Title }}</span>
-                  <span class="ticket-booking_show-free">
-                    {{ show.FreeCount ? `${show.FreeCount} von ${show.SeatCount} Plätzen frei` : 'Ausgebucht' }}
+                  <!-- Datum und Uhrzeit als Kachel: das Wichtigste auf einen Blick -->
+                  <span class="ticket-booking_show-when" :aria-label="show.DateLabel">
+                    <span class="ticket-booking_show-weekday">{{ showWhen(show).weekday }}</span>
+                    <span class="ticket-booking_show-day">{{ showWhen(show).date }}</span>
+                    <span v-if="showWhen(show).time" class="ticket-booking_show-time">{{ showWhen(show).time }}</span>
                   </span>
-                  <span v-if="show.MembersOnly" class="ticket-booking_show-tag">nur Mitglieder</span>
+                  <span class="ticket-booking_show-info">
+                    <span class="ticket-booking_show-title">{{ show.Title || 'Vorstellung' }}</span>
+                    <span class="ticket-booking_show-free">
+                      {{ show.FreeCount ? `${show.FreeCount} von ${show.SeatCount} Plätzen frei` : 'Ausgebucht' }}
+                    </span>
+                    <span v-if="show.SeatCount" class="ticket-booking_show-bar" aria-hidden="true">
+                      <span :style="{ width: `${Math.round((show.SeatCount - show.FreeCount) / show.SeatCount * 100)}%` }" />
+                    </span>
+                    <span v-if="show.MembersOnly" class="ticket-booking_show-tag">nur Mitglieder</span>
+                  </span>
                   <span v-if="show.FreeCount" class="ticket-booking_show-arrow" aria-hidden="true">›</span>
                 </button>
               </li>
@@ -92,6 +102,7 @@
                 :walls="showData.plan.walls"
                 :images="showData.plan.images"
                 :seat-states="seatStates"
+                :seat-classes="seatClasses"
                 aria-label="Sitzplan mit freien und belegten Plätzen"
                 @seat="toggleSeat"
                 @image-error="loadShow"
@@ -101,13 +112,22 @@
                 <li><span class="ticket-booking_swatch ticket-booking_swatch--selected" /> deine Auswahl</li>
                 <li><span class="ticket-booking_swatch ticket-booking_swatch--taken" /> belegt</li>
               </ul>
+              <!-- Preisklassen: Farbe = Rand der Plätze -->
+              <ul v-if="priceClasses.length" class="ticket-booking_legend ticket-booking_classes" aria-label="Preisklassen">
+                <li v-for="entry in priceClasses" :key="entry.ID">
+                  <span class="price-class-dot" :class="`has-class-${entry.Color}`" aria-hidden="true" />
+                  {{ entry.Title }}<template v-if="entry.Price !== null"> · {{ formatPrice(entry.Price) }}</template>
+                </li>
+              </ul>
+              <p v-if="selectionSummary" class="ticket-booking_selection" role="status">{{ selectionSummary }}</p>
             </template>
           </template>
 
           <div v-else class="ticket-booking_frame-body">
             <p v-if="showData?.show.Info" class="ticket-booking_info">{{ showData.show.Info }}</p>
             <p class="ticket-booking_label">{{ selectedSeats.length === 1 ? 'Dein Platz' : `Deine ${selectedSeats.length} Plätze` }}</p>
-            <ul class="ticket-booking_selected">
+            <TicketPriceGroups v-if="selectedPriceGroups" :groups="selectedPriceGroups" />
+            <ul v-else class="ticket-booking_selected">
               <li v-for="label in selectedGroups" :key="label">{{ label }}</li>
             </ul>
 
@@ -127,7 +147,8 @@
               </label>
               <p class="field ticket-booking_privacy">
                 Wir schicken dir die Tickets an diese Adresse. Name und E-Mail sieht nur, wer bei
-                {{ event.OrganizationTitle || 'der Organisation' }} die Buchungen verwaltet. Die Tickets sind kostenlos.
+                {{ event.OrganizationTitle || 'der Organisation' }} die Buchungen verwaltet.
+                {{ selectedTotal ? 'Bezahlt wird nicht online, sondern direkt beim Veranstalter.' : 'Die Tickets sind kostenlos.' }}
               </p>
             </form>
           </div>
@@ -175,6 +196,8 @@ import AppButton from '@components/ui/AppButton.vue'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
 import SeatingViewer from '@components/seating/SeatingViewer.vue'
 import TicketPoweredBy from '@components/tickets/TicketPoweredBy.vue'
+import TicketPriceGroups from '@components/tickets/TicketPriceGroups.vue'
+import { formatPrice, groupSeatsByClass, seatClassColors, totalOf } from '@utils/priceClasses'
 import { seatDisplay } from '@utils/seatingItems'
 import { groupSeatLabels } from '@utils/seatLabels'
 import { formatAddress } from '@utils/orgEvents'
@@ -216,6 +239,21 @@ const step = computed(() => {
 })
 const currentShow = computed(() => showData.value?.show ?? shows.value.find(show => show.ID === selectedShowId.value) ?? null)
 const address = computed(() => (event.value ? formatAddress(event.value) : ''))
+
+/** Kachel der Vorstellung: "Sa", "01.01.26", "19:00–21:30 Uhr" */
+function showWhen(show) {
+  if (!show.Date) return { weekday: '', date: 'ohne Datum', time: '' }
+  const [year, month, day] = show.Date.split('-').map(Number)
+  const date = new Date(year, month - 1, day)
+  const time = show.TimeStart
+    ? `${show.TimeStart}${show.TimeEnd ? `–${show.TimeEnd}` : ''} Uhr`
+    : ''
+  return {
+    weekday: date.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', ''),
+    date: date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' }),
+    time,
+  }
+}
 // Die Event-Seite nur verlinken, wenn man sie auch sehen kann
 const eventLink = computed(() => {
   if (route.params.segment) return { name: 'EventDetail', params: { segment: route.params.segment } }
@@ -226,6 +264,18 @@ const takenSet = computed(() => new Set(showData.value?.taken ?? []))
 const seatsById = computed(() => new Map((showData.value?.plan.items ?? []).filter(i => i.type === 'seat').map(i => [i.id, i])))
 const selectedSeats = computed(() => selectedIds.value.map(id => seatsById.value.get(id)).filter(Boolean))
 const selectedGroups = computed(() => groupSeatLabels(selectedSeats.value.map(seat => seatDisplay(seat.row, seat.label))))
+// Preisklassen des Events (leer = keine) und die Auswahl danach gruppiert
+const priceClasses = computed(() => showData.value?.plan.priceClasses ?? [])
+const seatClasses = computed(() => seatClassColors(showData.value?.plan))
+const selectedPriceGroups = computed(() => groupSeatsByClass(selectedSeats.value, showData.value?.plan))
+const selectedTotal = computed(() => totalOf(selectedPriceGroups.value ?? []))
+// Kurzfassung über der Leiste: "Parkett ×2 · Loge ×1 — 75,00 €"
+const selectionSummary = computed(() => {
+  const groups = selectedPriceGroups.value
+  if (!groups?.length) return ''
+  const parts = groups.map(group => `${group.Title ?? 'Weitere'} ×${group.Count}`).join(' · ')
+  return selectedTotal.value !== null ? `${parts} — ${formatPrice(selectedTotal.value)}` : parts
+})
 
 const seatStates = computed(() => {
   const states = {}

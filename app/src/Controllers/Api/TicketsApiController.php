@@ -11,6 +11,8 @@ use App\Teams\OrgPermissions;
 use App\Tickets\SeatsTakenException;
 use App\Tickets\TicketBooking;
 use App\Tickets\TicketCheckIn;
+use App\Tickets\TicketPriceClass;
+use App\Tickets\TicketSeatPriceClass;
 use App\Tickets\TicketMailer;
 use App\Tickets\TicketShow;
 use SilverStripe\Control\HTTPRequest;
@@ -37,6 +39,9 @@ use SilverStripe\Security\Member;
  * Mit TICKETS_MANAGE (Buchungsverwaltung):
  *   POST showStore/{eventId}, showUpdate/{showId}, showDelete/{showId}
  *   POST linkReset/{eventId}  neuen Buchungslink erzeugen (der alte wird ungültig)
+ *   POST priceClassStore/{eventId}, priceClassUpdate/{id}, priceClassDelete/{id}
+ *        {title, price (null = ohne Preis), color}
+ *   POST priceClassAssign/{planId} {seatIds, priceClassId (0 = keine)} Plätze zuordnen
  *   GET  bookings/{showId}   Plan, Belegung und alle Buchungen einer Vorstellung
  *   POST manualBooking/{showId}  Plätze von Hand als besetzt markieren
  *   POST bookingUpdate/{id}, bookingCancel/{id}, bookingResend/{id}
@@ -65,6 +70,10 @@ class TicketsApiController extends ApiController
         'showUpdate',
         'showDelete',
         'linkReset',
+        'priceClassStore',
+        'priceClassUpdate',
+        'priceClassDelete',
+        'priceClassAssign',
         'bookings',
         'manualBooking',
         'bookingUpdate',
@@ -383,6 +392,101 @@ class TicketsApiController extends ApiController
             return $this->errorResponse('Keine Berechtigung', 403);
         }
         return $this->successResponse(['BookingLink' => '/app/book/' . $event->ticketLinkToken(true)], 'Neuer Buchungslink erzeugt');
+    }
+
+    // ── Preisklassen ──────────────────────────────────────────────────────
+
+    /** POST priceClassStore/{eventId} */
+    public function priceClassStore(HTTPRequest $request): HTTPResponse
+    {
+        [$event, $error] = $this->managedEvent($request, (string) $request->param('ID'));
+        if ($error) {
+            return $error;
+        }
+        $class = TicketPriceClass::create([
+            'EventID' => $event->ID,
+            'SortOrder' => (int) $event->TicketPriceClasses()->max('SortOrder') + 1,
+        ]);
+        $error = $this->applyPriceClassData($class, $this->getJsonBody());
+        if ($error) {
+            return $this->errorResponse($error, 400);
+        }
+        $class->write();
+        return $this->successResponse(['priceClass' => $class->toApi()] + $this->priceClassList($event), 'Preisklasse angelegt');
+    }
+
+    /** POST priceClassUpdate/{id} */
+    public function priceClassUpdate(HTTPRequest $request): HTTPResponse
+    {
+        $class = TicketPriceClass::get()->byID((int) $request->param('ID'));
+        [$event, $error] = $this->managedEvent($request, $class ? (string) $class->EventID : '');
+        if ($error) {
+            return $error;
+        }
+        $error = $this->applyPriceClassData($class, $this->getJsonBody());
+        if ($error) {
+            return $this->errorResponse($error, 400);
+        }
+        $class->write();
+        return $this->successResponse(['priceClass' => $class->toApi()] + $this->priceClassList($event), 'Preisklasse gespeichert');
+    }
+
+    /** POST priceClassDelete/{id} — die Plätze verlieren ihre Klasse, gebuchte Tickets bleiben wie gebucht */
+    public function priceClassDelete(HTTPRequest $request): HTTPResponse
+    {
+        $class = TicketPriceClass::get()->byID((int) $request->param('ID'));
+        [$event, $error] = $this->managedEvent($request, $class ? (string) $class->EventID : '');
+        if ($error) {
+            return $error;
+        }
+        $class->delete();
+        return $this->successResponse($this->priceClassList($event), 'Preisklasse gelöscht');
+    }
+
+    /** POST priceClassAssign/{planId} {seatIds, priceClassId} — 0 nimmt die Klasse weg */
+    public function priceClassAssign(HTTPRequest $request): HTTPResponse
+    {
+        $plan = Map::get()->byID((int) $request->param('ID'));
+        if (!$plan || !$plan->isSeating() || !$plan->EventID) {
+            return $this->errorResponse('Sitzplan nicht gefunden', 404);
+        }
+        [$event, $error] = $this->managedEvent($request, (string) $plan->EventID);
+        if ($error) {
+            return $error;
+        }
+        $data = $this->getJsonBody();
+        $classID = (int) ($data['priceClassId'] ?? 0);
+        if ($classID && !$event->TicketPriceClasses()->byID($classID)) {
+            return $this->errorResponse('Die Preisklasse gehört nicht zu diesem Event.', 400);
+        }
+        $known = SeatingPlanContent::seats($plan);
+        $seatIDs = array_values(array_filter(
+            array_unique(array_map('strval', (array) ($data['seatIds'] ?? []))),
+            fn (string $id) => isset($known[$id])
+        ));
+        if (!$seatIDs) {
+            return $this->errorResponse('Keine Plätze ausgewählt.', 400);
+        }
+        $existing = TicketSeatPriceClass::get()->filter(['PlanID' => $plan->ID, 'SeatID' => $seatIDs]);
+        foreach ($existing as $row) {
+            if ($classID) {
+                $row->PriceClassID = $classID;
+                $row->write();
+            } else {
+                $row->delete();
+            }
+        }
+        if ($classID) {
+            $have = array_flip(array_map('strval', $existing->column('SeatID')));
+            foreach ($seatIDs as $seatID) {
+                if (!isset($have[$seatID])) {
+                    TicketSeatPriceClass::create(['PlanID' => $plan->ID, 'SeatID' => $seatID, 'PriceClassID' => $classID])->write();
+                }
+            }
+        }
+        return $this->successResponse([
+            'seatClasses' => (object) TicketPriceClass::seatMap((int) $plan->ID),
+        ] + $this->priceClassList($event), $classID ? 'Plätze zugeordnet' : 'Preisklasse entfernt');
     }
 
     // ── Buchungen verwalten ───────────────────────────────────────────────
@@ -762,6 +866,66 @@ class TicketsApiController extends ApiController
             : OrgEvent::get()->filter('URLSegment', $key)->first();
     }
 
+    /**
+     * Event aus `$key` laden und prüfen, ob der Aufrufer seine Buchungen verwalten darf (POST).
+     *
+     * @return array{0: ?OrgEvent, 1: ?HTTPResponse}
+     */
+    private function managedEvent(HTTPRequest $request, string $key): array
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return [null, $this->errorResponse('Unauthorized', 401)];
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return [null, $this->errorResponse('Method not allowed', 405)];
+        }
+        $event = $key !== '' ? $this->findEvent($key) : null;
+        if (!$event || !$event->isInternalFor($member)) {
+            return [null, $this->errorResponse('Nicht gefunden', 404)];
+        }
+        if (!$this->canManageBookings($event, $member)) {
+            return [null, $this->errorResponse('Keine Berechtigung', 403)];
+        }
+        return [$event, null];
+    }
+
+    /** Formular einer Preisklasse übernehmen; liefert eine Fehlermeldung oder null */
+    private function applyPriceClassData(TicketPriceClass $class, array $data): ?string
+    {
+        if (array_key_exists('title', $data) || !$class->ID) {
+            $title = mb_substr(trim((string) ($data['title'] ?? '')), 0, 100);
+            if ($title === '') {
+                return 'Bitte gib eine Bezeichnung an, z.B. „Parkett“.';
+            }
+            $class->Title = $title;
+        }
+        if (array_key_exists('price', $data)) {
+            $price = $data['price'];
+            $raw = is_string($price) ? str_replace(',', '.', trim($price)) : $price;
+            if ($raw === null || $raw === '') {
+                $class->HasPrice = false;
+                $class->Price = 0;
+            } elseif (!is_numeric($raw) || (float) $raw < 0 || (float) $raw > 100000) {
+                return 'Ungültiger Preis';
+            } else {
+                $class->HasPrice = true;
+                $class->Price = round((float) $raw, 2);
+            }
+        }
+        if (array_key_exists('color', $data) || !$class->Color) {
+            $color = (string) ($data['color'] ?? '');
+            $class->Color = in_array($color, TicketPriceClass::COLORS, true) ? $color : 'blue';
+        }
+        return null;
+    }
+
+    /** @return array{priceClasses: array} */
+    private function priceClassList(OrgEvent $event): array
+    {
+        return ['priceClasses' => array_map(fn ($class) => $class->toApi(), $event->TicketPriceClasses()->toArray())];
+    }
+
     /** Event zum Token des Buchungslinks */
     private function findEventByLink(string $token): ?OrgEvent
     {
@@ -923,6 +1087,8 @@ class TicketsApiController extends ApiController
             'show' => $show->toApi(true),
             'plan' => $show->hasSeatingPlan() ? $this->planData($show->SeatingPlan(), true) : null,
             'seatOwners' => (object) $seatOwners,
+            // Am Einlass besetzt, ohne Buchung — für die Verwaltung nicht mehr wählbar
+            'checkedInUnbooked' => $show->checkedInUnbookedSeatIDs(),
             'orphanedSeats' => $orphaned,
             'bookings' => $bookings,
         ];
@@ -935,12 +1101,18 @@ class TicketsApiController extends ApiController
     private function planData(Map $plan, bool $internal): array
     {
         $content = SeatingPlanContent::decode($plan);
+        $event = $plan->EventID ? $plan->Event() : null;
         return [
             'id' => (int) $plan->ID,
             'title' => $internal ? $plan->Title : null,
             'items' => $content['items'],
             'walls' => $content['walls'],
             'images' => BoardImage::urlsForBoard($plan),
+            // Preisklassen des Events und welche Plätze dieses Plans dazugehören
+            'priceClasses' => $event && $event->exists()
+                ? array_map(fn ($class) => $class->toApi(), $event->TicketPriceClasses()->toArray())
+                : [],
+            'seatClasses' => (object) TicketPriceClass::seatMap((int) $plan->ID),
         ];
     }
 

@@ -7,7 +7,7 @@
   -->
   <g
     class="seating-item"
-    :class="[`seating-item--${item.type}`, stateClass, { 'is-interactive': interactive }]"
+    :class="[`seating-item--${item.type}`, stateClass, classColor ? `has-class-${classColor}` : '', { 'is-interactive': interactive }]"
     :data-id="item.id"
     :transform="itemTransform(item)"
   >
@@ -92,6 +92,8 @@ const props = defineProps({
   interactive: { type: Boolean, default: false },
   showLabels: { type: Boolean, default: true },
   title: { type: String, default: '' },
+  // Nur Sitze: Farbschlüssel der Preisklasse (TicketPriceClass::COLORS) — färbt den Rand
+  classColor: { type: String, default: '' },
 })
 
 defineEmits(['image-error'])
