@@ -75,6 +75,7 @@ class OrgPermissions
     public const PHOTOS_MANAGE = 'PHOTOS_MANAGE';
 
     public const TICKETS_MANAGE = 'TICKETS_MANAGE';
+    public const TICKETS_CHECKIN = 'TICKETS_CHECKIN';
 
     /**
      * Alle Berechtigungen gruppiert nach Kategorie, für die Rollen-Verwaltungs-UI.
@@ -159,6 +160,7 @@ class OrgPermissions
             ],
             'Tickets' => [
                 self::TICKETS_MANAGE => 'Vorstellungen & Ticketbuchungen verwalten (sieht Namen und E-Mails der Buchenden)',
+                self::TICKETS_CHECKIN => 'Einlasskontrolle (Plätze abhaken, Tickets scannen; sieht die Namen der Buchenden)',
             ],
         ];
     }

@@ -84,6 +84,7 @@
 
 <script setup>
 import { ref, reactive, computed, watch } from 'vue'
+import { toast } from '@utils/toast'
 import { usePhotosStore } from '@stores/photos'
 import { preparePhoto, readPhotoMeta, isAcceptedImage, ACCEPT_ATTRIBUTE, ACCEPTED_LABEL } from '@utils/photoUpload'
 import AppModal from '@components/ui/AppModal.vue'
@@ -252,6 +253,10 @@ async function start() {
   }
   try {
     await Promise.all(Array.from({ length: PARALLEL }, worker))
+    const uploaded = queue.value.filter(e => e.status === 'done').length
+    if (uploaded && !failedCount.value) {
+      toast.success(uploaded === 1 ? 'Foto hochgeladen' : `${uploaded} Fotos hochgeladen`)
+    }
   } finally {
     busy.value = false
     if (doneCount.value) emit('uploaded')

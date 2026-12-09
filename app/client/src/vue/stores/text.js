@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { apiGet, apiPost, apiPut, apiDelete, apiPostForm } from '@utils/api'
+import { toast } from '@utils/toast'
 
 /**
  * Text-Totem: Seitenbaum der gewählten Organisation und die geöffnete Seite.
@@ -173,6 +174,7 @@ export const useTextStore = defineStore('text', () => {
       const gone = descendantIds(id)
       gone.add(id)
       pages.value = pages.value.filter(p => !gone.has(p.ID))
+      toast.success('In den Papierkorb verschoben')
     }
     return response
   }
@@ -183,12 +185,17 @@ export const useTextStore = defineStore('text', () => {
 
   async function restorePage(id) {
     const response = await apiPost(`/text/restore/${id}`, {})
-    if (response.success) await fetchIndex(organizationId.value)
+    if (response.success) {
+      toast.success('Seite wiederhergestellt')
+      await fetchIndex(organizationId.value)
+    }
     return response
   }
 
-  function purgePage(id) {
-    return apiDelete(`/text/purge/${id}`)
+  async function purgePage(id) {
+    const response = await apiDelete(`/text/purge/${id}`)
+    if (response.success) toast.success('Endgültig gelöscht')
+    return response
   }
 
   function fetchVersions(id) {
@@ -199,8 +206,10 @@ export const useTextStore = defineStore('text', () => {
     return apiGet(`/text/version/${versionId}`, false)
   }
 
-  function restoreVersion(versionId) {
-    return apiPost(`/text/restoreVersion/${versionId}`, {})
+  async function restoreVersion(versionId) {
+    const response = await apiPost(`/text/restoreVersion/${versionId}`, {})
+    if (response.success) toast.success('Version wiederhergestellt')
+    return response
   }
 
   function search(q, orgId = null) {

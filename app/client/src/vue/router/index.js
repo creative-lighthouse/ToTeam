@@ -19,6 +19,7 @@ import SeatingPlan from '@views/SeatingPlan.vue'
 import TicketBooking from '@views/TicketBooking.vue'
 import TicketPublic from '@views/TicketPublic.vue'
 import TicketAdmin from '@views/TicketAdmin.vue'
+import TicketCheckIn from '@views/TicketCheckIn.vue'
 import MapLayerEdit from '@views/MapLayerEdit.vue'
 import Links from '@views/Links.vue'
 import Organizations from '@views/Organizations.vue'
@@ -84,7 +85,14 @@ const routes = [
     path: '/events/:segment/tickets',
     name: 'EventTickets',
     component: TicketBooking,
-    meta: { requiresAuth: false }
+    meta: { requiresAuth: false, guestBare: true }
+  },
+  {
+    // Geheimer Buchungslink — ohne Eventnamen, auch für nicht öffentliche Events
+    path: '/book/:token',
+    name: 'TicketLinkBooking',
+    component: TicketBooking,
+    meta: { requiresAuth: false, guestBare: true }
   },
   {
     // Vorstellungen und Buchungen verwalten (TICKETS_MANAGE, prüft die API)
@@ -94,11 +102,18 @@ const routes = [
     meta: { requiresAuth: true }
   },
   {
+    // Einlasskontrolle: Plätze abhaken, Tickets scannen (TICKETS_CHECKIN, prüft die API)
+    path: '/events/:segment/checkin',
+    name: 'EventCheckIn',
+    component: TicketCheckIn,
+    meta: { requiresAuth: true }
+  },
+  {
     // Ticket aus der Bestätigungsmail — ohne Anmeldung, der Token ist der Schlüssel
     path: '/tickets/:token',
     name: 'Ticket',
     component: TicketPublic,
-    meta: { requiresAuth: false }
+    meta: { requiresAuth: false, guestBare: true }
   },
 
   {

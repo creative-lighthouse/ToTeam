@@ -106,6 +106,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { toast } from '@utils/toast'
 import { useRoute, useRouter } from 'vue-router'
 import GLightbox from 'glightbox'
 import { useMoneyStore } from '@stores/money'
@@ -175,7 +176,7 @@ async function removeBudget() {
   if (response.success) {
     router.push({ name: 'MoneyAccountDetail', params: { id: account.value.ID } })
   } else {
-    alert(response.error || 'Fehler beim Löschen des Budgets.')
+    toast.error('Budget konnte nicht gelöscht werden', { text: response.error || undefined })
   }
 }
 

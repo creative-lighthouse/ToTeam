@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { apiGet, apiPost, apiPut, apiDelete, clearCacheForEndpoint } from '@utils/api'
+import { toast } from '@utils/toast'
 import { useTextStore } from '@stores/text'
 
 /**
@@ -36,6 +37,7 @@ export const useSkriptStore = defineStore('skript', () => {
     if (response.success && response.data?.role && roles) {
       roles.push(response.data.role)
     }
+    if (response.success) toast.success('Rolle angelegt', { text: Title })
     return response
   }
 
@@ -47,6 +49,7 @@ export const useSkriptStore = defineStore('skript', () => {
       const idx = roles.findIndex(r => r.ID === id)
       if (idx !== -1) roles[idx] = response.data.role
     }
+    if (response.success) toast.success('Rolle gespeichert', { text: response.data?.role?.Title })
     return response
   }
 
@@ -57,6 +60,7 @@ export const useSkriptStore = defineStore('skript', () => {
     if (response.success && page?.TypeData?.Roles) {
       page.TypeData.Roles = page.TypeData.Roles.filter(r => r.ID !== id)
     }
+    if (response.success) toast.success('Rolle gelöscht')
     return response
   }
 
@@ -78,21 +82,29 @@ export const useSkriptStore = defineStore('skript', () => {
   }
 
   /** data: { PageID } für ein vorhandenes Skript oder { Title } für ein neues */
-  function attachEventScript(eventId, data) {
-    return eventMutation(apiPost(`/skript/eventScriptAttach/${eventId}`, data), 'Skript konnte nicht hinzugefügt werden')
+  async function attachEventScript(eventId, data) {
+    const result = await eventMutation(apiPost(`/skript/eventScriptAttach/${eventId}`, data), 'Skript konnte nicht hinzugefügt werden')
+    toast.success(data?.PageID ? 'Skript hinzugefügt' : 'Skript angelegt', { text: data?.Title || undefined })
+    return result
   }
 
-  function detachEventScript(eventId, pageId) {
-    return eventMutation(apiDelete(`/skript/eventScriptDetach/${eventId}?page=${pageId}`), 'Skript konnte nicht entfernt werden')
+  async function detachEventScript(eventId, pageId) {
+    const result = await eventMutation(apiDelete(`/skript/eventScriptDetach/${eventId}?page=${pageId}`), 'Skript konnte nicht entfernt werden')
+    toast.success('Skript vom Event entfernt')
+    return result
   }
 
   /** data: { RoleID, MemberID, Date, TimeStart?, TimeEnd? } */
-  function createEventAssignment(eventId, data) {
-    return eventMutation(apiPost(`/skript/eventAssignmentStore/${eventId}`, data), 'Zuteilung konnte nicht gespeichert werden')
+  async function createEventAssignment(eventId, data) {
+    const result = await eventMutation(apiPost(`/skript/eventAssignmentStore/${eventId}`, data), 'Zuteilung konnte nicht gespeichert werden')
+    toast.success('Rolle zugeteilt')
+    return result
   }
 
-  function deleteEventAssignment(assignmentId) {
-    return eventMutation(apiDelete(`/skript/eventAssignmentRemove/${assignmentId}`), 'Zuteilung konnte nicht entfernt werden')
+  async function deleteEventAssignment(assignmentId) {
+    const result = await eventMutation(apiDelete(`/skript/eventAssignmentRemove/${assignmentId}`), 'Zuteilung konnte nicht entfernt werden')
+    toast.success('Zuteilung entfernt')
+    return result
   }
 
   function setFocusMember(memberId) {

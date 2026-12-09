@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue'
 import { apiGet, apiGetSWR, apiPost, apiPut, apiDelete, clearCacheForEndpoint } from '@utils/api'
 import { getJSONCookie, setJSONCookie } from '@utils/cookies'
 import { TASK_STATES, filterTasks, groupTasksByState } from '@utils/taskFilters'
+import { toast } from '@utils/toast'
 
 const FILTERS_COOKIE = 'toteam_tasks_filters'
 
@@ -133,6 +134,7 @@ export const useTasksStore = defineStore('tasks', () => {
     if (response.success && response.data?.task) {
       tasks.value.unshift(response.data.task)
       await clearCacheForEndpoint('/tasks')
+      toast.success(data?.ParentID ? 'Unteraufgabe angelegt' : 'Aufgabe angelegt', { text: response.data.task.Title })
     }
     return response
   }
@@ -143,11 +145,13 @@ export const useTasksStore = defineStore('tasks', () => {
       const idx = tasks.value.findIndex(t => t.ID === id)
       if (idx !== -1) tasks.value[idx] = response.data.task
       await clearCacheForEndpoint('/tasks')
+      toast.success('Aufgabe gespeichert')
     }
     return response
   }
 
-  async function updateTaskState(id, state) {
+  // silent: ohne Toast, z.B. beim Ziehen auf dem Kanban-Board (die Karte zeigt die Änderung selbst)
+  async function updateTaskState(id, state, { silent = false } = {}) {
     const response = await apiPut(`/tasks/updateState/${id}`, { State: state })
     if (response.success && response.data?.task) {
       const updated = response.data.task
@@ -159,6 +163,13 @@ export const useTasksStore = defineStore('tasks', () => {
         if (subIdx !== -1) task.SubTasks[subIdx] = { ...task.SubTasks[subIdx], ...updated }
       }
       await clearCacheForEndpoint('/tasks')
+      if (!silent) {
+        if (state === 'finished') {
+          toast.success('Aufgabe erledigt')
+        } else {
+          toast.success('Status geändert', { text: TASK_STATES.find(s => s.value === state)?.label })
+        }
+      }
     }
     return response
   }
@@ -169,6 +180,7 @@ export const useTasksStore = defineStore('tasks', () => {
     if (response.success) {
       tasks.value = tasks.value.filter(t => t.ID !== id)
       await clearCacheForEndpoint('/tasks')
+      toast.success('Aufgabe gelöscht')
     }
     return response
   }

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { apiGet, apiGetSWR, apiPost, apiPut, apiDelete, apiPostForm, clearCacheForEndpoint } from '@utils/api'
+import { toast } from '@utils/toast'
 
 export const useRoomsStore = defineStore('rooms', () => {
   const rooms = ref([])
@@ -89,6 +90,7 @@ export const useRoomsStore = defineStore('rooms', () => {
   async function createRoom(data) {
     const response = await apiPost('/rooms/store', data)
     if (response.success) {
+      toast.success('Raum angelegt', { text: data?.Title || undefined })
       await clearCacheForEndpoint('/rooms')
       await fetchRooms(true)
     }
@@ -98,6 +100,7 @@ export const useRoomsStore = defineStore('rooms', () => {
   async function updateRoom(id, data) {
     const response = await apiPut(`/rooms/update/${id}`, data)
     if (response.success) {
+      toast.success('Raum gespeichert', { text: data?.Title || undefined })
       await clearCacheForEndpoint('/rooms')
       await fetchRooms(true)
     }
@@ -107,6 +110,7 @@ export const useRoomsStore = defineStore('rooms', () => {
   async function deleteRoom(id) {
     const response = await apiDelete(`/rooms/remove/${id}`)
     if (response.success) {
+      toast.success('Raum gelöscht')
       rooms.value = rooms.value.filter(r => r.ID !== id)
       await clearCacheForEndpoint('/rooms')
     }

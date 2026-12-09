@@ -34,32 +34,60 @@
 
             <p class="ticket-public_label">{{ booking.Seats.length === 1 ? 'Platz' : `${booking.Seats.length} Plätze` }}</p>
             <ul class="ticket-public_seats">
-              <li v-for="seat in booking.Seats" :key="seat">{{ seat }}</li>
+              <li v-for="seat in booking.SeatGroups ?? booking.Seats" :key="seat">{{ seat }}</li>
             </ul>
 
             <p v-if="booking.Show?.Info" class="ticket-public_info">{{ booking.Show.Info }}</p>
           </div>
         </article>
 
+        <!-- Sitzplan mit den eigenen Plätzen; alle anderen ausgegraut (frei heller als belegt), live -->
+        <section v-if="planOpen" class="ticket-public_plan-card" aria-label="Sitzplan">
+          <p v-if="planError" class="app-modal_error" role="alert">{{ planError }}</p>
+          <p v-else-if="!planData" class="ticket-public_label">Lade Sitzplan…</p>
+          <template v-else>
+            <SeatingViewer
+              class="ticket-public_plan"
+              :items="planData.plan.items"
+              :walls="planData.plan.walls"
+              :images="planData.plan.images"
+              :seat-states="planStates"
+              :clickable-states="[]"
+              aria-label="Sitzplan mit deinen Plätzen"
+              @image-error="loadPlan"
+            />
+            <ul class="ticket-booking_legend" aria-label="Legende">
+              <li><span class="ticket-booking_swatch ticket-booking_swatch--own" /> {{ ownCount === 1 ? 'dein Platz' : 'deine Plätze' }}</li>
+              <li><span class="ticket-booking_swatch ticket-booking_swatch--muted-free" /> noch frei</li>
+              <li><span class="ticket-booking_swatch ticket-booking_swatch--taken" /> von anderen gebucht</li>
+            </ul>
+          </template>
+        </section>
+
         <div class="ticket-public_actions">
-          <AppButton v-if="booking.Event" variant="secondary" :to="{ name: 'EventDetail', params: { segment: booking.Event.URLSegment } }">Zum Event</AppButton>
+          <AppButton v-if="!cancelled && booking.SeatIDs?.length" variant="secondary" @click="togglePlan">
+            {{ planOpen ? 'Sitzplan ausblenden' : 'Sitzplan anzeigen' }}
+          </AppButton>
           <AppButton v-if="booking.CanCancel" variant="danger" :disabled="cancelling" @click="cancel">
             {{ cancelling ? 'Wird storniert…' : 'Buchung stornieren' }}
           </AppButton>
         </div>
         <p v-if="actionError" class="app-modal_error" role="alert">{{ actionError }}</p>
+        <TicketPoweredBy class="ticket-public_powered" />
       </template>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, nextTick, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import QRCode from 'qrcode'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import { useTicketsStore } from '@stores/tickets'
 import AppButton from '@components/ui/AppButton.vue'
+import SeatingViewer from '@components/seating/SeatingViewer.vue'
+import TicketPoweredBy from '@components/tickets/TicketPoweredBy.vue'
 import { formatAddress } from '@utils/orgEvents'
 
 const route = useRoute()
@@ -72,6 +100,58 @@ const booking = ref(null)
 const cancelling = ref(false)
 const actionError = ref(null)
 const qrCanvas = ref(null)
+const planOpen = ref(false)
+const planData = ref(null)
+const planError = ref(null)
+let planTimer = null
+let polling = false
+
+// Belegung live nachziehen, solange der Plan offen ist
+const PLAN_LIVE_MS = 4000
+
+const ownCount = computed(() => planData.value?.own.length ?? 0)
+const planStates = computed(() => {
+  const states = {}
+  for (const item of planData.value?.plan.items ?? []) {
+    if (item.type === 'seat') states[item.id] = 'muted-free'
+  }
+  planData.value?.taken.forEach(id => { states[id] = 'muted-taken' })
+  planData.value?.own.forEach(id => { states[id] = 'own' })
+  return states
+})
+
+async function loadPlan() {
+  planError.value = null
+  try {
+    planData.value = await store.fetchTicketPlan(route.params.token)
+  } catch (e) {
+    planError.value = e.message
+  }
+}
+
+async function pollPlan() {
+  if (document.hidden || polling || !planData.value) return
+  polling = true
+  try {
+    const data = await store.fetchTicketPlan(route.params.token, planData.value.fingerprint)
+    if (!data.unchanged) planData.value = { ...planData.value, ...data }
+  } catch {
+    // Beim nächsten Mal wieder
+  } finally {
+    polling = false
+  }
+}
+
+function togglePlan() {
+  planOpen.value = !planOpen.value
+  clearInterval(planTimer)
+  if (!planOpen.value) return
+  if (!planData.value) loadPlan()
+  planTimer = setInterval(pollPlan, PLAN_LIVE_MS)
+  nextTick(() => document.querySelector('.ticket-public_plan-card')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+}
+
+onUnmounted(() => clearInterval(planTimer))
 
 const justBooked = computed(() => route.query.new === '1')
 const cancelled = computed(() => booking.value?.Status === 'cancelled')

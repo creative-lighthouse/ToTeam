@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { apiGet, apiPost, apiDelete } from '@utils/api'
+import { toast } from '@utils/toast'
 
 /**
  * Feed des Mitteilungs-Totems (FeedPost) — Beiträge als Person oder Organisation,
@@ -68,6 +69,8 @@ export const useAnnouncementsStore = defineStore('announcements', () => {
     if (!response?.success) throw new Error(response?.error || 'Beitrag konnte nicht veröffentlicht werden')
     posts.value = [response.data.post, ...posts.value]
       .sort((a, b) => (b.SortDate ?? '').localeCompare(a.SortDate ?? ''))
+    // Geteilte Events meldet die Event-Seite selbst (mit Link zum Beitrag)
+    if (!data?.EventID) toast.success(data?.ReleaseDate ? 'Beitrag geplant' : 'Beitrag veröffentlicht')
     return response.data.post
   }
 
@@ -76,6 +79,7 @@ export const useAnnouncementsStore = defineStore('announcements', () => {
     if (!response?.success) throw new Error(response?.error || 'Beitrag konnte nicht gelöscht werden')
     posts.value = posts.value.filter(p => p.ID !== id)
     archivedPosts.value = archivedPosts.value.filter(p => p.ID !== id)
+    toast.success('Beitrag gelöscht')
   }
 
   /** Personen für @-Markierungen: [{ ID, Name, Username, Avatar }] */

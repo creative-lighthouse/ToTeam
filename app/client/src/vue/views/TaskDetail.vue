@@ -238,6 +238,7 @@ import TaskBoard from '@components/tasks/TaskBoard.vue'
 import TaskFilterControls from '@components/tasks/TaskFilterControls.vue'
 import AppSearchBar from '@components/ui/AppSearchBar.vue'
 import { filterTasks } from '@utils/taskFilters'
+import { toast } from '@utils/toast'
 import { getCookie, setCookie } from '@utils/cookies'
 import { useMediaQuery } from '@utils/useMediaQuery'
 import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
@@ -324,9 +325,9 @@ function resetSubFilters() {
 
 // Kanban: Unteraufgabe in eine andere Spalte gezogen
 async function onSubtaskMove(sub, newState) {
-  const response = await store.updateTaskState(sub.ID, newState)
+  const response = await store.updateTaskState(sub.ID, newState, { silent: true })
   if (!response.success) {
-    alert('Fehler: ' + (response.error || 'Status konnte nicht geändert werden.'))
+    toast.error('Status konnte nicht geändert werden', { text: response.error || undefined })
     return
   }
   const updated = response.data.task
@@ -348,7 +349,7 @@ async function changeStatus(newState) {
     if (response.success) {
       task.value = response.data.task
     } else {
-      alert('Fehler: ' + (response.error || 'Status konnte nicht geändert werden.'))
+      toast.error('Status konnte nicht geändert werden', { text: response.error || undefined })
     }
   } finally {
     changingStatus.value = false

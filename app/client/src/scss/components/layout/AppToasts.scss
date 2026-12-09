@@ -1,0 +1,154 @@
+@use "../../base/variables" as *;
+
+// Toasts unten rechts (AppToasts.vue): kompakt, gestapelt, schweben über allem —
+// nichts im Layout verschiebt sich. Unten liegt das App-Menü; auf Seiten mit der
+// Tab-Pille (AppTabNav) reicht die auf dem Handy fast über die Breite, dann höher.
+.app-toasts {
+    position: fixed;
+    z-index: 1000;
+    right: 16px;
+    bottom: 96px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    width: min(340px, calc(100vw - 32px));
+    pointer-events: none;
+
+    &.is-guest {
+        bottom: max(16px, env(safe-area-inset-bottom));
+    }
+
+    @include media(max-medium) {
+        body:has(.app-tab-nav) &:not(.is-guest) {
+            bottom: 146px;
+        }
+    }
+}
+
+.app-toast {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    padding: 7px 6px 7px 10px;
+    border-radius: var(--BorderRadiusMedium);
+    border-left: 4px solid var(--ColorGray);
+    background: var(--ColorWhite);
+    box-shadow: var(--BoxShadowMenu);
+    color: var(--ColorBlack);
+    font-size: 13px;
+    line-height: 1.3;
+    pointer-events: auto;
+
+    &--success {
+        border-left-color: var(--ColorStatusGood);
+        --ToastIcon: var(--ColorStatusGood);
+    }
+
+    &--info {
+        border-left-color: var(--ColorPrimary);
+        --ToastIcon: var(--ColorPrimary);
+    }
+
+    &--warning {
+        border-left-color: var(--SeatManualBorder);
+        --ToastIcon: var(--SeatManualBorder);
+    }
+
+    &--error {
+        border-left-color: var(--ColorStatusBad);
+        --ToastIcon: var(--ColorStatusBad);
+    }
+}
+
+.app-toast_icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--ToastIcon, var(--ColorGray));
+}
+
+.app-toast_text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+
+    span {
+        overflow: hidden;
+        color: var(--ColorDarkGray);
+        font-size: 12px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+.app-toast_action {
+    flex: none;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: var(--BorderRadiusSmall);
+    background: transparent;
+    color: var(--ColorPrimary);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+
+    @include hover {
+        background: var(--ColorVeryLightGray);
+    }
+}
+
+.app-toast_close {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ColorGray);
+    cursor: pointer;
+
+    svg {
+        width: 14px;
+        height: 14px;
+    }
+
+    @include hover {
+        background: var(--ColorVeryLightGray);
+    }
+}
+
+// Ein- und Ausblenden; `move` lässt die übrigen weich nachrücken
+.app-toast-enter-active,
+.app-toast-leave-active,
+.app-toast-move {
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.app-toast-enter-from {
+    opacity: 0;
+    transform: translateY(8px);
+}
+
+.app-toast-leave-to {
+    opacity: 0;
+    transform: translateX(16px);
+}
+
+.app-toast-leave-active {
+    position: absolute;
+    right: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-toast-enter-active,
+    .app-toast-leave-active,
+    .app-toast-move {
+        transition: none;
+    }
+}

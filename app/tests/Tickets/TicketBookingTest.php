@@ -12,6 +12,7 @@ use App\Teams\OrganizationMembership;
 use App\Teams\OrgRole;
 use App\Tickets\TicketBooking;
 use App\Tickets\TicketBookingSeat;
+use App\Tickets\TicketCheckIn;
 use App\Tickets\TicketShow;
 use SilverStripe\Control\Director;
 use SilverStripe\Dev\SapphireTest;
@@ -330,6 +331,152 @@ class TicketBookingTest extends SapphireTest
     }
 
     // ── Hilfen ─────────────────────────────────────────────────────────────
+
+    public function testCheckInSyncAndScan(): void
+    {
+        $showID = $this->createBookableShow(['A1', 'A2', 'A3', 'A4']);
+        $booked = $this->tickets(null, 'POST', 'book/' . $showID, ['seatIds' => ['A1', 'A2'], 'name' => 'Erika', 'email' => 'erika@example.com']);
+        $code = $booked['data']['code'];
+
+        // Ohne Recht kein Zugriff, Mitglied ohne Einlass-Recht auch nicht
+        $this->assertSame(401, $this->tickets(null, 'GET', 'checkin/' . $showID)['_status']);
+        $this->assertSame(403, $this->tickets($this->member, 'GET', 'checkin/' . $showID)['_status']);
+
+        $state = $this->tickets($this->admin, 'GET', 'checkin/' . $showID . '?plan=1');
+        $this->assertSame(200, $state['_status'], $state['error'] ?? '');
+        $this->assertNotEmpty($state['plan']['items']);
+        $this->assertSame([], (array) $state['checkedIn']);
+        $this->assertArrayNotHasKey('Email', $state['bookings'][0], 'Einlass sieht keine E-Mails');
+        $this->assertSame(['Reihe A, Platz 1–2'], $state['bookings'][0]['Seats']);
+
+        // Unverändert → nur der Fingerabdruck
+        $same = $this->tickets($this->admin, 'GET', 'checkin/' . $showID . '?fp=' . $state['fingerprint']);
+        $this->assertTrue($same['unchanged']);
+
+        // Ungebuchten Platz abhaken (freie Platzwahl), zweimal setzen schadet nicht
+        $set = $this->tickets($this->admin, 'POST', 'checkinSet/' . $showID, ['seatIds' => ['A4'], 'checked' => true]);
+        $this->assertSame(200, $set['_status'], $set['error'] ?? '');
+        $this->tickets($this->admin, 'POST', 'checkinSet/' . $showID, ['seatIds' => ['A4'], 'checked' => true]);
+        $this->assertSame(['A4'], array_keys($set['checkedIn']));
+        $this->assertNotSame($state['fingerprint'], $set['fingerprint']);
+        $this->assertSame(400, $this->tickets($this->admin, 'POST', 'checkinSet/' . $showID, ['seatIds' => ['Z9'], 'checked' => true])['_status']);
+
+        // Scan: Code ohne Strich und klein geschrieben hakt alle Plätze der Buchung ab
+        $scan = $this->tickets($this->admin, 'POST', 'checkinScan/' . $showID, ['code' => strtolower(str_replace('-', '', $code))]);
+        $this->assertSame(200, $scan['_status'], $scan['error'] ?? '');
+        $this->assertSame('ok', $scan['result']);
+        $this->assertEqualsCanonicalizing(['A1', 'A2', 'A4'], array_keys($scan['checkedIn']));
+        $again = $this->tickets($this->admin, 'POST', 'checkinScan/' . $showID, ['code' => $code]);
+        $this->assertSame('already', $again['result']);
+        $this->assertSame(404, $this->tickets($this->admin, 'POST', 'checkinScan/' . $showID, ['code' => 'ZZZZ-ZZZZ'])['_status']);
+
+        // Zurücknehmen
+        $undo = $this->tickets($this->admin, 'POST', 'checkinSet/' . $showID, ['seatIds' => ['A1'], 'checked' => false]);
+        $this->assertEqualsCanonicalizing(['A2', 'A4'], array_keys($undo['checkedIn']));
+
+        // Ticket einer anderen Vorstellung
+        $otherShow = $this->createBookableShow(['B1']);
+        $wrong = $this->tickets($this->admin, 'POST', 'checkinScan/' . $otherShow, ['code' => $code]);
+        $this->assertSame(409, $wrong['_status']);
+        $this->assertSame('wrongShow', $wrong['result']);
+
+        // Löschen der Vorstellung räumt die Haken mit ab
+        TicketShow::get()->byID($showID)->delete();
+        $this->assertSame(0, TicketCheckIn::get()->filter('ShowID', $showID)->count());
+    }
+
+    public function testTicketPlanAndLiveShow(): void
+    {
+        $showID = $this->createBookableShow(['A1', 'A2', 'A3', 'A5']);
+        $mine = $this->tickets(null, 'POST', 'book/' . $showID, ['seatIds' => ['A1', 'A2', 'A5'], 'name' => 'Ich', 'email' => 'ich@example.com']);
+        $this->tickets(null, 'POST', 'book/' . $showID, ['seatIds' => ['A3'], 'name' => 'Du', 'email' => 'du@example.com']);
+        $token = $mine['data']['token'];
+
+        $ticket = $this->tickets(null, 'GET', 'ticket/' . $token)['booking'];
+        $this->assertSame(['Reihe A, Platz 1–2', 'Reihe A, Platz 5'], $ticket['SeatGroups'], 'Nur lückenlose Nummern werden zusammengefasst');
+
+        $plan = $this->tickets(null, 'GET', 'ticketPlan/' . $token);
+        $this->assertSame(200, $plan['_status'], $plan['error'] ?? '');
+        $this->assertEqualsCanonicalizing(['A1', 'A2', 'A5'], $plan['own']);
+        $this->assertSame(['A3'], $plan['taken']);
+        $this->assertCount(4, $plan['plan']['items']);
+        $this->assertTrue($this->tickets(null, 'GET', 'ticketPlan/' . $token . '?fp=' . $plan['fingerprint'])['unchanged']);
+
+        // Live-Belegung der Buchungsseite
+        $show = $this->tickets(null, 'GET', 'show/' . $showID);
+        $this->assertTrue($this->tickets(null, 'GET', 'show/' . $showID . '?fp=' . $show['fingerprint'])['unchanged']);
+        $this->tickets($this->admin, 'POST', 'manualBooking/' . $showID, ['seatIds' => []]);
+        TicketBooking::get()->filter('Name', 'Du')->first()->cancel();
+        $live = $this->tickets(null, 'GET', 'show/' . $showID . '?fp=' . $show['fingerprint']);
+        $this->assertArrayNotHasKey('plan', $live);
+        $this->assertNotContains('A3', $live['taken']);
+
+        // Verwaltung live
+        $bookings = $this->tickets($this->admin, 'GET', 'bookings/' . $showID);
+        $this->assertTrue($this->tickets($this->admin, 'GET', 'bookings/' . $showID . '?fp=' . $bookings['fingerprint'])['unchanged']);
+    }
+
+    public function testNonPublicEventIsBookableViaLink(): void
+    {
+        $showID = $this->createBookableShow(['A1', 'A2']);
+        $this->event->IsPublic = false;
+        $this->event->write();
+
+        // Ohne Link: weder Event noch Vorstellung
+        $this->assertSame(404, $this->tickets(null, 'GET', 'event/' . $this->event->URLSegment)['_status']);
+        $this->assertSame(404, $this->tickets(null, 'GET', 'show/' . $showID)['_status']);
+        $guest = ['seatIds' => ['A1'], 'name' => 'Gast', 'email' => 'gast@example.com'];
+        $this->assertSame(404, $this->tickets(null, 'POST', 'book/' . $showID, $guest)['_status']);
+
+        // Buchungslink aus der Verwaltung (nur mit TICKETS_MANAGE)
+        $this->assertNull($this->tickets($this->member, 'GET', 'overview/' . $this->event->ID)['BookingLink']);
+        $link = $this->tickets($this->admin, 'GET', 'overview/' . $this->event->ID)['BookingLink'];
+        $this->assertMatchesRegularExpression('#^/app/book/[a-f0-9]{24}$#', $link);
+        $token = basename($link);
+
+        $listing = $this->tickets(null, 'GET', 'event/' . $token);
+        $this->assertSame(200, $listing['_status'], $listing['error'] ?? '');
+        $this->assertCount(1, $listing['shows']);
+        $this->assertSame(200, $this->tickets(null, 'GET', 'show/' . $showID . '?link=' . $token)['_status']);
+        $this->assertSame(404, $this->tickets(null, 'GET', 'show/' . $showID . '?link=' . str_repeat('0', 24))['_status']);
+        $booked = $this->tickets(null, 'POST', 'book/' . $showID, $guest + ['link' => $token]);
+        $this->assertSame(200, $booked['_status'], $booked['error'] ?? '');
+
+        // Neuer Link: der alte ist ungültig
+        $this->assertSame(403, $this->tickets($this->member, 'POST', 'linkReset/' . $this->event->ID)['_status']);
+        $newLink = $this->tickets($this->admin, 'POST', 'linkReset/' . $this->event->ID)['data']['BookingLink'];
+        $this->assertNotSame($link, $newLink);
+        $this->assertSame(404, $this->tickets(null, 'GET', 'event/' . $token)['_status']);
+    }
+
+    public function testMembersOnlyShow(): void
+    {
+        $showID = $this->createBookableShow(['A1', 'A2'], ['bookingAccess' => 'members']);
+        $guest = ['seatIds' => ['A1'], 'name' => 'Gast', 'email' => 'gast@example.com'];
+
+        // Für Gäste unsichtbar — auch über den Buchungslink —, mit Hinweis aufs Anmelden
+        $listing = $this->tickets(null, 'GET', 'event/' . $this->event->URLSegment);
+        $this->assertSame([], $listing['shows']);
+        $this->assertTrue($listing['membersOnlyHidden']);
+        $token = basename($this->tickets($this->admin, 'GET', 'overview/' . $this->event->ID)['BookingLink']);
+        $this->assertSame(404, $this->tickets(null, 'POST', 'book/' . $showID, $guest + ['link' => $token])['_status']);
+        $this->assertFalse(TicketShow::get()->byID($showID)->isBookable(), 'Kein "Tickets buchen" auf der Event-Seite');
+
+        // Angemeldete Mitglieder buchen, auch bei nicht öffentlichem Event
+        $this->event->IsPublic = false;
+        $this->event->write();
+        $this->assertCount(1, $this->tickets($this->member, 'GET', 'event/' . $this->event->URLSegment)['shows']);
+        $booked = $this->tickets($this->member, 'POST', 'book/' . $showID, $guest);
+        $this->assertSame(200, $booked['_status'], $booked['error'] ?? '');
+    }
+
+    public function testSeatLabelsAreGrouped(): void
+    {
+        $this->assertSame(
+            ['Reihe 2, Platz 5–7', 'Reihe 2, Platz 9', 'Reihe 3, Platz 1', 'Loge', 'Tisch 4, Platz 2'],
+            TicketBooking::groupSeatLabels(['Reihe 2, Platz 6', 'Reihe 2, Platz 5', 'Reihe 2, Platz 9', 'Reihe 2, Platz 7', 'Reihe 3, Platz 1', 'Loge', 'Tisch 4, Platz 2'])
+        );
+    }
 
     private function createPlan(): int
     {

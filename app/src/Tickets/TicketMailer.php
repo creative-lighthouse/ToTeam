@@ -21,7 +21,7 @@ class TicketMailer
         }
         $show = $booking->Show();
         $event = $show->Event();
-        $seats = $booking->seatLabelList();
+        $seats = $booking->groupedSeatLabels();
         $url = $booking->ticketURL();
         $place = self::placeLine($event);
 
@@ -31,7 +31,7 @@ class TicketMailer
             . $show->displayTitle() . "\n"
             . ($place ? $place . "\n" : '')
             . "\nBuchungsnummer: {$booking->Code}\n"
-            . (count($seats) === 1 ? "Platz: " : "Plätze:\n") . (count($seats) === 1 ? $seats[0] : '- ' . implode("\n- ", $seats)) . "\n"
+            . ((int) $booking->SeatCount === 1 ? "Platz: " : "Plätze:\n") . ((int) $booking->SeatCount === 1 ? $seats[0] : '- ' . implode("\n- ", $seats)) . "\n"
             . ($show->Info ? "\nHinweis: {$show->Info}\n" : '')
             . "\nDein Ticket (zum Vorzeigen am Einlass) und die Möglichkeit zu stornieren:\n{$url}\n\n"
             . "Bitte bring die Buchungsnummer oder den Link zur Vorstellung mit.\n\n"
@@ -46,7 +46,7 @@ class TicketMailer
             . ($place ? '<p style="margin:0 0 12px;color:#555;">' . self::e($place) . '</p>' : '')
             . '<p style="margin:0 0 4px;color:#555;">Buchungsnummer</p>'
             . '<p style="margin:0 0 12px;font-size:24px;font-weight:bold;letter-spacing:2px;">' . self::e($booking->Code) . '</p>'
-            . '<p style="margin:0 0 4px;color:#555;">' . (count($seats) === 1 ? 'Platz' : 'Plätze') . '</p>'
+            . '<p style="margin:0 0 4px;color:#555;">' . ((int) $booking->SeatCount === 1 ? 'Platz' : 'Plätze') . '</p>'
             . '<p style="margin:0;">' . implode('<br>', array_map([self::class, 'e'], $seats)) . '</p>'
             . ($show->Info ? '<p style="margin:12px 0 0;"><strong>Hinweis:</strong> ' . self::e($show->Info) . '</p>' : '')
             . '</td></tr></table>'
@@ -69,7 +69,7 @@ class TicketMailer
         }
         $show = $booking->Show();
         $event = $show->Event();
-        $seats = $booking->seatLabelList();
+        $seats = $booking->groupedSeatLabels();
 
         $text = "Hallo {$booking->Name},\n\n"
             . "deine Buchung {$booking->Code} für „{$event->Title}“ ({$show->displayTitle()}) wurde storniert.\n"

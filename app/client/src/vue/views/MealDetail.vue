@@ -265,6 +265,7 @@ import HistoryModal from '@components/history/HistoryModal.vue'
 import actionHistory from '../../../icons/actions/action_history.svg'
 import actionAddFood from '../../../icons/actions/action_addfood.svg'
 import actionEdit from '../../../icons/actions/action_edit.svg'
+import { toast } from '@utils/toast'
 
 const route = useRoute()
 const router = useRouter()
@@ -306,10 +307,12 @@ function onMealSaved({ title, time, description, acceptsContributions }) {
   meal.value.description          = description
   meal.value.acceptsContributions = acceptsContributions
   usePageHeaderStore().setHeader(meal.value.title, '')
+  toast.success('Mahlzeit gespeichert')
 }
 
 // Die Mahlzeit gibt es nicht mehr → zurück zur Übersicht des Essens-Totems
 function onMealDeleted() {
+  toast.success('Mahlzeit gelöscht')
   router.push({ name: 'Food' })
 }
 

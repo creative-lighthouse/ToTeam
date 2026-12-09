@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { apiGet, apiPost, apiPut, apiDelete } from '@utils/api'
+import { toast } from '@utils/toast'
 
 // Feedback-Totem (api/v1/orgfeedback) — nicht zu verwechseln mit dem Feedback an die
 // Entwickler (FeedbackModal, api/v1/feedback)
@@ -57,18 +58,21 @@ export const useOrgFeedbackStore = defineStore('orgFeedback', () => {
   async function create(data) {
     const feedback = unwrap(await apiPost('/orgfeedback/store', data), 'Fehler beim Speichern').feedback
     items.value = [summaryOf(feedback), ...items.value]
+    toast.success('Feedback gespeichert', { text: feedback?.Title })
     return feedback
   }
 
   async function update(id, data) {
     const feedback = unwrap(await apiPut(`/orgfeedback/update/${id}`, data), 'Fehler beim Speichern').feedback
     patchItem(id, summaryOf(feedback))
+    toast.success('Feedback gespeichert', { text: feedback?.Title })
     return feedback
   }
 
   async function remove(id) {
     unwrap(await apiDelete(`/orgfeedback/remove/${id}`), 'Fehler beim Löschen')
     items.value = items.value.filter(i => i.ID !== id)
+    toast.success('Feedback gelöscht')
   }
 
   /**
@@ -93,6 +97,7 @@ export const useOrgFeedbackStore = defineStore('orgFeedback', () => {
     unwrap(await apiDelete(`/orgfeedback/commentRemove/${commentId}`), 'Fehler beim Löschen')
     const item = items.value.find(i => i.ID === feedbackId)
     if (item) item.CommentCount = Math.max(0, item.CommentCount - 1)
+    toast.success('Kommentar gelöscht')
   }
 
   /** Daumen hoch zu einem Kommentar setzen/zurücknehmen — liefert den aktualisierten Kommentar */
@@ -112,7 +117,9 @@ export const useOrgFeedbackStore = defineStore('orgFeedback', () => {
 
   /** Macht aus dem Feedback eine Aufgabe — gibt { task, feedback } zurück */
   async function createTask(id, title) {
-    return unwrap(await apiPost(`/orgfeedback/createTask/${id}`, { Title: title }), 'Fehler beim Erstellen der Aufgabe')
+    const result = unwrap(await apiPost(`/orgfeedback/createTask/${id}`, { Title: title }), 'Fehler beim Erstellen der Aufgabe')
+    toast.success('Aufgabe angelegt', { text: result?.task?.Title })
+    return result
   }
 
   /** Feedback eines Events (Event-Seite) — { feedback, CanCreate } */

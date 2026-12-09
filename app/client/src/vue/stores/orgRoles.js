@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { apiGet, apiPost, apiPut, apiDelete } from '@utils/api'
+import { toast } from '@utils/toast'
 
 export const useOrgRolesStore = defineStore('orgRoles', () => {
   const categories = ref({})
@@ -35,6 +36,7 @@ export const useOrgRolesStore = defineStore('orgRoles', () => {
     const response = await apiPost('/orgroles/store', data)
     if (response.success && response.data?.role) {
       roles.value.push(response.data.role)
+      toast.success('Rolle angelegt', { text: response.data.role.Title })
     }
     return response
   }
@@ -44,6 +46,7 @@ export const useOrgRolesStore = defineStore('orgRoles', () => {
     if (response.success && response.data?.role) {
       const idx = roles.value.findIndex(r => r.ID === id)
       if (idx !== -1) roles.value[idx] = response.data.role
+      toast.success('Rolle gespeichert', { text: response.data.role.Title })
     }
     return response
   }
@@ -52,12 +55,15 @@ export const useOrgRolesStore = defineStore('orgRoles', () => {
     const response = await apiDelete(`/orgroles/remove/${id}`)
     if (response.success) {
       roles.value = roles.value.filter(r => r.ID !== id)
+      toast.success('Rolle gelöscht')
     }
     return response
   }
 
   async function assignRolesToMember(membershipId, roleIds) {
-    return apiPut(`/orgroles/assignToMember/${membershipId}`, { RoleIDs: roleIds })
+    const response = await apiPut(`/orgroles/assignToMember/${membershipId}`, { RoleIDs: roleIds })
+    if (response.success) toast.success('Rollen gespeichert')
+    return response
   }
 
   return {

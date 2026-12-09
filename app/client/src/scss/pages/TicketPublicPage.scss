@@ -127,6 +127,25 @@
         white-space: pre-line;
     }
 
+    .ticket-public_plan-card {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px;
+        border-radius: var(--BorderRadiusMedium);
+        background: var(--ColorWhite);
+        box-shadow: var(--BoxShadowLight);
+
+        p {
+            margin: 0;
+        }
+    }
+
+    .ticket-public_plan {
+        height: min(65dvh, 520px);
+        min-height: 280px;
+    }
+
     .ticket-public_actions {
         display: flex;
         flex-wrap: wrap;
@@ -136,6 +155,8 @@
 
     @media print {
         .ticket-public_actions,
+        .ticket-public_plan-card,
+        .ticket-public_powered,
         .ticket-public_success {
             display: none;
         }

@@ -191,6 +191,14 @@ body {
     --SeatManualBorder: #d48a24;
     --SeatHighlight: #ffe27a;
     --SeatHighlightBorder: #c79a00;
+    // Einlasskontrolle: gebucht, aber noch leer (blau) / abgehakt, besetzt (rot)
+    --SeatBooked: #d6e6ff;
+    --SeatBookedBorder: #2f6fd6;
+    --SeatChecked: #ffd9d6;
+    --SeatCheckedBorder: #d23b2f;
+    // Eigenes Ticket: alle anderen Plätze ausgegraut, frei heller als belegt
+    --SeatMuted: #f7f8fa;
+    --SeatMutedBorder: #cdd2d9;
     --SeatTable: #f1e6d6;
     --SeatTableBorder: #b39874;
     --SeatWall: #3a4350;
@@ -241,6 +249,12 @@ body.theme--dark {
     --SeatManualBorder: #e0a24a;
     --SeatHighlight: #4a4120;
     --SeatHighlightBorder: #f1cf55;
+    --SeatBooked: #1c2f4d;
+    --SeatBookedBorder: #6ea4ff;
+    --SeatChecked: #4a2220;
+    --SeatCheckedBorder: #ff7a6e;
+    --SeatMuted: #22272e;
+    --SeatMutedBorder: #3d444d;
     --SeatTable: #3a3127;
     --SeatTableBorder: #7f6a50;
     --SeatWall: #c3cad3;

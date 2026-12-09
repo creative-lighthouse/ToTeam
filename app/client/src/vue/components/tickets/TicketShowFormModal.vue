@@ -53,9 +53,17 @@
         <textarea v-model="form.info" rows="2" maxlength="2000" placeholder="z.B. Einlass ab 18:30, freie Platzwahl innerhalb der Reihe …" />
       </label>
 
+      <label class="field">
+        Wer darf buchen?
+        <select v-model="form.bookingAccess">
+          <option value="all">Alle — über die Event-Seite (wenn öffentlich) oder den Buchungslink</option>
+          <option value="members">Nur angemeldete Mitglieder der Organisation</option>
+        </select>
+      </label>
+
       <label class="field ticket-show-form-modal_check">
         <input v-model="form.bookingOpen" type="checkbox" :disabled="!form.seatingPlanId" />
-        Buchung geöffnet — Gäste können über die Event-Seite Plätze buchen
+        Buchung geöffnet
       </label>
 
       <div v-if="error" class="app-modal_error">{{ error }}</div>
@@ -112,6 +120,7 @@ function open(existing = null) {
         seatingPlanId: existing.SeatingPlanID,
         maxSeatsPerBooking: existing.MaxSeatsPerBooking,
         bookingOpen: existing.BookingOpen,
+        bookingAccess: existing.BookingAccess ?? 'all',
       }
     : {
         date: '',
@@ -122,6 +131,7 @@ function open(existing = null) {
         seatingPlanId: props.plans.length === 1 ? props.plans[0].ID : null,
         maxSeatsPerBooking: 10,
         bookingOpen: false,
+        bookingAccess: 'all',
       }
   modal.value?.open()
 }

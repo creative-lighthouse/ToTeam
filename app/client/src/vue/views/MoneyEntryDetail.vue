@@ -135,6 +135,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { toast } from '@utils/toast'
 import { useRoute, useRouter } from 'vue-router'
 import GLightbox from 'glightbox'
 import { useMoneyStore } from '@stores/money'
@@ -186,7 +187,11 @@ function onEntrySaved() {
 
 async function remove() {
   if (!confirm('Diese Buchung wirklich löschen?')) return
-  await store.removeEntry(entry.value.ID)
+  const response = await store.removeEntry(entry.value.ID)
+  if (!response?.success) {
+    toast.error('Buchung konnte nicht gelöscht werden', { text: response?.error || undefined })
+    return
+  }
   router.push({ name: 'MoneyAccountDetail', params: { id: account.value.ID } })
 }
 

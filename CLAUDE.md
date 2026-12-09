@@ -106,6 +106,7 @@ Backend tests only (no frontend tests). They are `SapphireTest`s that run agains
 - **`stores/`** — Pinia stores (Composition API style, `defineStore('name', () => {...})`): `auth.js`, `announcements.js`, `dashboard.js`, `events.js`, `inventory.js`, `money.js`, `notifications.js`, `orgRoles.js`, `organizations.js`, `pageHeader.js`, `tasks.js`, `ui.js`
 - **`utils/api.js`** — API helpers `apiGet`, `apiPost`, `apiPut`, `apiDelete`, `apiPostForm` (multipart uploads), `clearCache`/`clearCacheForEndpoint`. API base is hardcoded as `/api/v1` (no env var). Uses **localforage** (store name `toteam`/`api_cache`) for client-side caching with a 5-minute TTL (`CACHE_DURATION`); falls back to stale cached data on network errors.
 - **`views/`** — page-level route components
+- **Toasts**: small confirmations bottom right — `toast.success/info/warning/error(title, { text, action: { label, onClick }, duration, key })` from `utils/toast.js` (works in stores and components), state in `stores/toasts.js`, rendered by `layout/AppToasts.vue` (mounted once in `App.vue`). They stack (max. 4, newest at the bottom), pause on hover, `duration: 0` stays until closed, a toast with the same `key` replaces the older one. Placed above the app menu, higher on phones when an `AppTabNav` pill is on the page, at the very bottom for guests. Use them for feedback after deliberate actions (create/save/delete), not for autosaves or polling, and instead of `alert()`.
 - **Menu badges**: `AppMenu` shows a red count (`.nav_badge`) directly on the menu entry where something needs doing — not on the "Weitere Bereiche" toggle. Currently: Inventar = open rental requests the user may decide on (`inventory/pendingCount`, `inventoryStore.pendingRentals`), Geld = unapproved entries in accounts where the user has `MONEY_APPROVE_ENTRIES` (`money/pendingCount`, `moneyStore.pendingEntries`), Organisationen = open applications in orgs where the user has `ORG_MANAGE_MEMBERS` (`organizations/pendingCount`, `organizationsStore.pendingApplicants`, refreshed after accept/reject in `ApplicantsModal`). Refreshed together with the notification inbox via `refreshBadges()` in `App.vue` (login, app becoming visible, foreground push) and after every rental/entry change in the stores.
 - **`components/`** — grouped by folder: `ui/` for generic building blocks (`App*`, `OrganizationPicker`, `MemberPicker`, `AppFileUpload`, `AppCollapse`, …), `layout/` for the app shell (header, menu, notifications, settings/feedback modals), and one folder per domain (`tasks/`, `money/`, `food/`, `calendar/` incl. `calendar/event-dialog/`, `skript/`, `marketing/`, `maps/`, `organizations/`, `rooms/`, `profile/`, `history/`, `announcements/`, `inventory/`). Import via `@components/<folder>/<Name>.vue`. `ui/OrganizationPicker` in single mode collapses to the chosen org (shown in place of search + list, ✕ clears the value to `null`); arrow keys only browse, Enter/Space, a click or leaving the list collapses it. Modals are named `<Object><Action>Modal` (e.g. `TaskCreateModal`, `FoodSuggestModal`); their root CSS class is the kebab-case name (`task-create-modal`). Detail modals follow one layout: edit as a primary `AppIconButton` with `action_edit.svg` at the top right of the content, delete as a danger `AppIconButton` with `action_trash.svg` on the left of the `#actions` bar, and rarely needed actions (e.g. "Zur Aufgabe machen", or deleting where it is rare, as in the feedback detail modal — then with `danger: true`) in the three-dot menu next to the close X — `AppModal`'s `menu` prop (`{ label, onClick, danger? }[]`, falsy entries skipped, no button without entries), rendered by `ui/AppModalMenu` on top of `ui/ContextMenu` (`open({ anchor }, items)` places it below a button).
 
@@ -305,6 +306,17 @@ part of that). Deleting an item deletes its connections, and `saveboard`
 silently drops connections whose endpoints are gone instead of rejecting the
 save.
 
+The position in `items` is the stacking order (last = on top). The toolbar's
+"Anordnen" menu and Strg+]/Strg+[ (with Umschalt: all the way) move the selection
+via `reorderItems()` in `utils/zOrder.js`; "Eine Ebene" only moves past elements
+that overlap it, and moving/resizing/rotating never changes the order. A local
+reorder counts as unsaved until a save including it succeeds
+(`orderVersion`/`savedOrderVersion`); until then `mergeCollection(…, keepLocalOrder)`
+keeps the local order, otherwise the server's order wins, so others' reorders
+arrive too. The seating editor has the same commands for the whole selection
+(undoable); floor-plan images only reorder among themselves and stay below
+everything, walls have no order.
+
 Positions and sizes snap to the background dot grid (`GRID`, 20 world px):
 moving snaps the item's upper left corner, resizing snaps the moved edge onto
 the grid points (rotated items, where "horizontal" no longer is, snap the edge
@@ -394,6 +406,49 @@ images must belong to the plan) and saved by `maps/saveseating` with the same
   cancel), `views/TicketAdmin.vue` (`/app/events/:segment/bookings`: shows,
   seat map with taken/manual/selected states, bookings list,
   `components/tickets/*Modal`). Event deletion deletes its shows and bookings.
+- Guest pages (booking via event page or link, ticket page) have `meta.guestBare`:
+  while nobody is logged in, `App.vue` hides the header and the PWA install banner
+  (and suppresses the browser's own install prompt), `main--guest` sets
+  `--AppHeaderHeight: 0`; instead `tickets/TicketPoweredBy` shows "Buchung über
+  ToTeam · toteam.de".
+- Who may book is per show (`TicketShow.BookingAccess`): `all` = everyone — via
+  the event page if the event is public, otherwise only via the event's secret
+  booking link `/app/book/<OrgEvent.TicketLinkToken>` (route `TicketLinkBooking`,
+  same `TicketBooking.vue`; the token travels as `link` to `show/`/`book/`, created
+  lazily, `overview` → `BookingLink` for `TICKETS_MANAGE`, `linkReset` renews it);
+  `members` = only logged-in org members (never via the link, never on the event
+  page; outsiders get `membersOnlyHidden` and a login hint). `isOpenForBooking()`
+  = open + upcoming + plan, `isBookable()` = publicly listed, `isBookableFor($member,
+  $viaLink)` decides the rest.
+- The public booking page is a step flow for phones, the step in the URL
+  (`?show=&step=seats|details`, browser back = one step back): pick a show
+  (skipped with only one) → seat plan in a fixed full-height frame → name/email;
+  a bar at the bottom has "‹ Vorstellung/Plätze" and "… buchen ›" (`.has-menu`
+  lifts it above the app menu when logged in).
+- Live updates without WebSockets: `show/`, `bookings/` and `ticketPlan/` accept
+  `?fp=<fingerprint>` (md5 of the live part of the answer, sent with every
+  response) and then answer without the plan, or only `{unchanged: true}`.
+  Booking page polls every 3 s, admin 4 s, ticket plan 4 s, check-in 2 s.
+- Seat labels are shown grouped (`TicketBooking::groupSeatLabels()` = JS
+  `utils/seatLabels.js`): consecutive trailing numbers with the same prefix merge
+  to "Reihe 2, Platz 5–6"; gaps stay separate entries (`SeatGroups` in the APIs,
+  used on the ticket, in mails, admin and check-in lists).
+- Ticket page: "Sitzplan anzeigen" (`ticketPlan/{token}`) shows the own seats
+  (`own`) and greys out the rest — free (`muted-free`) lighter than taken by
+  others (`muted-taken`).
+- Einlasskontrolle (`views/TicketCheckIn.vue`, `/app/events/:segment/checkin?show=`,
+  permission `TICKETS_CHECKIN` or `TICKETS_MANAGE`; linked from the event card and
+  the bookings page): `TicketCheckIn` (Show + SeatID unique, CheckedInBy, Booking)
+  = a ticked seat, independent of bookings, so free seating works too; deleted with
+  the show, kept when a booking is cancelled. Seats are "frei" (green), "gebucht"
+  (blue, `booked`, nobody there yet) or "besetzt" (red, `checked`, ticked — with or
+  without booking). Tabs Sitzplan / Liste (bookings,
+  no emails) / Scannen. `checkinSet` sets instead of toggling (two devices can't
+  fight), changes show optimistically (`pending`) with undo. `checkinScan` takes
+  the QR content (booking code, with or without dash, or a ticket link with token)
+  and ticks all seats of the booking; answers `ok`/`already`/`unknown`/`wrongShow`/
+  `cancelled`. `components/tickets/TicketQrScanner.vue` uses `BarcodeDetector`,
+  else `jsqr` (lazy); camera needs HTTPS.
 
 ### Event-Karte & Job-Queue
 

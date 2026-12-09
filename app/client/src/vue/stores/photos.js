@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { apiGet, apiPost, apiPut, apiDelete, apiPostForm, apiDownload } from '@utils/api'
+import { toast } from '@utils/toast'
 
 // Foto-Totem (api/v1/photos). Die Bilder liegen im Bunny-Speicher der jeweiligen
 // Organisation; die URLs kommen signiert vom Server und laufen nach einigen Stunden ab.
@@ -169,6 +170,7 @@ export const usePhotosStore = defineStore('photos', () => {
 
   async function remove(id) {
     unwrap(await apiDelete(`/photos/remove/${id}`), 'Fehler beim Löschen')
+    toast.success('Foto gelöscht')
     items.value = items.value.filter(p => p.ID !== id)
     total.value = Math.max(0, total.value - 1)
   }
@@ -206,6 +208,7 @@ export const usePhotosStore = defineStore('photos', () => {
 
   async function saveSettings(orgId, data) {
     const result = unwrap(await apiPut(`/photos/settings/${orgId}`, data), 'Speichern fehlgeschlagen')
+    toast.success('Speicher-Einstellungen gespeichert')
     const org = organizations.value.find(o => o.ID === orgId)
     if (org) org.Configured = result.settings.IsComplete
     return result

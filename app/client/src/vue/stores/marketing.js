@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 import { apiGet, apiPost, apiPut, apiDelete, clearCacheForEndpoint } from '@utils/api'
+import { toast } from '@utils/toast'
 
 export const useMarketingStore = defineStore('marketing', () => {
   const distributions = ref([])
@@ -73,6 +74,7 @@ export const useMarketingStore = defineStore('marketing', () => {
     if (response.success && response.data?.distribution) {
       distributions.value.unshift(response.data.distribution)
       await clearCacheForEndpoint('/marketing')
+      toast.success('Eintrag angelegt', { text: response.data.distribution.Location || undefined })
     }
     return response
   }
@@ -83,6 +85,7 @@ export const useMarketingStore = defineStore('marketing', () => {
       const idx = distributions.value.findIndex(d => d.ID === id)
       if (idx !== -1) distributions.value[idx] = response.data.distribution
       await clearCacheForEndpoint('/marketing')
+      toast.success('Eintrag gespeichert', { text: response.data.distribution.Location || undefined })
     }
     return response
   }
@@ -92,6 +95,9 @@ export const useMarketingStore = defineStore('marketing', () => {
     if (response.success) {
       distributions.value = distributions.value.filter(d => d.ID !== id)
       await clearCacheForEndpoint('/marketing')
+      toast.success('Eintrag gelöscht')
+    } else {
+      toast.error('Eintrag konnte nicht gelöscht werden', { text: response.error || undefined })
     }
     return response
   }

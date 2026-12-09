@@ -1,0 +1,14 @@
+@use "../../base/variables" as *;
+
+// Hinweis "Buchung über ToTeam" (TicketPoweredBy.vue)
+.ticket-powered-by {
+    margin: 0;
+    color: var(--ColorGray);
+    font-size: 12px;
+    text-align: center;
+
+    a {
+        color: inherit;
+        font-weight: 700;
+    }
+}

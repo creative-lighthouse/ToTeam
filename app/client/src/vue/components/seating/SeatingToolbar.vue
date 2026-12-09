@@ -128,6 +128,18 @@
     <button v-if="items.length" type="button" class="seating-toolbar_icon" title="Im Uhrzeigersinn drehen (R)" aria-label="Rechts drehen" @click="$emit('rotate', 15)">
       <RotateCwIcon :size="18" aria-hidden="true" />
     </button>
+    <button
+      v-if="items.length"
+      ref="arrangeButton"
+      type="button"
+      class="seating-toolbar_icon"
+      title="Anordnen: nach vorne oder hinten (Strg+] / Strg+[)"
+      aria-label="Anordnen"
+      aria-haspopup="menu"
+      @click="openArrangeMenu"
+    >
+      <LayersIcon :size="18" aria-hidden="true" />
+    </button>
     <button type="button" class="seating-toolbar_icon" title="Duplizieren (Strg+D)" aria-label="Duplizieren" @click="$emit('duplicate')">
       <CopyIcon :size="18" aria-hidden="true" />
     </button>
@@ -135,14 +147,23 @@
       <Trash2Icon :size="18" aria-hidden="true" />
     </button>
   </div>
+  <!-- Außerhalb der Leiste: deren transform würde das fixierte Menü sonst mitverschieben -->
+  <div class="seating-toolbar_menu" @pointerdown.stop @wheel.stop>
+    <ContextMenu ref="arrangeMenu" />
+  </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import {
   ArmchairIcon,
+  BringToFrontIcon,
   CopyIcon,
   Grid3x3Icon,
+  LayerArrowDownIcon,
+  LayerArrowUpIcon,
+  LayersIcon,
+  SendToBackIcon,
   ListOrderedIcon,
   LockIcon,
   RotateCcwIcon,
@@ -156,6 +177,8 @@ import {
   TABLE_SHAPES,
   WALL_THICKNESS_STEPS,
 } from '@utils/seatingItems'
+import ContextMenu from '@components/ui/ContextMenu.vue'
+import { Z_ORDER_ACTIONS } from '@utils/zOrder'
 
 const props = defineProps({
   items: { type: Array, default: () => [] },
@@ -163,7 +186,23 @@ const props = defineProps({
   position: { type: Object, default: null },
 })
 
-defineEmits(['update', 'update-walls', 'generate', 'rotate', 'duplicate', 'delete', 'lock-images'])
+const emit = defineEmits(['update', 'update-walls', 'generate', 'rotate', 'duplicate', 'arrange', 'delete', 'lock-images'])
+
+const ARRANGE_ICONS = { front: BringToFrontIcon, forward: LayerArrowUpIcon, backward: LayerArrowDownIcon, back: SendToBackIcon }
+const arrangeButton = ref(null)
+const arrangeMenu = ref(null)
+
+function openArrangeMenu() {
+  if (arrangeMenu.value?.isOpen) {
+    arrangeMenu.value.close({ restoreFocus: true })
+    return
+  }
+  arrangeMenu.value?.open({ anchor: arrangeButton.value }, Z_ORDER_ACTIONS.map(action => ({
+    label: `${action.label} (${action.shortcut})`,
+    icon: ARRANGE_ICONS[action.key],
+    onClick: () => emit('arrange', action.key),
+  })))
+}
 
 const single = computed(() => (props.items.length === 1 && !props.walls.length ? props.items[0] : null))
 const wallOnly = computed(() => !props.items.length && props.walls.length > 0)

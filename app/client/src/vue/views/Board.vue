@@ -120,6 +120,7 @@
           @crop-done="stopCropping"
           @update="patchTarget($event)"
           @duplicate="duplicateItem(toolbar.model)"
+          @arrange="arrangeSelection"
           @reset-routing="patchTarget({ offset: null, offsetAxis: null })"
           @delete="removeSelection"
         />
@@ -146,6 +147,7 @@ import BoardSidebar from '@components/board/BoardSidebar.vue'
 import BoardViewControls from '@components/board/BoardViewControls.vue'
 import BoardImageStorageModal from '@components/board/BoardImageStorageModal.vue'
 import { mergeCollection } from '@utils/boardSync'
+import { reorderItems, zOrderShortcut } from '@utils/zOrder'
 import { imageFilesFrom, isFileDrag, prepareBoardImage } from '@utils/boardImages'
 import { ACCEPT_ATTRIBUTE } from '@utils/photoUpload'
 import {
@@ -226,6 +228,10 @@ const boardVersion = ref(0)
 // gelöscht wurden — sie gewinnen beim Zusammenführen gegen den Serverstand
 const pendingIds = new Set()
 const deletedIds = new Set()
+// Stapelfolge lokal geändert ("nach vorne"/"nach hinten"): zählt hoch, bis ein
+// Speichern mit diesem Stand durch ist — solange gewinnt beim Abgleich die eigene Reihenfolge
+let orderVersion = 0
+let savedOrderVersion = 0
 let titleDirty = false
 let cursorWorld = null
 let syncTimer = null
@@ -555,15 +561,8 @@ function onMouseDownCapture(event) {
   if (event.button === 1) event.preventDefault()
 }
 
-/** Bearbeitetes Element nach vorn holen — die Reihenfolge im Array ist die Stapelfolge. */
-function bringToFront(item) {
-  if (items.value[items.value.length - 1] === item) return
-  items.value = [...items.value.filter(entry => entry !== item), item]
-}
-
 function startMove(item, event) {
   if (!board.value?.canEdit) return
-  bringToFront(item)
   beginPointerAction({
     kind: 'move',
     item,
@@ -574,7 +573,6 @@ function startMove(item, event) {
 
 function startResize(item, { handle, event }) {
   if (!board.value?.canEdit) return
-  bringToFront(item)
   beginPointerAction({
     kind: 'resize',
     item,
@@ -586,7 +584,6 @@ function startResize(item, { handle, event }) {
 
 function startRotate(item, event) {
   if (!board.value?.canEdit) return
-  bringToFront(item)
   const center = { x: item.x + item.width / 2, y: item.y + item.height / 2 }
   const world = screenToWorld(event.clientX, event.clientY)
   beginPointerAction({
@@ -1024,7 +1021,23 @@ function onKeydown(event) {
   } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd' && selectedItem.value) {
     event.preventDefault()
     duplicateItem(selectedItem.value)
+  } else if (zOrderShortcut(event) && selectedItem.value) {
+    event.preventDefault()
+    arrangeSelection(zOrderShortcut(event))
   }
+}
+
+/**
+ * Ausgewähltes Element in der Stapelfolge verschieben (die Reihenfolge im
+ * Array ist die Zeichenreihenfolge, das letzte liegt oben).
+ */
+function arrangeSelection(action) {
+  if (!selectedItem.value) return
+  const next = reorderItems(items.value, new Set([selectedItem.value.id]), action)
+  if (!next) return
+  items.value = next
+  orderVersion += 1
+  scheduleSave(selectedItem.value.id)
 }
 
 // ── Bilder ─────────────────────────────────────────────────────────────────
@@ -1206,6 +1219,7 @@ async function saveBoard() {
     return
   }
   saveState.value = 'saving'
+  const sentOrderVersion = orderVersion
   try {
     let result = await postBoard()
     // Jemand anders war schneller: dessen Stand einmischen und erneut schicken.
@@ -1216,6 +1230,7 @@ async function saveBoard() {
     }
     if (!result?.success) throw new Error(result?.error || 'Board konnte nicht gespeichert werden.')
     boardVersion.value = Number(result.data?.version ?? boardVersion.value)
+    savedOrderVersion = sentOrderVersion
     pendingIds.clear()
     deletedIds.clear()
     // Was nicht mitgeschickt wurde, muss den nächsten Abgleich überleben
@@ -1266,7 +1281,13 @@ function applyRemote(payload) {
   }
   if (!Array.isArray(payload.items)) return
 
-  items.value = mergeCollection(items.value, payload.items.map(normalizeItem), pendingIds, deletedIds)
+  items.value = mergeCollection(
+    items.value,
+    payload.items.map(normalizeItem),
+    pendingIds,
+    deletedIds,
+    orderVersion !== savedOrderVersion
+  )
   const known = new Set(items.value.map(item => item.id))
   connections.value = mergeCollection(
     connections.value,

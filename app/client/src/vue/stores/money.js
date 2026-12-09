@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { apiGet, apiPost, apiPut, apiDelete, apiPostForm, clearCacheForEndpoint } from '@utils/api'
+import { toast } from '@utils/toast'
 
 export const useMoneyStore = defineStore('money', () => {
   const accounts = ref([])
@@ -185,7 +186,10 @@ export const useMoneyStore = defineStore('money', () => {
 
   async function createAccount(data) {
     const response = await apiPost('/money/accountStore', data)
-    if (response.success) await clearCacheForEndpoint('/money')
+    if (response.success) {
+      await clearCacheForEndpoint('/money')
+      toast.success('Kasse angelegt', { text: data?.Title || undefined })
+    }
     return response
   }
 
@@ -194,6 +198,7 @@ export const useMoneyStore = defineStore('money', () => {
     if (response.success) {
       applyAccount(response.data?.account)
       await clearCacheForEndpoint('/money')
+      toast.success('Kasse gespeichert')
     }
     return response
   }
@@ -204,12 +209,14 @@ export const useMoneyStore = defineStore('money', () => {
       accounts.value = accounts.value.filter(a => a.ID !== id)
       if (currentAccount.value?.ID === id) currentAccount.value = null
       await clearCacheForEndpoint('/money')
+      toast.success('Kasse gelöscht')
     }
     return response
   }
 
   async function createBudget(data) {
     const response = await apiPost('/money/budgetStore', data)
+    if (response.success) toast.success('Budget angelegt', { text: data?.Title || undefined })
     if (response.success && currentAccount.value) {
       await fetchAccount(currentAccount.value.ID)
       entriesVersion.value++
@@ -220,6 +227,7 @@ export const useMoneyStore = defineStore('money', () => {
 
   async function updateBudget(id, data) {
     const response = await apiPut(`/money/budgetUpdate/${id}`, data)
+    if (response.success) toast.success('Budget gespeichert')
     if (response.success && currentAccount.value) {
       await fetchAccount(currentAccount.value.ID)
       entriesVersion.value++
@@ -233,6 +241,7 @@ export const useMoneyStore = defineStore('money', () => {
     if (response.success) {
       applyAccount(response.data?.account)
       await clearCacheForEndpoint('/money')
+      toast.success('Budget gelöscht')
     }
     return response
   }
@@ -254,6 +263,7 @@ export const useMoneyStore = defineStore('money', () => {
       applyAccount(response.data?.account)
       await clearCacheForEndpoint('/money')
       fetchPendingCount()
+      toast.success('Buchung erfasst')
     }
     return response
   }
@@ -264,6 +274,7 @@ export const useMoneyStore = defineStore('money', () => {
       applyAccount(response.data?.account)
       await clearCacheForEndpoint('/money')
       fetchPendingCount()
+      toast.success('Buchung gespeichert')
     }
     return response
   }
@@ -274,6 +285,9 @@ export const useMoneyStore = defineStore('money', () => {
       applyAccount(response.data?.account)
       await clearCacheForEndpoint('/money')
       fetchPendingCount()
+      toast.success(approve ? 'Buchung genehmigt' : 'Buchung abgelehnt')
+    } else {
+      toast.error(approve ? 'Genehmigen fehlgeschlagen' : 'Ablehnen fehlgeschlagen', { text: response.error || undefined })
     }
     return response
   }
@@ -284,6 +298,7 @@ export const useMoneyStore = defineStore('money', () => {
       applyAccount(response.data?.account)
       await clearCacheForEndpoint('/money')
       fetchPendingCount()
+      toast.success('Buchung gelöscht')
     }
     return response
   }
@@ -293,6 +308,7 @@ export const useMoneyStore = defineStore('money', () => {
     if (response.success) {
       applyAccount(response.data?.account)
       await clearCacheForEndpoint('/money')
+      toast.success('Zahlung erfasst')
     }
     return response
   }
@@ -306,6 +322,8 @@ export const useMoneyStore = defineStore('money', () => {
     if (response.success) {
       applyAccount(response.data?.account)
       await clearCacheForEndpoint('/money')
+      const settled = response.data?.settled?.length ?? entryIds.length
+      toast.success(settled === 1 ? 'Zahlung erfasst' : `${settled} Zahlungen erfasst`)
     }
     return response
   }
@@ -317,6 +335,8 @@ export const useMoneyStore = defineStore('money', () => {
       applyAccount(response.data?.account)
       await clearCacheForEndpoint('/money')
       fetchPendingCount()
+      const removed = response.data?.removed?.length ?? entryIds.length
+      toast.success(removed === 1 ? 'Buchung gelöscht' : `${removed} Buchungen gelöscht`)
     }
     return response
   }
@@ -338,12 +358,16 @@ export const useMoneyStore = defineStore('money', () => {
   }
 
   /** data: { AccountID } für eine vorhandene Kasse oder { Title, TargetAmount? } für eine neue */
-  function attachEventAccount(eventId, data) {
-    return eventAccountMutation(apiPost(`/money/eventAccountAttach/${eventId}`, data), 'Kasse konnte nicht hinzugefügt werden')
+  async function attachEventAccount(eventId, data) {
+    const result = await eventAccountMutation(apiPost(`/money/eventAccountAttach/${eventId}`, data), 'Kasse konnte nicht hinzugefügt werden')
+    toast.success(data?.AccountID ? 'Kasse hinzugefügt' : 'Kasse angelegt', { text: data?.Title || undefined })
+    return result
   }
 
-  function detachEventAccount(eventId, accountId) {
-    return eventAccountMutation(apiDelete(`/money/eventAccountDetach/${eventId}?account=${accountId}`), 'Kasse konnte nicht gelöst werden')
+  async function detachEventAccount(eventId, accountId) {
+    const result = await eventAccountMutation(apiDelete(`/money/eventAccountDetach/${eventId}?account=${accountId}`), 'Kasse konnte nicht gelöst werden')
+    toast.success('Kasse vom Event gelöst')
+    return result
   }
 
   return {

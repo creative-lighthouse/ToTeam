@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { apiGet, apiPost, apiPut, apiDelete, apiPostForm, clearCacheForEndpoint } from '@utils/api'
+import { toast } from '@utils/toast'
 
 /**
  * Events der Organisationen (OrgEvent, z.B. "Halloweenhaus 2026"), die mehrere
@@ -68,6 +69,7 @@ export const useOrgEventsStore = defineStore('orgEvents', () => {
     if (!res?.success) throw new Error(res?.error || 'Event konnte nicht angelegt werden')
     replace(res.data.event)
     await clearCacheForEndpoint('/calendar')
+    toast.success('Event angelegt', { text: res.data.event?.Title })
     return res.data.event
   }
 
@@ -76,6 +78,7 @@ export const useOrgEventsStore = defineStore('orgEvents', () => {
     if (!res?.success) throw new Error(res?.error || 'Event konnte nicht gespeichert werden')
     replace(res.data.event)
     await clearCacheForEndpoint('/calendar')
+    toast.success('Event gespeichert', { text: res.data.event?.Title })
     return res.data.event
   }
 
@@ -155,8 +158,10 @@ export const useOrgEventsStore = defineStore('orgEvents', () => {
   async function deleteEvent(id) {
     const res = await apiDelete(`/calendar/orgEvent/${id}`)
     if (!res?.success) throw new Error(res?.error || 'Event konnte nicht gelöscht werden')
+    const removed = events.value.find(e => e.ID === id)
     events.value = events.value.filter(e => e.ID !== id)
     await clearCacheForEndpoint('/calendar')
+    toast.success('Event gelöscht', { text: removed?.Title })
   }
 
   // ── Lagepläne & ausgeliehenes Inventar (MapsApiController) ────────────────
@@ -179,6 +184,7 @@ export const useOrgEventsStore = defineStore('orgEvents', () => {
     const res = await apiPost(`/maps/eventPlanCreate/${eventId}`, data)
     if (!res?.success) throw new Error(res?.error || 'Lageplan konnte nicht angelegt werden')
     await clearCacheForEndpoint('/maps')
+    toast.success('Lageplan angelegt', { text: data?.Title || undefined })
     return res.data
   }
 
@@ -186,6 +192,7 @@ export const useOrgEventsStore = defineStore('orgEvents', () => {
     const res = await apiPost(`/maps/deletemap/${mapId}`, {})
     if (!res?.success) throw new Error(res?.error || 'Lageplan konnte nicht gelöscht werden')
     await clearCacheForEndpoint('/maps')
+    toast.success('Lageplan gelöscht')
   }
 
   /**
