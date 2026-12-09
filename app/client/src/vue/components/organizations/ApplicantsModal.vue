@@ -47,6 +47,7 @@
 <script setup>
 import { ref } from 'vue'
 import { apiGet, apiPost } from '@utils/api'
+import { toast } from '@utils/toast'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
@@ -91,7 +92,12 @@ async function loadApplicants() {
 async function accept(membershipID) {
   processingID.value = membershipID
   try {
-    await apiPost(`/organizations/accept/${membershipID}`, {})
+    const response = await apiPost(`/organizations/accept/${membershipID}`, {})
+    if (!response?.success) {
+      toast.error('Bewerbung konnte nicht angenommen werden', { text: response?.error || undefined })
+      return
+    }
+    toast.success('Bewerbung angenommen')
     applicants.value = applicants.value.filter(a => a.MembershipID !== membershipID)
     organizationsStore.fetchPendingCount()
     emit('accepted', org.value.ID)
@@ -105,7 +111,12 @@ async function accept(membershipID) {
 async function reject(membershipID) {
   processingID.value = membershipID
   try {
-    await apiPost(`/organizations/reject/${membershipID}`, {})
+    const response = await apiPost(`/organizations/reject/${membershipID}`, {})
+    if (!response?.success) {
+      toast.error('Bewerbung konnte nicht abgelehnt werden', { text: response?.error || undefined })
+      return
+    }
+    toast.success('Bewerbung abgelehnt')
     applicants.value = applicants.value.filter(a => a.MembershipID !== membershipID)
     organizationsStore.fetchPendingCount()
   } catch (err) {

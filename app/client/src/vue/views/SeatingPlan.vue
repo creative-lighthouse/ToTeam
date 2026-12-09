@@ -203,6 +203,7 @@
           @generate="openGenerate"
           @rotate="rotateSelection"
           @duplicate="duplicateSelection"
+          @arrange="arrangeSelection"
           @delete="removeSelection"
           @lock-images="toggleImageLock(true)"
         />
@@ -236,6 +237,7 @@ import SeatingToolbar from '@components/seating/SeatingToolbar.vue'
 import SeatingGenerateModal from '@components/seating/SeatingGenerateModal.vue'
 import SeatingPlanCopyModal from '@components/seating/SeatingPlanCopyModal.vue'
 import { mergeCollection } from '@utils/boardSync'
+import { reorderItems, zOrderShortcut } from '@utils/zOrder'
 import { imageFilesFrom, isFileDrag, prepareBoardImage } from '@utils/boardImages'
 import { ACCEPT_ATTRIBUTE } from '@utils/photoUpload'
 import { newItemId, normalizeAngle, rotateVector } from '@utils/boardItems'
@@ -320,6 +322,9 @@ let imagesRefreshedAt = 0
 let version = 0
 const pendingIds = new Set()
 const deletedIds = new Set()
+// Stapelfolge lokal geändert — bis das gespeichert ist, gewinnt beim Abgleich die eigene Reihenfolge
+let orderVersion = 0
+let savedOrderVersion = 0
 let titleDirty = false
 let settingsDirty = false
 let saveTimer = null
@@ -886,6 +891,23 @@ function removeSelection() {
   scheduleSave()
 }
 
+/**
+ * Auswahl in der Stapelfolge verschieben. Grundriss-Bilder liegen immer unter
+ * allem anderen (eigene Schicht beim Zeichnen) — sie werden nur untereinander
+ * umsortiert, Sitze, Tische und Beschriftungen ebenso. Wände haben keine Reihenfolge.
+ */
+function arrangeSelection(action) {
+  if (!selectedItems.value.length) return
+  const ids = new Set(selectedItems.value.map(item => item.id))
+  const next = reorderItems(items.value, ids, action, item => (item.type === 'image' ? 'image' : 'other'))
+  if (!next) return
+  pushHistory()
+  items.value = next
+  orderVersion += 1
+  ids.forEach(id => pendingIds.add(id))
+  scheduleSave()
+}
+
 function markDeleted(id) {
   pendingIds.delete(id)
   deletedIds.add(id)
@@ -1023,6 +1045,8 @@ function restore(state) {
   after.forEach(id => { pendingIds.add(id); deletedIds.delete(id) })
   before.forEach(id => { if (!after.has(id)) markDeleted(id) })
   selection.value = new Set([...selection.value].filter(id => after.has(id)))
+  // Der alte Stand kann auch eine andere Stapelfolge haben
+  orderVersion += 1
   lastHistoryTag = null
   scheduleSave()
 }
@@ -1082,6 +1106,7 @@ function onKeydown(event) {
   if (mod && key === 'c') { copySelection(); return }
   if (mod && key === 'v' && clipboard) { event.preventDefault(); pasteClipboard(); return }
   if (mod && key === 'd') { event.preventDefault(); duplicateSelection(); return }
+  if (zOrderShortcut(event)) { event.preventDefault(); arrangeSelection(zOrderShortcut(event)); return }
   if (!mod && key === 'w') { setTool('wall'); return }
   if (!mod && key === 'h') { setTool('pan'); return }
   if (!mod && key === 'v') { setTool('select'); return }
@@ -1267,6 +1292,7 @@ async function savePlan() {
     return
   }
   saveState.value = 'saving'
+  const sentOrderVersion = orderVersion
   try {
     let result = await postPlan()
     if (result?.conflict) {
@@ -1275,6 +1301,7 @@ async function savePlan() {
     }
     if (!result?.success) throw new Error(result?.error || 'Sitzplan konnte nicht gespeichert werden.')
     version = Number(result.data?.version ?? version)
+    savedOrderVersion = sentOrderVersion
     pendingIds.clear()
     deletedIds.clear()
     items.value.forEach(item => { if (isUnsaved(item)) pendingIds.add(item.id) })
@@ -1308,7 +1335,9 @@ function onTitleInput() {
 function applyRemote(payload) {
   version = Number(payload.version ?? version)
   if (payload.images) boardImages.value = { ...boardImages.value, ...payload.images }
-  if (Array.isArray(payload.items)) items.value = mergeCollection(items.value, payload.items.map(normalizeItem), pendingIds, deletedIds)
+  if (Array.isArray(payload.items)) {
+    items.value = mergeCollection(items.value, payload.items.map(normalizeItem), pendingIds, deletedIds, orderVersion !== savedOrderVersion)
+  }
   if (Array.isArray(payload.walls)) walls.value = mergeCollection(walls.value, payload.walls.map(normalizeWall), pendingIds, deletedIds)
   if (!settingsDirty && payload.settings) settings.value = { ...settings.value, ...payload.settings }
   if (!titleDirty && typeof payload.title === 'string') title.value = payload.title

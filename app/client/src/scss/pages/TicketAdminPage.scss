@@ -24,6 +24,16 @@
         font-size: 14px;
     }
 
+    .ticket-admin_link-reset {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--ColorPrimary);
+        font: inherit;
+        text-decoration: underline;
+        cursor: pointer;
+    }
+
     .ticket-admin_hint {
         margin: 0;
         color: var(--ColorGray);

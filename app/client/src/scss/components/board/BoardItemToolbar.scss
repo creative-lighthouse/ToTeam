@@ -257,3 +257,8 @@
         background: var(--ColorVeryLightGray);
     }
 }
+
+// Hülle des "Anordnen"-Menüs neben der Leiste: nimmt keinen Platz ein, fängt nur Zeigerereignisse ab
+.board-item-toolbar_menu {
+    display: contents;
+}

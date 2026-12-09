@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { apiGet, apiPost, clearCacheForEndpoint } from '@utils/api'
+import { toast } from '@utils/toast'
 
 const LAST_ORGANIZATION_STORAGE_KEY = 'toteam_last_organization_id'
 
@@ -72,6 +73,7 @@ export const useOrganizationsStore = defineStore('organizations', () => {
     if (response.success) {
       organizations.value.push(response.data.organization)
       await clearCacheForEndpoint('/organizations')
+      toast.success('Organisation angelegt', { text: response.data.organization?.Title })
     }
 
     return response
@@ -89,6 +91,7 @@ export const useOrganizationsStore = defineStore('organizations', () => {
           org.MemberCount++
         }
       }
+      toast.success(response.data.MembershipStatus === 'member' ? 'Beigetreten' : 'Bewerbung abgeschickt', { text: org?.Title })
     }
 
     return response
@@ -118,17 +121,24 @@ export const useOrganizationsStore = defineStore('organizations', () => {
       // Neue Organisation: Liste und Berechtigungen neu laden
       await clearCacheForEndpoint('/organizations')
       if (accept) await fetchOrganizations(true)
+      toast.success(accept ? 'Einladung angenommen' : 'Einladung abgelehnt')
     }
     return response
   }
 
   /** Person über ihren Benutzernamen in eine Organisation einladen (Organisation verwalten) */
   async function inviteMember(orgId, username) {
-    return apiPost(`/organizations/invite/${orgId}`, { Username: username })
+    const response = await apiPost(`/organizations/invite/${orgId}`, { Username: username })
+    if (response.success) {
+      toast.success(response.data?.accepted ? 'Mitglied aufgenommen' : 'Einladung verschickt', { text: response.message || undefined })
+    }
+    return response
   }
 
   async function cancelInvitation(membershipId) {
-    return apiPost(`/organizations/cancelInvitation/${membershipId}`, {})
+    const response = await apiPost(`/organizations/cancelInvitation/${membershipId}`, {})
+    if (response.success) toast.success('Einladung zurückgezogen')
+    return response
   }
 
   return {

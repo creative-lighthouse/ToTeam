@@ -6,6 +6,7 @@ use App\Maps\Map;
 use App\Maps\SeatingPlanContent;
 use App\Teams\OrgEvent;
 use SilverStripe\ORM\DataObject;
+use SilverStripe\Security\Member;
 
 /**
  * Eine buchbare Vorstellung eines Events (z.B. "Samstag, 19:00"). Ein Event mit
@@ -13,8 +14,12 @@ use SilverStripe\ORM\DataObject;
  * gebucht — derselbe Sitz ist an jedem Abend neu frei.
  *
  * Gebucht wird auf dem Sitzplan des Events (`SeatingPlan`, Map mit Type seating).
- * Öffentlich buchbar ist eine Vorstellung nur, wenn die Buchung geöffnet ist, sie
- * noch nicht vorbei ist und das Event öffentlich ist ({@see self::isBookable()}).
+ * Offen ist eine Vorstellung, wenn die Buchung geöffnet ist, sie noch nicht vorbei
+ * ist und einen Sitzplan hat ({@see self::isOpenForBooking()}). Wer dann buchen darf,
+ * regelt `BookingAccess` ({@see self::isBookableFor()}):
+ * - `all`: alle — bei öffentlichen Events über die Event-Seite, sonst nur über den
+ *   geheimen Buchungslink des Events (OrgEvent::ticketLinkToken())
+ * - `members`: nur angemeldete Mitglieder der Organisation
  *
  * Vorerst sind alle Tickets kostenlos. Preise, Kategorien und Zahlungen kommen
  * später an diese Klasse bzw. an TicketBooking.
@@ -26,15 +31,20 @@ use SilverStripe\ORM\DataObject;
  * @property ?string $Info
  * @property bool $BookingOpen
  * @property int $MaxSeatsPerBooking
+ * @property ?string $BookingAccess
  * @property int $EventID
  * @property int $SeatingPlanID
  * @method \App\Teams\OrgEvent Event()
  * @method \App\Maps\Map SeatingPlan()
  * @method \SilverStripe\ORM\DataList|\App\Tickets\TicketBooking[] Bookings()
  * @method \SilverStripe\ORM\DataList|\App\Tickets\TicketBookingSeat[] BookedSeats()
+ * @method \SilverStripe\ORM\DataList|\App\Tickets\TicketCheckIn[] CheckIns()
  */
 class TicketShow extends DataObject
 {
+    public const ACCESS_ALL = 'all';
+    public const ACCESS_MEMBERS = 'members';
+
     public const DEFAULT_MAX_SEATS = 10;
     public const LIMIT_MAX_SEATS = 50;
 
@@ -54,6 +64,8 @@ class TicketShow extends DataObject
         'Info' => 'Text',
         'BookingOpen' => 'Boolean',
         'MaxSeatsPerBooking' => 'Int',
+        // Wer buchen darf: all (öffentlich bzw. per Link) oder members (nur angemeldete Mitglieder)
+        'BookingAccess' => "Enum('all,members','all')",
     ];
 
     private static $has_one = [
@@ -64,10 +76,13 @@ class TicketShow extends DataObject
     private static $has_many = [
         'Bookings' => TicketBooking::class . '.Show',
         'BookedSeats' => TicketBookingSeat::class . '.Show',
+        // Am Einlass abgehakte Plätze (Einlasskontrolle)
+        'CheckIns' => TicketCheckIn::class . '.Show',
     ];
 
     private static $cascade_deletes = [
         'Bookings',
+        'CheckIns',
     ];
 
     private static $defaults = [
@@ -84,6 +99,7 @@ class TicketShow extends DataObject
         'Info' => 'Hinweis',
         'BookingOpen' => 'Buchung geöffnet',
         'MaxSeatsPerBooking' => 'Höchstens Plätze je Buchung',
+        'BookingAccess' => 'Wer darf buchen',
         'Event' => 'Event',
         'SeatingPlan' => 'Sitzplan',
     ];
@@ -107,12 +123,42 @@ class TicketShow extends DataObject
         return $plan && $plan->exists() && $plan->isSeating();
     }
 
-    /** Öffentlich buchbar: geöffnet, nicht vorbei, mit Sitzplan, und das Event ist öffentlich */
+    /** Geöffnet, nicht vorbei und mit Sitzplan — wer buchen darf, regelt isBookableFor() */
+    public function isOpenForBooking(): bool
+    {
+        return $this->BookingOpen && !$this->isPast() && $this->hasSeatingPlan();
+    }
+
+    public function isMembersOnly(): bool
+    {
+        return $this->BookingAccess === self::ACCESS_MEMBERS;
+    }
+
+    /**
+     * Öffentlich buchbar (Event-Seite, "Tickets buchen"): offen, für alle und das Event
+     * ist öffentlich.
+     */
     public function isBookable(): bool
     {
         $event = $this->Event();
-        return $this->BookingOpen && !$this->isPast() && $this->hasSeatingPlan()
+        return $this->isOpenForBooking() && !$this->isMembersOnly()
             && $event && $event->exists() && $event->IsPublic;
+    }
+
+    /**
+     * Darf diese Person (null = nicht angemeldet) jetzt buchen? `$viaLink` = über den
+     * geheimen Buchungslink des Events gekommen.
+     */
+    public function isBookableFor(?Member $member, bool $viaLink = false): bool
+    {
+        $event = $this->Event();
+        if (!$this->isOpenForBooking() || !$event || !$event->exists()) {
+            return false;
+        }
+        if ($this->isMembersOnly()) {
+            return $event->isInternalFor($member);
+        }
+        return $event->IsPublic || $viaLink;
     }
 
     /**
@@ -164,12 +210,16 @@ class TicketShow extends DataObject
             'SeatCount' => $seatCount,
             'FreeCount' => max(0, $seatCount - $takenCount),
             'IsPast' => $this->isPast(),
+            'MembersOnly' => $this->isMembersOnly(),
         ];
         if ($withStats) {
             $plan = $this->hasSeatingPlan() ? $this->SeatingPlan() : null;
             $data += [
                 'BookingOpen' => (bool) $this->BookingOpen,
                 'IsBookable' => $this->isBookable(),
+                'BookingAccess' => $this->BookingAccess ?: self::ACCESS_ALL,
+                // Über den Buchungslink buchbar (auch bei nicht öffentlichem Event)
+                'IsLinkBookable' => $this->isOpenForBooking() && !$this->isMembersOnly(),
                 'SeatingPlanID' => (int) $this->SeatingPlanID ?: null,
                 'SeatingPlanTitle' => $plan && $plan->exists() ? $plan->Title : null,
                 'TakenCount' => $takenCount,

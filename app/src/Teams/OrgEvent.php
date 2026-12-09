@@ -53,6 +53,7 @@ use SilverStripe\View\Parsers\URLSegmentFilter;
  * @property float $Longitude
  * @property ?string $GeocodedAddress
  * @property bool $IsPublic
+ * @property ?string $TicketLinkToken
  * @property ?string $PriceMode
  * @property int $OrganizationID
  * @property int $TypeID
@@ -100,6 +101,9 @@ class OrgEvent extends DataObject
         // Fixed: ein Preis ohne Bezeichnung, Tiered: Preistabelle (z.B. Kinder/Erwachsene),
         // Free/Donation: kostenfrei bzw. gegen Spende, ohne Preise — alle nutzen Prices()
         "PriceMode" => "Enum('Fixed,Tiered,Free,Donation','Fixed')",
+        // Geheimer Teil des Buchungslinks (/app/book/{Token}) — damit sind Vorstellungen
+        // auch bei nicht öffentlichen Events buchbar ({@see self::ticketLinkToken()})
+        "TicketLinkToken" => "Varchar(32)",
     ];
 
     private static $has_one = [
@@ -359,6 +363,16 @@ class OrgEvent extends DataObject
             // "Tickets buchen" auf der Event-Seite (TicketBooking.vue)
             'TicketsAvailable' => $this->hasBookableShows(),
         ];
+    }
+
+    /** Token des Buchungslinks; wird beim ersten Bedarf erzeugt, `$renew` macht den alten Link ungültig */
+    public function ticketLinkToken(bool $renew = false): string
+    {
+        if (!$this->TicketLinkToken || $renew) {
+            $this->TicketLinkToken = bin2hex(random_bytes(12));
+            $this->write();
+        }
+        return $this->TicketLinkToken;
     }
 
     /** Gibt es mindestens eine Vorstellung, für die man gerade öffentlich Plätze buchen kann? */

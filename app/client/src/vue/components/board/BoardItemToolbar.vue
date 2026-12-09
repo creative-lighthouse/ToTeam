@@ -82,6 +82,18 @@
       <span class="board-item-toolbar_divider" aria-hidden="true" />
       <button
         v-if="!isConnection"
+        ref="arrangeButton"
+        type="button"
+        class="board-item-toolbar_button"
+        aria-label="Anordnen"
+        title="Anordnen: nach vorne oder hinten (Strg+] / Strg+[)"
+        aria-haspopup="menu"
+        @click="openArrangeMenu"
+      >
+        <LayersIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+      <button
+        v-if="!isConnection"
         type="button"
         class="board-item-toolbar_button"
         aria-label="Duplizieren"
@@ -285,6 +297,10 @@
       >Führung zurücksetzen</button>
     </div>
   </div>
+  <!-- Außerhalb der Leiste: deren transform würde das fixierte Menü sonst mitverschieben -->
+  <div class="board-item-toolbar_menu" @pointerdown.stop @wheel.stop>
+    <ContextMenu ref="arrangeMenu" />
+  </div>
 </template>
 
 <script setup>
@@ -302,7 +318,20 @@ import {
   supportsText,
 } from '@utils/boardItems'
 import { CONNECTION_ARROWS, CONNECTION_SHAPES, arrowFlags, arrowKey } from '@utils/boardConnections'
-import { CheckIcon, CropIcon, RotateCcwIcon, ZoomInIcon, ZoomOutIcon } from '@lucide/vue'
+import {
+  BringToFrontIcon,
+  CheckIcon,
+  CropIcon,
+  LayerArrowDownIcon,
+  LayerArrowUpIcon,
+  LayersIcon,
+  RotateCcwIcon,
+  SendToBackIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from '@lucide/vue'
+import ContextMenu from '@components/ui/ContextMenu.vue'
+import { Z_ORDER_ACTIONS } from '@utils/zOrder'
 
 // Ein Klick auf +/− beim Zuschneiden zoomt um diesen Faktor
 const CROP_ZOOM_STEP = 1.25
@@ -317,7 +346,23 @@ const props = defineProps({
   cropping: { type: Boolean, default: false },
 })
 
-defineEmits(['update', 'duplicate', 'delete', 'reset-routing', 'crop-start', 'crop-zoom', 'crop-reset', 'crop-done'])
+const emit = defineEmits(['update', 'duplicate', 'arrange', 'delete', 'reset-routing', 'crop-start', 'crop-zoom', 'crop-reset', 'crop-done'])
+
+const ARRANGE_ICONS = { front: BringToFrontIcon, forward: LayerArrowUpIcon, backward: LayerArrowDownIcon, back: SendToBackIcon }
+const arrangeButton = ref(null)
+const arrangeMenu = ref(null)
+
+function openArrangeMenu() {
+  if (arrangeMenu.value?.isOpen) {
+    arrangeMenu.value.close({ restoreFocus: true })
+    return
+  }
+  arrangeMenu.value?.open({ anchor: arrangeButton.value }, Z_ORDER_ACTIONS.map(action => ({
+    label: `${action.label} (${action.shortcut})`,
+    icon: ARRANGE_ICONS[action.key],
+    onClick: () => emit('arrange', action.key),
+  })))
+}
 
 const panel = ref(null)
 

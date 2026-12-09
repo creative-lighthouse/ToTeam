@@ -312,6 +312,7 @@
 </template>
 
 <script setup>
+import { toast } from '@utils/toast'
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import GLightbox from 'glightbox'
@@ -528,7 +529,7 @@ async function removeSelection() {
     if (response.success) {
       clearSelection()
     } else {
-      alert(response.error || 'Fehler beim Löschen der Buchungen.')
+      toast.error('Buchungen konnten nicht gelöscht werden', { text: response.error || undefined })
     }
   } finally {
     removingSelection.value = false
@@ -647,7 +648,7 @@ async function removeAccount() {
   if (response.success) {
     router.push({ name: 'Money' })
   } else {
-    alert(response.error || 'Fehler beim Löschen der Kasse.')
+    toast.error('Kasse konnte nicht gelöscht werden', { text: response.error || undefined })
   }
 }
 

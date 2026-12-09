@@ -192,6 +192,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { toast } from '@utils/toast'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@stores/auth'
 import { useDashboardStore } from '@stores/dashboard'
@@ -275,7 +276,7 @@ async function respond(invitation, accept) {
     }
     const response = await orgsStore.respondInvitation(invitation.MembershipID, accept, claimGuestId)
     if (!response.success) {
-      alert(response.error || 'Das hat nicht geklappt.')
+      toast.error('Das hat nicht geklappt', { text: response.error || undefined })
       return
     }
     // Neue Organisation: Totems, Berechtigungen und Inhalte neu laden

@@ -76,6 +76,125 @@
         }
     }
 
+    .ticket-booking_show {
+        position: relative;
+        padding-right: 32px;
+    }
+
+    .ticket-booking_show-tag {
+        align-self: flex-start;
+        margin-top: 2px;
+        padding: 1px 8px;
+        border-radius: 999px;
+        background: var(--ColorVeryLightGray);
+        color: var(--ColorDarkGray);
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .ticket-booking_show-arrow {
+        position: absolute;
+        top: 50%;
+        right: 12px;
+        transform: translateY(-50%);
+        color: var(--ColorPrimary);
+        font-size: 26px;
+        line-height: 1;
+    }
+
+    // Schritt 2 und 3: fester Rahmen in Fensterhöhe unter der Kopfzeile — Plan oder
+    // Formular in der Mitte, die Leiste mit Zurück/Weiter klebt unten. Höhe statt
+    // `bottom` wegen des margin-bottom der letzten .section (wie beim Board).
+    .ticket-booking_frame {
+        position: fixed;
+        z-index: 2;
+        top: var(--AppHeaderHeight);
+        right: 0;
+        left: 0;
+        height: calc(100dvh - var(--AppHeaderHeight));
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-width: var(--WidthMedium);
+        margin: 0 auto;
+        padding: 10px 12px 0;
+        box-sizing: border-box;
+    }
+
+    .ticket-booking_frame-head p {
+        margin: 0;
+    }
+
+    .ticket-booking_frame-event {
+        color: var(--ColorGray);
+        font-size: 13px;
+    }
+
+    .ticket-booking_frame-show {
+        font-weight: 700;
+    }
+
+    .ticket-booking_frame-hint {
+        font-size: 13px;
+    }
+
+    .ticket-booking_frame-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 16px;
+        border-radius: var(--BorderRadiusMedium);
+        background: var(--ColorWhite);
+        box-shadow: var(--BoxShadowLight);
+    }
+
+    .ticket-booking_plan {
+        flex: 1;
+        min-height: 0;
+        height: auto;
+    }
+
+    .ticket-booking_label {
+        margin: 0;
+        color: var(--ColorGray);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+
+    .ticket-booking_error {
+        margin: 0;
+    }
+
+    .ticket-booking_bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 0 max(12px, env(safe-area-inset-bottom));
+    }
+
+    // Unter der Leiste: der Hinweis nimmt den Abstand zum Rand ein
+    .ticket-booking_bar:has(+ .ticket-booking_powered) {
+        padding-bottom: 4px;
+    }
+
+    .ticket-booking_powered {
+        padding-bottom: max(10px, env(safe-area-inset-bottom));
+    }
+
+    .ticket-booking_next {
+        margin-left: auto;
+    }
+
+    // Angemeldet liegt die schwebende Menüleiste unten — die Buchungsleiste sitzt darüber
+    &.has-menu .ticket-booking_bar {
+        padding-bottom: 96px;
+    }
+
     .ticket-booking_show-date {
         font-weight: 700;
     }
@@ -112,7 +231,7 @@
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            padding: 4px 6px 4px 12px;
+            padding: 4px 12px;
             border-radius: 999px;
             background: var(--ColorPrimaryLight);
             color: var(--ColorPrimaryDark);
@@ -199,4 +318,24 @@
 .ticket-booking_swatch--manual {
     border-color: var(--SeatManualBorder);
     background: var(--SeatManual);
+}
+
+.ticket-booking_swatch--booked {
+    border-color: var(--SeatBookedBorder);
+    background: var(--SeatBooked);
+}
+
+.ticket-booking_swatch--checked {
+    border-color: var(--SeatCheckedBorder);
+    background: var(--SeatChecked);
+}
+
+.ticket-booking_swatch--own {
+    border-color: var(--ColorPrimaryDark);
+    background: var(--ColorPrimary);
+}
+
+.ticket-booking_swatch--muted-free {
+    border-color: var(--SeatMutedBorder);
+    background: var(--SeatMuted);
 }

@@ -76,6 +76,7 @@
 @use "pages/TicketBookingPage.scss";
 @use "pages/TicketPublicPage.scss";
 @use "pages/TicketAdminPage.scss";
+@use "pages/TicketCheckInPage.scss";
 @use "components/calendar/EventCard.scss";
 @use "components/calendar/GuestRsvpModal.scss";
 @use "components/calendar/EventMealsList.scss";
@@ -137,6 +138,8 @@
 @use "components/tickets/TicketShowFormModal.scss";
 @use "components/tickets/TicketManualBookingModal.scss";
 @use "components/tickets/TicketBookingDetailModal.scss";
+@use "components/tickets/TicketQrScanner.scss";
+@use "components/tickets/TicketPoweredBy.scss";
 @use "components/calendar/CalendarEntryCreateModal.scss";
 @use "components/calendar/CalendarIcsLinkModal.scss";
 @use "components/calendar/PollDialog.scss";
@@ -183,6 +186,7 @@
 @use "components/photos/PhotoBulkTagModal.scss";
 @use "components/photos/PhotoStorageSettingsModal.scss";
 @use "components/layout/PwaInstallBanner.scss";
+@use "components/layout/AppToasts.scss";
 @use "components/tasks/TaskCard.scss";
 @use "components/tasks/TaskProgressBar.scss";
 @use "components/tasks/TaskBoard.scss";
@@ -462,6 +466,13 @@ body {
 
 #vue-app .area_content {
   grid-area: content;
+}
+
+// Gäste auf der Ticketbuchung (meta.guestBare): keine Kopfzeile — feste Rahmen
+// (TicketBookingPage) beginnen deshalb ganz oben
+#vue-app .area_content.main--guest {
+  --AppHeaderHeight: 0px;
+  padding-top: 20px;
 }
 
 @keyframes fadeIn {

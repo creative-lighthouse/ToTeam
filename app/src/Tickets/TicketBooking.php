@@ -205,6 +205,56 @@ class TicketBooking extends DataObject
         return array_values(array_filter(explode("\n", (string) $this->SeatLabels)));
     }
 
+    /**
+     * Plätze zum Anzeigen zusammengefasst: aufeinanderfolgende Nummern derselben Reihe
+     * werden zu einem Bereich ("Reihe 2, Platz 5–6"). Nur reine Zahlen am Ende werden
+     * zusammengezogen; Lücken trennen ("Platz 5–6" und "Platz 8" bleiben zwei Einträge).
+     *
+     * @param array<int, string>|null $labels Standard: die Plätze dieser Buchung
+     * @return array<int, string>
+     */
+    public function groupedSeatLabels(?array $labels = null): array
+    {
+        return self::groupSeatLabels($labels ?? $this->seatLabelList());
+    }
+
+    /** @see self::groupedSeatLabels() — gleiche Logik in utils/seatLabels.js */
+    public static function groupSeatLabels(array $labels): array
+    {
+        $groups = [];
+        foreach ($labels as $label) {
+            $label = (string) $label;
+            if (preg_match('/^(.*\D)(\d+)$/u', $label, $m) || preg_match('/^()(\d+)$/', $label, $m)) {
+                $key = 'n:' . $m[1];
+                $groups[$key] ??= ['prefix' => $m[1], 'numbers' => []];
+                $groups[$key]['numbers'][] = (int) $m[2];
+            } else {
+                $groups['t:' . $label] = ['text' => $label];
+            }
+        }
+        $result = [];
+        foreach ($groups as $group) {
+            if (isset($group['text'])) {
+                $result[] = $group['text'];
+                continue;
+            }
+            $numbers = array_values(array_unique($group['numbers']));
+            sort($numbers);
+            $start = $previous = null;
+            foreach ([...$numbers, null] as $number) {
+                if ($number !== null && $previous !== null && $number === $previous + 1) {
+                    $previous = $number;
+                    continue;
+                }
+                if ($start !== null) {
+                    $result[] = $group['prefix'] . ($start === $previous ? $start : $start . '–' . $previous);
+                }
+                $start = $previous = $number;
+            }
+        }
+        return $result;
+    }
+
     /** Öffentlicher Link zum Ticket (für E-Mail und Verwaltung) */
     public function ticketURL(): string
     {
@@ -222,6 +272,7 @@ class TicketBooking extends DataObject
             'Name' => $this->Name,
             'Status' => $this->Status,
             'Seats' => $this->seatLabelList(),
+            'SeatGroups' => $this->groupedSeatLabels(),
             'SeatIDs' => array_values(array_map('strval', $this->Seats()->column('SeatID'))),
             'SeatCount' => (int) $this->SeatCount,
             'CanCancel' => !$this->isCancelled() && !$show->isPast(),
@@ -253,6 +304,7 @@ class TicketBooking extends DataObject
             'Source' => $this->Source,
             'Status' => $this->Status,
             'Seats' => $this->seatLabelList(),
+            'SeatGroups' => $this->groupedSeatLabels(),
             'SeatIDs' => array_values(array_map('strval', $this->Seats()->column('SeatID'))),
             'SeatCount' => (int) $this->SeatCount,
             'Created' => $this->Created ? date('c', strtotime($this->Created)) : null,

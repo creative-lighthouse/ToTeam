@@ -1,10 +1,11 @@
 <template>
   <div id="vue-app">
     <!-- meta.bare: Seite ohne Kopfzeile und Menü (z.B. die Diashow im eigenen Tab);
+         meta.guestBare: ohne Kopfzeile, solange niemand angemeldet ist (Ticketbuchung für Gäste);
          meta.remountOnParams: Seite bei anderem Pfad-Parameter neu aufbauen (Sitzplan-Editor) -->
-    <AppHeader v-if="!route.meta.bare" :title="pageHeaderStore.title" :description="pageHeaderStore.description" />
+    <AppHeader v-if="!route.meta.bare && !guestBare" :title="pageHeaderStore.title" :description="pageHeaderStore.description" />
 
-    <main class="area_content main" :class="{ 'main--bare': route.meta.bare }">
+    <main class="area_content main" :class="{ 'main--bare': route.meta.bare, 'main--guest': guestBare }">
       <router-view v-slot="{ Component }">
         <transition name="fade" mode="out-in" @after-enter="onPageEntered">
           <component :is="Component" :key="route.meta.remountOnParams ? route.path : undefined" />
@@ -17,12 +18,13 @@
       <AppMenu />
     </div>
 
-    <PwaInstallBanner v-if="!route.meta.bare" />
+    <PwaInstallBanner v-if="!route.meta.bare && !guestBare" />
+    <AppToasts />
   </div>
 </template>
 
 <script setup>
-import { watch } from 'vue'
+import { watch, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@stores/auth'
 import { usePageHeaderStore } from '@stores/pageHeader'
@@ -33,9 +35,17 @@ import { useOrganizationsStore } from '@stores/organizations'
 import { registerPushToken, listenForForegroundMessages } from '@utils/push'
 import AppMenu from '@components/layout/AppMenu.vue'
 import AppHeader from '@components/layout/AppHeader.vue'
+import AppToasts from '@components/layout/AppToasts.vue'
 import PwaInstallBanner from '@components/layout/PwaInstallBanner.vue'
 
 const authStore = useAuthStore()
+const guestBare = computed(() => Boolean(route.meta.guestBare) && !authStore.isAuthenticated)
+
+// Gäste der Ticketbuchung wollen nur buchen: auch die eigene Installations-Leiste des
+// Browsers (Chrome/Android) unterdrücken — unser Banner ist dort ohnehin ausgeblendet
+window.addEventListener('beforeinstallprompt', (event) => {
+  if (guestBare.value) event.preventDefault()
+})
 const pageHeaderStore = usePageHeaderStore()
 
 // Auth check is handled by router guard, no need to call it here

@@ -86,7 +86,7 @@ import { itemTransform, seatGeometry, seatShortLabel, tableGeometry } from '@uti
 
 const props = defineProps({
   item: { type: Object, required: true },
-  // Nur Sitze: free | taken | selected | blocked | mine | own | unavailable
+  // Nur Sitze: free | taken | manual | highlight | selected | own | booked | checked | muted-free | muted-taken
   state: { type: String, default: '' },
   imageUrl: { type: String, default: null },
   interactive: { type: Boolean, default: false },

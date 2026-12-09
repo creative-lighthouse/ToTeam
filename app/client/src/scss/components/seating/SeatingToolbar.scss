@@ -161,3 +161,8 @@
         }
     }
 }
+
+// Hülle des "Anordnen"-Menüs neben der Leiste: nimmt keinen Platz ein, fängt nur Zeigerereignisse ab
+.seating-toolbar_menu {
+    display: contents;
+}

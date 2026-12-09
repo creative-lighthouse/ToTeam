@@ -26,9 +26,32 @@
         --SeatStroke: var(--SeatHighlightBorder);
     }
 
-    &.is-selected {
+    &.is-selected,
+    &.is-own {
         --SeatFill: var(--ColorPrimary);
         --SeatStroke: var(--ColorPrimaryDark);
+    }
+
+    // Einlasskontrolle (TicketCheckIn.vue)
+    &.is-booked {
+        --SeatFill: var(--SeatBooked);
+        --SeatStroke: var(--SeatBookedBorder);
+    }
+
+    &.is-checked {
+        --SeatFill: var(--SeatChecked);
+        --SeatStroke: var(--SeatCheckedBorder);
+    }
+
+    // Eigenes Ticket (TicketPublic.vue): andere Plätze ausgegraut, frei und belegt unterscheidbar
+    &.is-muted-free {
+        --SeatFill: var(--SeatMuted);
+        --SeatStroke: var(--SeatMutedBorder);
+    }
+
+    &.is-muted-taken {
+        --SeatFill: var(--SeatTaken);
+        --SeatStroke: var(--SeatTakenBorder);
     }
 
     &.is-interactive {
@@ -68,11 +91,14 @@
     font-weight: 700;
 }
 
-.seating-item.is-selected .seating-item_label {
+.seating-item.is-selected .seating-item_label,
+.seating-item.is-own .seating-item_label {
     fill: var(--ColorWhite);
 }
 
-.seating-item.is-taken .seating-item_label {
+.seating-item.is-taken .seating-item_label,
+.seating-item.is-muted-free .seating-item_label,
+.seating-item.is-muted-taken .seating-item_label {
     fill: var(--ColorGray);
 }
 

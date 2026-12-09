@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { apiGet, apiGetSWR, apiPost, apiPut, apiDelete, clearCacheForEndpoint } from '@utils/api'
+import { toast } from '@utils/toast'
 
 /**
  * Lager im Inventar-Totem: verschachtelte Lagerpunkte (Ort › Gebäude › Kiste …)
@@ -156,19 +157,28 @@ export const useStorageStore = defineStore('storage', () => {
 
   async function createLocation(data) {
     const response = await apiPost('/storage/store', data)
-    if (response.success) await fetchLocations(true)
+    if (response.success) {
+      toast.success('Lagerort angelegt', { text: data?.Title || undefined })
+      await fetchLocations(true)
+    }
     return response
   }
 
   async function updateLocation(id, data) {
     const response = await apiPut(`/storage/update/${id}`, data)
-    if (response.success) await fetchLocations(true)
+    if (response.success) {
+      toast.success('Lagerort gespeichert', { text: data?.Title || undefined })
+      await fetchLocations(true)
+    }
     return response
   }
 
   async function deleteLocation(id) {
     const response = await apiDelete(`/storage/remove/${id}`)
-    if (response.success) await fetchLocations(true)
+    if (response.success) {
+      toast.success('Lagerort gelöscht')
+      await fetchLocations(true)
+    }
     return response
   }
 

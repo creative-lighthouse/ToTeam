@@ -127,7 +127,7 @@ function startEdit() {
   editing.value = true
 }
 
-async function run(action, successMessage) {
+async function run(action) {
   busy.value = true
   error.value = null
   message.value = ''
@@ -135,7 +135,6 @@ async function run(action, successMessage) {
     const state = await action()
     refresh(state)
     emit('changed', state)
-    message.value = successMessage
   } catch (e) {
     error.value = e.message
   } finally {
@@ -144,18 +143,18 @@ async function run(action, successMessage) {
 }
 
 async function save() {
-  await run(() => store.updateBooking(booking.value.ID, form.value), 'Gespeichert.')
+  await run(() => store.updateBooking(booking.value.ID, form.value))
   if (!error.value) editing.value = false
 }
 
 async function cancelBooking() {
   const seats = booking.value.Seats.length === 1 ? 'Der Platz wird' : `Die ${booking.value.Seats.length} Plätze werden`
   if (!confirm(`Buchung ${booking.value.Code} stornieren? ${seats} sofort wieder frei.`)) return
-  await run(() => store.cancelBooking(booking.value.ID, notify.value && !!booking.value.Email), 'Buchung storniert.')
+  await run(() => store.cancelBooking(booking.value.ID, notify.value && !!booking.value.Email))
 }
 
 async function resend() {
-  await run(() => store.resendBooking(booking.value.ID), `Ticket an ${booking.value.Email} verschickt.`)
+  await run(() => store.resendBooking(booking.value.ID, booking.value.Email))
 }
 
 async function copyLink() {

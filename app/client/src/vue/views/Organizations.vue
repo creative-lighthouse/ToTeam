@@ -41,6 +41,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { toast } from '@utils/toast'
 import { useRoute } from 'vue-router'
 import { useOrganizationsStore } from '@stores/organizations'
 import { usePageHeaderStore } from '@stores/pageHeader'
@@ -89,10 +90,10 @@ async function handleJoin(orgID) {
     if (claimGuestId === undefined) return
     const response = await store.joinOrganization(orgID, claimGuestId)
     if (!response.success) {
-      alert(response.error ?? 'Fehler beim Beitreten.')
+      toast.error('Beitreten fehlgeschlagen', { text: response.error || undefined })
     }
   } catch {
-    alert('Fehler beim Beitreten.')
+    toast.error('Beitreten fehlgeschlagen')
   } finally {
     joiningID.value = null
   }

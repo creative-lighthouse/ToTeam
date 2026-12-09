@@ -1,0 +1,172 @@
+@use "../base/variables" as *;
+
+// Einlasskontrolle (views/TicketCheckIn.vue): fester Rahmen in Fensterhöhe wie die
+// Buchungsseite — unten liegen die Tab-Pille (AppTabNav) und das App-Menü darüber.
+.section--TicketCheckInPage {
+    .ticket-checkin_frame {
+        position: fixed;
+        top: var(--AppHeaderHeight);
+        right: 0;
+        left: 0;
+        height: calc(100dvh - var(--AppHeaderHeight));
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-width: var(--WidthWide);
+        margin: 0 auto;
+        padding: 10px 12px 150px;
+        box-sizing: border-box;
+    }
+
+    .ticket-checkin_head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+    }
+
+    .ticket-checkin_show {
+        flex: 1 1 220px;
+        max-width: 420px;
+    }
+
+    .ticket-checkin_show-label {
+        margin: 0;
+        font-weight: 700;
+    }
+
+    .ticket-checkin_stats {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+        font-size: 14px;
+    }
+
+    .ticket-checkin_stat {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+
+        &::before {
+            content: "";
+            width: 10px;
+            height: 10px;
+            border: 1.5px solid;
+            border-radius: 50%;
+        }
+    }
+
+    .ticket-checkin_stat--checked::before {
+        border-color: var(--SeatCheckedBorder);
+        background: var(--SeatChecked);
+    }
+
+    .ticket-checkin_stat--booked::before {
+        border-color: var(--SeatBookedBorder);
+        background: var(--SeatBooked);
+    }
+
+    .ticket-checkin_stat--free::before {
+        border-color: var(--SeatFreeBorder);
+        background: var(--SeatFree);
+    }
+
+    .ticket-checkin_live {
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--ColorStatusGoodAccent);
+        color: var(--ColorBlack);
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+
+        &.is-offline {
+            background: var(--ColorStatusBadAccent);
+            color: var(--ColorStatusBad);
+        }
+    }
+
+    .ticket-checkin_plan {
+        flex: 1;
+        min-height: 0;
+        height: auto;
+    }
+
+    .ticket-checkin_list-card,
+    .ticket-checkin_scan-card {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px;
+        border-radius: var(--BorderRadiusMedium);
+        background: var(--ColorWhite);
+        box-shadow: var(--BoxShadowLight);
+    }
+
+    .ticket-checkin_bookings {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .ticket-checkin_booking {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 4px 10px 12px;
+        border-bottom: 1px solid var(--ColorVeryLightGray);
+        border-left: 4px solid var(--SeatBookedBorder);
+
+        &.is-all {
+            border-left-color: var(--SeatCheckedBorder);
+            opacity: 0.75;
+        }
+
+        &.is-some {
+            border-left-color: var(--SeatManualBorder);
+        }
+    }
+
+    .ticket-checkin_booking-text {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .ticket-checkin_booking-name {
+        font-weight: 700;
+    }
+
+    .ticket-checkin_booking-meta {
+        overflow: hidden;
+        color: var(--ColorGray);
+        font-size: 13px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .ticket-checkin_scanner {
+        flex: 1;
+        min-height: 0;
+    }
+
+    .ticket-checkin_code {
+        display: flex;
+        gap: 8px;
+
+        input {
+            flex: 1;
+            min-width: 0;
+            font-family: ui-monospace, monospace;
+            text-transform: uppercase;
+        }
+    }
+}

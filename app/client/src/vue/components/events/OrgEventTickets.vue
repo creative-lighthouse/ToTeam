@@ -37,6 +37,12 @@
       size="small"
       :to="{ name: 'EventBookings', params: { segment } }"
     >Vorstellungen & Buchungen</AppButton>
+    <AppButton
+      v-if="state.CanCheckIn && state.shows.length"
+      variant="secondary"
+      size="small"
+      :to="{ name: 'EventCheckIn', params: { segment } }"
+    >Einlasskontrolle</AppButton>
   </div>
 </template>
 

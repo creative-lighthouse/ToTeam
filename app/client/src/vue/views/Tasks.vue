@@ -113,7 +113,7 @@ function onOrgChange(id) {
 }
 
 async function onMove(task, targetState) {
-  await store.updateTaskState(task.ID, targetState)
+  await store.updateTaskState(task.ID, targetState, { silent: true })
 }
 
 onMounted(async () => {

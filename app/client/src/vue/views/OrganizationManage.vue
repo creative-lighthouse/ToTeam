@@ -67,7 +67,6 @@
               <AppButton variant="primary" @click="inviteModal?.open()">+ Person einladen</AppButton>
             </div>
           </div>
-          <p v-if="inviteNotice" class="org-manage_notice" role="status">{{ inviteNotice }}</p>
 
           <div class="org-manage_members">
             <div v-for="m in org.Members" :key="m.MembershipID" class="org-manage_member">
@@ -152,7 +151,7 @@
     </div>
 
     <OrgMemberInviteModal v-if="org" ref="inviteModal" :organization-id="org.ID" @invited="onInvited" />
-    <OrgGuestEditModal v-if="org" ref="guestModal" :organization-id="org.ID" :allergy-options="org.AllergyOptions ?? []" @saved="onInvited" />
+    <OrgGuestEditModal v-if="org" ref="guestModal" :organization-id="org.ID" :allergy-options="org.AllergyOptions ?? []" @saved="onGuestSaved" />
 
     <OrgRoleEditModal
       v-if="org"
@@ -201,6 +200,7 @@ import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
 import ImageCropModal from '@components/ui/ImageCropModal.vue'
+import { toast } from '@utils/toast'
 
 const route = useRoute()
 const orgRolesStore = useOrgRolesStore()
@@ -269,7 +269,7 @@ async function removeRole(role) {
   if (!confirm(`Rolle "${role.Title}" wirklich löschen?`)) return
   const response = await orgRolesStore.deleteRole(role.ID)
   if (!response.success) {
-    alert(response.error || 'Fehler beim Löschen der Rolle.')
+    toast.error('Rolle konnte nicht gelöscht werden', { text: response.error || undefined })
   }
 }
 
@@ -291,15 +291,18 @@ function onMemberRolesSaved(membership) {
 // ── Einladungen ───────────────────────────────────
 const organizationsStore = useOrganizationsStore()
 const inviteModal = ref(null)
-const inviteNotice = ref(null)
 const cancellingId = ref(null)
 
 // Nach dem Einladen neu laden — die Person steht dann unter "Offene Einladungen"
 // (bzw. direkt bei den Mitgliedern, wenn sie sich schon beworben hatte)
-async function onInvited(message) {
-  inviteNotice.value = message
+async function onInvited() {
   await loadOrg()
   organizationsStore.fetchPendingCount()
+}
+
+async function onGuestSaved(message) {
+  toast.success(message || 'Gast gespeichert')
+  await loadOrg()
 }
 
 async function cancelInvitation(invitation) {
@@ -308,11 +311,10 @@ async function cancelInvitation(invitation) {
   try {
     const response = await organizationsStore.cancelInvitation(invitation.MembershipID)
     if (!response.success) {
-      alert(response.error || 'Einladung konnte nicht zurückgezogen werden.')
+      toast.error('Einladung konnte nicht zurückgezogen werden', { text: response.error || undefined })
       return
     }
     org.value.Invitations = org.value.Invitations.filter(i => i.MembershipID !== invitation.MembershipID)
-    inviteNotice.value = null
   } finally {
     cancellingId.value = null
   }
@@ -338,10 +340,10 @@ async function resolveClaim(claim, confirmClaim) {
   try {
     const response = await apiPost(`/organizations/${confirmClaim ? 'confirmGuestClaim' : 'rejectGuestClaim'}/${claim.MembershipID}`, {})
     if (!response.success) {
-      alert(response.error || 'Das hat nicht geklappt.')
+      toast.error('Das hat nicht geklappt', { text: response.error || undefined })
       return
     }
-    inviteNotice.value = response.message
+    toast.success(confirmClaim ? 'Übernahme bestätigt' : 'Übernahme abgelehnt', { text: response.message || undefined })
     await loadOrg()
     organizationsStore.fetchPendingCount()
   } finally {
@@ -363,11 +365,11 @@ async function removeMember(m) {
   try {
     const response = await apiPost(`/organizations/removeMember/${m.MembershipID}`, {})
     if (!response.success) {
-      alert(response.error || 'Mitglied konnte nicht entfernt werden.')
+      toast.error(m.IsGuest ? 'Gast konnte nicht gelöscht werden' : 'Mitglied konnte nicht entfernt werden', { text: response.error || undefined })
       return
     }
     org.value.Members = org.value.Members.filter(x => x.MembershipID !== m.MembershipID)
-    inviteNotice.value = response.message
+    toast.success(m.IsGuest ? 'Gast gelöscht' : 'Mitglied entfernt', { text: response.message || undefined })
     // Rollen zeigen die Zahl ihrer Mitglieder
     if (org.value.CanManageRoles) orgRolesStore.fetchRoles(org.value.ID)
   } finally {

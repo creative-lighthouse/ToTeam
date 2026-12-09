@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { apiGet, apiGetSWR, apiPost, apiPut, apiDelete, apiPostForm, clearCacheForEndpoint } from '@utils/api'
+import { toast } from '@utils/toast'
 
 export const RENTAL_STATUS_LABELS = {
   requested:   'Beantragt',
@@ -195,6 +196,9 @@ export const useInventoryStore = defineStore('inventory', () => {
     if (response.success && response.data?.item) {
       replaceItem(response.data.item)
       await clearCacheForEndpoint('/inventory')
+      const count = response.data.createdCount ?? 1
+      const noun = data?.Kind === 'vehicle' ? ['Fahrzeug', 'Fahrzeuge'] : ['Objekt', 'Objekte']
+      toast.success(count > 1 ? `${count} ${noun[1]} angelegt` : `${noun[0]} angelegt`, { text: response.data.item.Title })
     }
     return response
   }
@@ -204,13 +208,16 @@ export const useInventoryStore = defineStore('inventory', () => {
     if (response.success && response.data?.item) {
       replaceItem(response.data.item)
       await clearCacheForEndpoint('/inventory')
+      toast.success(response.data.item.Kind === 'vehicle' ? 'Fahrzeug gespeichert' : 'Objekt gespeichert', { text: response.data.item.Title })
     }
     return response
   }
 
   async function deleteItem(id) {
+    const removed = items.value.find(i => i.ID === id)
     const response = await apiDelete(`/inventory/remove/${id}`)
     if (response.success) {
+      toast.success(removed?.Kind === 'vehicle' ? 'Fahrzeug gelöscht' : 'Objekt gelöscht', { text: removed?.Title })
       items.value = items.value.filter(i => i.ID !== id)
       await clearCacheForEndpoint('/inventory')
     }
@@ -266,6 +273,7 @@ export const useInventoryStore = defineStore('inventory', () => {
   async function duplicateItem(itemId, count) {
     const response = await apiPost(`/inventory/duplicate/${itemId}`, { Count: count })
     if (response.success) {
+      toast.success(count === 1 ? '1 weiteres Objekt angelegt' : `${count} weitere Objekte angelegt`)
       await clearCacheForEndpoint('/inventory')
       await fetchItems(true)
     }
@@ -277,6 +285,7 @@ export const useInventoryStore = defineStore('inventory', () => {
     if (response.success && response.data?.type) {
       types.value = [...types.value, response.data.type].sort((a, b) => a.Title.localeCompare(b.Title))
       await clearCacheForEndpoint('/inventory')
+      toast.success('Art angelegt', { text: response.data.type.Title })
     }
     return response
   }
@@ -289,6 +298,7 @@ export const useInventoryStore = defineStore('inventory', () => {
       // Aktivierte Felder der Objekte dieser Art ändern sich mit
       items.value = items.value.map(i => (i.TypeID === id ? { ...i, Fields: response.data.type.Fields, Type: { ID: id, Title: response.data.type.Title } } : i))
       await clearCacheForEndpoint('/inventory')
+      toast.success('Art gespeichert', { text: response.data.type.Title })
     }
     return response
   }
@@ -296,6 +306,7 @@ export const useInventoryStore = defineStore('inventory', () => {
   async function deleteType(id) {
     const response = await apiDelete(`/inventory/typeRemove/${id}`)
     if (response.success) {
+      toast.success('Art gelöscht')
       types.value = types.value.filter(t => t.ID !== id)
       await clearCacheForEndpoint('/inventory')
     }
@@ -368,15 +379,23 @@ export const useInventoryStore = defineStore('inventory', () => {
   }
 
   async function createRental(data) {
-    return afterRentalChange(await apiPost('/inventory/rentalStore', data))
+    const response = await afterRentalChange(await apiPost('/inventory/rentalStore', data))
+    if (response.success) {
+      toast.success(response.data?.rental?.Status === 'requested' ? 'Ausleihe beantragt' : 'Ausleihe eingetragen')
+    }
+    return response
   }
 
   async function decideRental(id, data) {
-    return afterRentalChange(await apiPost(`/inventory/rentalDecide/${id}`, data))
+    const response = await afterRentalChange(await apiPost(`/inventory/rentalDecide/${id}`, data))
+    if (response.success) toast.success(data?.Decision === 'reject' ? 'Antrag abgelehnt' : 'Ausleihe genehmigt')
+    return response
   }
 
   async function swapRentalItem(rentalId, itemId, newItemId) {
-    return afterRentalChange(await apiPost(`/inventory/rentalSwapItem/${rentalId}`, { ItemID: itemId, NewItemID: newItemId }))
+    const response = await afterRentalChange(await apiPost(`/inventory/rentalSwapItem/${rentalId}`, { ItemID: itemId, NewItemID: newItemId }))
+    if (response.success) toast.success('Objekt getauscht')
+    return response
   }
 
   /**
@@ -390,19 +409,28 @@ export const useInventoryStore = defineStore('inventory', () => {
     const response = await apiPostForm(`/inventory/damageStore/${rentalId}`, formData)
     // Auch bei Teilfehlern (z.B. ein Foto zu groß) ist die Meldung gespeichert
     if (response.data?.rental) await afterRentalChange({ success: true, data: { rental: response.data.rental } })
+    if (response.success) toast.success('Schaden gemeldet')
     return response
   }
 
   /** Schaden als behoben markieren ({ ResolvedAt, Note, Restore }) */
   async function resolveDamage(damageId, data) {
     const response = await apiPost(`/inventory/damageResolve/${damageId}`, data)
-    if (response.success) await clearCacheForEndpoint('/inventory')
+    if (response.success) {
+      await clearCacheForEndpoint('/inventory')
+      toast.success('Schaden als behoben markiert')
+    }
     return response
   }
 
   /** @param mileages optionaler Kilometerstand je Fahrzeug ({ "<Objekt-ID>": km }) bei Übergabe/Rückgabe */
   async function setRentalStatus(id, status, mileages = {}) {
-    return afterRentalChange(await apiPost(`/inventory/rentalStatus/${id}`, { Status: status, Mileages: mileages }))
+    const response = await afterRentalChange(await apiPost(`/inventory/rentalStatus/${id}`, { Status: status, Mileages: mileages }))
+    if (response.success) {
+      const titles = { handed_over: 'Übergabe eingetragen', returned: 'Rückgabe eingetragen', cancelled: 'Ausleihe storniert' }
+      toast.success(titles[status] || 'Ausleihe aktualisiert')
+    }
+    return response
   }
 
   function setSearchFilter(q) { filterSearch.value = q }

@@ -269,6 +269,7 @@ class Organization extends DataObject implements PermissionProvider
             OrgPermissions::STORAGE_DELETE,
             OrgPermissions::FEEDBACK_MODERATE,
             OrgPermissions::TICKETS_MANAGE,
+            OrgPermissions::TICKETS_CHECKIN,
             OrgPermissions::PHOTOS_UPLOAD,
             OrgPermissions::PHOTOS_MANAGE,
         ]);

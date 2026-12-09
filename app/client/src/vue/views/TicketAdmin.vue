@@ -19,11 +19,18 @@
           >Sitzplan „{{ plan.Title }}“ bearbeiten</AppButton>
           <AppButton v-if="overview.plans.length && overview.CanManagePlans" variant="secondary" size="small" @click="seatingCreateModal?.open()">+ Sitzplan</AppButton>
           <AppButton v-if="overview.plans.length" variant="primary" size="small" @click="showForm?.open()">+ Vorstellung</AppButton>
+          <AppButton
+            v-if="overview.shows.length && overview.CanCheckIn"
+            variant="secondary"
+            size="small"
+            :to="{ name: 'EventCheckIn', params: { segment: route.params.segment }, query: selectedShowId ? { show: selectedShowId } : {} }"
+          >Einlasskontrolle</AppButton>
         </div>
 
-        <p v-if="!overview.IsPublic" class="ticket-admin_warning" role="status">
-          Das Event ist nicht öffentlich. Gäste können erst buchen, wenn du es auf der Event-Seite öffentlich stellst —
-          von Hand eintragen kannst du trotzdem.
+        <p v-if="!overview.IsPublic && overview.shows.length" class="ticket-admin_warning" role="status">
+          Das Event ist nicht öffentlich: Gäste buchen nur über den Buchungslink („Buchungslink kopieren“),
+          nicht über die Event-Seite.
+          <button type="button" class="ticket-admin_link-reset" @click="resetLink">{{ linkReset ? 'Neuer Link erzeugt' : 'Neuen Link erzeugen' }}</button>
         </p>
 
         <div v-if="!overview.plans.length" class="section_infobox">
@@ -117,7 +124,7 @@
                     >
                       <span class="ticket-admin_booking-name">{{ booking.Name || (booking.Source === 'manual' ? 'Blockiert' : 'Ohne Namen') }}</span>
                       <span class="ticket-admin_booking-code">{{ booking.Code }}</span>
-                      <span class="ticket-admin_booking-seats">{{ booking.Seats.join(' · ') }}</span>
+                      <span class="ticket-admin_booking-seats">{{ (booking.SeatGroups ?? booking.Seats).join(' · ') }}</span>
                       <span v-if="booking.Source === 'manual'" class="ticket-admin_booking-tag">von Hand</span>
                       <span v-if="booking.Status === 'cancelled'" class="ticket-admin_booking-tag">storniert</span>
                     </button>
@@ -152,7 +159,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { toast } from '@utils/toast'
 import { useRoute, useRouter } from 'vue-router'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import { useTicketsStore } from '@stores/tickets'
@@ -215,8 +223,31 @@ const filteredBookings = computed(() => {
 
 function showStatus(show) {
   if (show.IsPast) return { key: 'past', label: 'vorbei' }
+  if (!show.BookingOpen) return { key: 'closed', label: 'geschlossen' }
+  if (show.BookingAccess === 'members') return { key: 'open', label: 'nur Mitglieder' }
   if (show.IsBookable) return { key: 'open', label: 'buchbar' }
-  return { key: 'closed', label: show.BookingOpen ? 'nicht öffentlich' : 'geschlossen' }
+  return { key: 'open', label: 'per Link' }
+}
+
+/** Link zum Teilen: Mitglieder-Vorstellungen über die Event-Seite (mit Anmeldung), sonst öffentlich bzw. der geheime Link */
+function bookingUrl(show) {
+  const base = show.BookingAccess !== 'members' && !overview.value.IsPublic && overview.value.BookingLink
+    ? overview.value.BookingLink
+    : `/app/events/${route.params.segment}/tickets`
+  return `${window.location.origin}${base}?show=${show.ID}`
+}
+
+const linkReset = ref(false)
+
+async function resetLink() {
+  if (!confirm('Neuen Buchungslink erzeugen? Der bisherige Link funktioniert dann nicht mehr.')) return
+  try {
+    overview.value.BookingLink = await store.resetBookingLink(event.value.ID)
+    linkReset.value = true
+    setTimeout(() => { linkReset.value = false }, 3000)
+  } catch (e) {
+    toast.error('Neuer Link fehlgeschlagen', { text: e.message })
+  }
 }
 
 function seatHint(item) {
@@ -265,6 +296,27 @@ function applyState(next) {
   overview.value.shows = overview.value.shows.map(show => (show.ID === next.show.ID ? next.show : show))
 }
 
+// Live: Belegung und Buchungen alle paar Sekunden nachziehen (nur bei Änderungen mit Inhalt)
+const LIVE_MS = 4000
+let liveTimer = null
+let polling = false
+
+async function pollState() {
+  if (document.hidden || polling || !state.value?.fingerprint || !selectedShowId.value) return
+  const showId = selectedShowId.value
+  polling = true
+  try {
+    const next = await store.fetchBookings(showId, state.value.fingerprint)
+    if (!next.unchanged && showId === selectedShowId.value) applyState(next)
+  } catch {
+    // Beim nächsten Mal wieder
+  } finally {
+    polling = false
+  }
+}
+
+onUnmounted(() => clearInterval(liveTimer))
+
 function onManualSaved(next) {
   selectedSeatIds.value = []
   applyState(next)
@@ -290,15 +342,16 @@ async function selectShow(showId) {
 
 async function toggleOpen() {
   try {
-    const show = await store.saveShow(event.value.ID, state.value.show.ID, { bookingOpen: !state.value.show.BookingOpen })
+    const show = await store.saveShow(event.value.ID, state.value.show.ID, { bookingOpen: !state.value.show.BookingOpen }, { silent: true })
+    toast.success(show.BookingOpen ? 'Buchung geöffnet' : 'Buchung geschlossen')
     onShowSaved(show)
   } catch (e) {
-    alert(e.message)
+    toast.error('Konnte nicht gespeichert werden', { text: e.message })
   }
 }
 
 async function copyBookingLink() {
-  const url = `${window.location.origin}/app/events/${route.params.segment}/tickets?show=${selectedShowId.value}`
+  const url = bookingUrl(state.value.show)
   try {
     await navigator.clipboard.writeText(url)
     linkCopied.value = true
@@ -309,6 +362,10 @@ async function copyBookingLink() {
 }
 
 async function onShowSaved(show) {
+  // Der Buchungslink entsteht mit der ersten Vorstellung
+  if (!overview.value.BookingLink) {
+    store.fetchOverview(event.value.ID).then(next => { overview.value.BookingLink = next.BookingLink }).catch(() => {})
+  }
   const exists = overview.value.shows.some(entry => entry.ID === show.ID)
   overview.value.shows = exists
     ? overview.value.shows.map(entry => (entry.ID === show.ID ? show : entry))
@@ -345,6 +402,7 @@ onMounted(async () => {
     const upcoming = overview.value.shows.find(show => !show.IsPast)
     const preset = overview.value.shows.find(show => show.ID === requested) ?? upcoming ?? overview.value.shows[0]
     if (preset) await selectShow(preset.ID)
+    liveTimer = setInterval(pollState, LIVE_MS)
   } catch (e) {
     error.value = e.message
   } finally {

@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { apiGet, apiPost, apiPut, apiDelete, clearCacheForEndpoint } from '@utils/api'
 import { Event } from '@models/Event'
 import { useAuthStore } from '@stores/auth'
+import { toast } from '@utils/toast'
 
 export const useEventsStore = defineStore('events', () => {
   // State
@@ -611,8 +612,15 @@ export const useEventsStore = defineStore('events', () => {
     error.value = null
   }
 
+  /** Wirft bei einer Fehlerantwort, damit das Formular den Fehler zeigt statt still zu schließen */
+  function ensureSuccess(response, fallback) {
+    if (!response?.success) throw new Error(response?.error || fallback)
+    return response
+  }
+
   async function createAbsence(data) {
-    const response = await apiPost('/calendar/absence', data)
+    const response = ensureSuccess(await apiPost('/calendar/absence', data), 'Abwesenheit konnte nicht angelegt werden')
+    toast.success('Abwesenheit eingetragen')
     return response
   }
 
@@ -623,15 +631,20 @@ export const useEventsStore = defineStore('events', () => {
     }
     // Gecachte Monate verwerfen, damit der Termin überall (auch in anderen Monaten) sofort auftaucht
     await clearCacheForEndpoint('/calendar')
+    toast.success('Termin angelegt', { text: data?.title || undefined })
     return response
   }
 
   async function updateAbsence(id, data) {
-    return apiPut('/calendar/absence', { id, ...data })
+    const response = ensureSuccess(await apiPut('/calendar/absence', { id, ...data }), 'Abwesenheit konnte nicht gespeichert werden')
+    toast.success('Abwesenheit gespeichert')
+    return response
   }
 
   async function deleteAbsence(id) {
-    return apiDelete('/calendar/absence?id=' + id)
+    const response = ensureSuccess(await apiDelete('/calendar/absence?id=' + id), 'Abwesenheit konnte nicht gelöscht werden')
+    toast.success('Abwesenheit gelöscht')
+    return response
   }
 
   async function updateAppointment(id, data) {
@@ -640,6 +653,7 @@ export const useEventsStore = defineStore('events', () => {
       throw new Error(response?.error || 'Termin konnte nicht gespeichert werden')
     }
     await clearCacheForEndpoint('/calendar')
+    toast.success('Termin gespeichert', { text: data?.title || undefined })
     return response
   }
 
@@ -649,6 +663,7 @@ export const useEventsStore = defineStore('events', () => {
       throw new Error(response?.error || 'Termin konnte nicht gelöscht werden')
     }
     await clearCacheForEndpoint('/calendar')
+    toast.success('Termin gelöscht')
     return response
   }
 
@@ -658,21 +673,27 @@ export const useEventsStore = defineStore('events', () => {
   }
 
   async function createSchedulingPoll(data) {
-    const response = await apiPost('/scheduling-poll/poll', data)
+    const response = ensureSuccess(await apiPost('/scheduling-poll/poll', data), 'Terminfindung konnte nicht angelegt werden')
+    toast.success('Terminfindung angelegt', { text: data?.title || undefined })
     return response
   }
 
   async function updateSchedulingPoll(id, data) {
-    return apiPut('/scheduling-poll/poll', { id, ...data })
+    const response = ensureSuccess(await apiPut('/scheduling-poll/poll', { id, ...data }), 'Terminfindung konnte nicht gespeichert werden')
+    toast.success('Terminfindung gespeichert', { text: data?.title || undefined })
+    return response
   }
 
   async function deleteSchedulingPoll(id) {
-    return apiDelete('/scheduling-poll/poll?id=' + id)
+    const response = ensureSuccess(await apiDelete('/scheduling-poll/poll?id=' + id), 'Terminfindung konnte nicht gelöscht werden')
+    toast.success('Terminfindung gelöscht')
+    return response
   }
 
   async function finalizePoll(pollId, optionId) {
-    const response = await apiPost(`/scheduling-poll/finalize/${pollId}`, { optionId })
+    const response = ensureSuccess(await apiPost(`/scheduling-poll/finalize/${pollId}`, { optionId }), 'Termin konnte nicht festgelegt werden')
     await clearCacheForEndpoint('/calendar')
+    toast.success('Termin festgelegt')
     return response
   }
 
