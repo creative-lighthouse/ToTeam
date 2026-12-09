@@ -33,9 +33,11 @@
             </div>
 
             <p class="ticket-public_label">{{ booking.Seats.length === 1 ? 'Platz' : `${booking.Seats.length} Plätze` }}</p>
-            <ul class="ticket-public_seats">
+            <TicketPriceGroups v-if="booking.PriceGroups" :groups="booking.PriceGroups" />
+            <ul v-else class="ticket-public_seats">
               <li v-for="seat in booking.SeatGroups ?? booking.Seats" :key="seat">{{ seat }}</li>
             </ul>
+            <p v-if="booking.TotalPrice" class="ticket-public_pay-hint">Bezahlt wird nicht online, sondern direkt beim Veranstalter.</p>
 
             <p v-if="booking.Show?.Info" class="ticket-public_info">{{ booking.Show.Info }}</p>
           </div>
@@ -52,6 +54,7 @@
               :walls="planData.plan.walls"
               :images="planData.plan.images"
               :seat-states="planStates"
+              :seat-classes="seatClassColors(planData.plan)"
               :clickable-states="[]"
               aria-label="Sitzplan mit deinen Plätzen"
               @image-error="loadPlan"
@@ -88,6 +91,8 @@ import { useTicketsStore } from '@stores/tickets'
 import AppButton from '@components/ui/AppButton.vue'
 import SeatingViewer from '@components/seating/SeatingViewer.vue'
 import TicketPoweredBy from '@components/tickets/TicketPoweredBy.vue'
+import TicketPriceGroups from '@components/tickets/TicketPriceGroups.vue'
+import { seatClassColors } from '@utils/priceClasses'
 import { formatAddress } from '@utils/orgEvents'
 
 const route = useRoute()

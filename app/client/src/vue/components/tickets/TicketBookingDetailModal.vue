@@ -34,7 +34,13 @@
         <div><dt>Name</dt><dd>{{ booking.Name || '—' }}</dd></div>
         <div><dt>E-Mail</dt><dd><a v-if="booking.Email" :href="`mailto:${booking.Email}`">{{ booking.Email }}</a><template v-else>—</template></dd></div>
         <div v-if="booking.Note"><dt>Notiz</dt><dd class="ticket-booking-detail-modal_note">{{ booking.Note }}</dd></div>
-        <div><dt>{{ booking.Seats.length === 1 ? 'Platz' : `${booking.Seats.length} Plätze` }}</dt><dd>{{ booking.Seats.join(' · ') }}</dd></div>
+        <div>
+          <dt>{{ booking.Seats.length === 1 ? 'Platz' : `${booking.Seats.length} Plätze` }}</dt>
+          <dd>
+            <TicketPriceGroups v-if="booking.PriceGroups" :groups="booking.PriceGroups" />
+            <template v-else>{{ (booking.SeatGroups ?? booking.Seats).join(' · ') }}</template>
+          </dd>
+        </div>
         <div v-if="booking.EmailSentAt"><dt>Ticket verschickt</dt><dd>{{ formatDateTime(booking.EmailSentAt) }}</dd></div>
         <div v-if="cancelled"><dt>Storniert</dt><dd>{{ formatDateTime(booking.CancelledAt) }}</dd></div>
       </dl>
@@ -69,6 +75,7 @@ import { useTicketsStore } from '@stores/tickets'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
+import TicketPriceGroups from '@components/tickets/TicketPriceGroups.vue'
 import actionEdit from '../../../../icons/actions/action_edit.svg'
 import actionTrash from '../../../../icons/actions/action_trash.svg'
 

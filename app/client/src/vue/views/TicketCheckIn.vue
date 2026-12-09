@@ -53,6 +53,7 @@
             :walls="state.plan.walls"
             :images="state.plan.images"
             :seat-states="seatStates"
+            :seat-classes="seatClassColors(state.plan)"
             :clickable-states="['free', 'booked', 'checked']"
             :seat-hint="seatHint"
             aria-label="Sitzplan der Einlasskontrolle"
@@ -108,6 +109,7 @@ import TicketQrScanner from '@components/tickets/TicketQrScanner.vue'
 import { seatDisplay } from '@utils/seatingItems'
 import { groupSeatLabels } from '@utils/seatLabels'
 import { toast } from '@utils/toast'
+import { seatClassColors } from '@utils/priceClasses'
 
 // Abgleich zwischen den Geräten
 const LIVE_MS = 2000

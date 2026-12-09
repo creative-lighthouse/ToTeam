@@ -411,6 +411,25 @@ images must belong to the plan) and saved by `maps/saveseating` with the same
   (and suppresses the browser's own install prompt), `main--guest` sets
   `--AppHeaderHeight: 0`; instead `tickets/TicketPoweredBy` shows "Buchung über
   ToTeam · toteam.de".
+- Preisklassen: `TicketPriceClass` (per event: Title, optional price —
+  `HasPrice`, color key from `COLORS`, tokens `--PriceClass<Name>`) and
+  `TicketSeatPriceClass` (Plan + SeatID unique → class), so the assignment holds
+  for every show on that plan. Listed/added in a card above the bookings list
+  (`TicketPriceClassModal`, `priceClassStore/Update/Delete`). The admin plan is one
+  view: `SeatingViewer` with `box-select` (dragging draws a selection rectangle →
+  `select-box`, adds to the selection; panning with two fingers, middle button or
+  Shift+wheel), tapping a free seat toggles it, a booked one opens its booking. The
+  selection bar sets the class via one dropdown (`priceClassAssign/{planId}`,
+  "Ohne Klasse/Bereich" = 0) and blocks the free seats of the selection.
+  `planData()` sends `priceClasses` + `seatClasses`
+  everywhere a plan goes; `seat-classes` (`seatClassColors()` in
+  `utils/priceClasses.js`) colors only the seat's outline (`--SeatClassStroke`
+  via `has-class-<key>` in `SeatingItemShape`; `none` = gray for seats without a class
+  when the event has classes) — fill and backrest stay the state. A booking snapshots its seats per
+  class in `TicketBooking.PriceGroups` (JSON, `priceGroupsFor()`) + `TotalPrice`, so
+  later changes don't alter tickets; APIs send `PriceGroups`/`TotalPrice`, shown by
+  `tickets/TicketPriceGroups` (booking details step, ticket, admin detail) and in the
+  mail. No online payment — with prices the texts say it's paid at the organizer.
 - Who may book is per show (`TicketShow.BookingAccess`): `all` = everyone — via
   the event page if the event is public, otherwise only via the event's secret
   booking link `/app/book/<OrgEvent.TicketLinkToken>` (route `TicketLinkBooking`,
@@ -440,7 +459,10 @@ images must belong to the plan) and saved by `maps/saveseating` with the same
   permission `TICKETS_CHECKIN` or `TICKETS_MANAGE`; linked from the event card and
   the bookings page): `TicketCheckIn` (Show + SeatID unique, CheckedInBy, Booking)
   = a ticked seat, independent of bookings, so free seating works too; deleted with
-  the show, kept when a booking is cancelled. Seats are "frei" (green), "gebucht"
+  the show, kept when a booking is cancelled. A ticked seat counts as taken
+  everywhere (`TicketShow::takenSeatIDs()` = booked ∪ checked in): the booking page
+  greys it out live and `place()` rejects it; the admin page shows unbooked ones
+  as `checked` (`checkedInUnbooked`), not selectable. Seats are "frei" (green), "gebucht"
   (blue, `booked`, nobody there yet) or "besetzt" (red, `checked`, ticked — with or
   without booking). Tabs Sitzplan / Liste (bookings,
   no emails) / Scannen. `checkinSet` sets instead of toggling (two devices can't

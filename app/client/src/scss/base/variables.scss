@@ -1,6 +1,20 @@
 // Farbschlüssel der Board-Elemente → Namensteil der zugehörigen CSS-Variablen
 // (--BoardYellow / --BoardYellowBorder, weiter unten). Gespeichert wird im
 // Board nur der Schlüssel, siehe utils/boardItems.js.
+// Preisklassen (TicketPriceClass::COLORS): kräftige Töne für den Rand der Plätze
+$price-class-colors: (
+    "red": "Red",
+    "orange": "Orange",
+    "amber": "Amber",
+    "green": "Green",
+    "teal": "Teal",
+    "blue": "Blue",
+    "purple": "Purple",
+    "pink": "Pink",
+    "gray": "Gray",
+    "black": "Black",
+);
+
 $board-colors: (
     "default": "Default",
     "gray": "Gray",
@@ -199,6 +213,17 @@ body {
     // Eigenes Ticket: alle anderen Plätze ausgegraut, frei heller als belegt
     --SeatMuted: #f7f8fa;
     --SeatMutedBorder: #cdd2d9;
+    // Preisklassen: Rand der Plätze ($price-class-colors)
+    --PriceClassRed: #d9473b;
+    --PriceClassOrange: #e8800c;
+    --PriceClassAmber: #c99700;
+    --PriceClassGreen: #2e9b4e;
+    --PriceClassTeal: #12928a;
+    --PriceClassBlue: #2f6fd6;
+    --PriceClassPurple: #8250df;
+    --PriceClassPink: #d6409f;
+    --PriceClassGray: #6b7480;
+    --PriceClassBlack: #1f2328;
     --SeatTable: #f1e6d6;
     --SeatTableBorder: #b39874;
     --SeatWall: #3a4350;
@@ -255,6 +280,16 @@ body.theme--dark {
     --SeatCheckedBorder: #ff7a6e;
     --SeatMuted: #22272e;
     --SeatMutedBorder: #3d444d;
+    --PriceClassRed: #ff7b70;
+    --PriceClassOrange: #ffa04a;
+    --PriceClassAmber: #f2c94c;
+    --PriceClassGreen: #5fd17f;
+    --PriceClassTeal: #4fd1c5;
+    --PriceClassBlue: #7aabff;
+    --PriceClassPurple: #b58cff;
+    --PriceClassPink: #ff7ac6;
+    --PriceClassGray: #a3acb8;
+    --PriceClassBlack: #e6e9ed;
     --SeatTable: #3a3127;
     --SeatTableBorder: #7f6a50;
     --SeatWall: #c3cad3;

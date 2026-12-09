@@ -32,6 +32,8 @@ use SilverStripe\Security\Member;
  * @property ?string $IPHash
  * @property ?string $EmailSentAt
  * @property ?string $CancelledAt
+ * @property ?string $PriceGroups
+ * @property float $TotalPrice
  * @property int $ShowID
  * @property int $CreatedByID
  * @method \App\Tickets\TicketShow Show()
@@ -73,6 +75,10 @@ class TicketBooking extends DataObject
         'IPHash' => 'Varchar(64)',
         'EmailSentAt' => 'Datetime',
         'CancelledAt' => 'Datetime',
+        // Preisklassen beim Buchen (JSON, {@see self::priceGroupsFor()}) — bleibt wie gebucht,
+        // auch wenn Klassen später geändert oder gelöscht werden. Leer, wenn das Event keine hat.
+        'PriceGroups' => 'Text',
+        'TotalPrice' => 'Decimal(10,2)',
     ];
 
     private static $has_one = [
@@ -145,6 +151,7 @@ class TicketBooking extends DataObject
         }
 
         $labels = array_map(fn (string $id) => $seats[$id]['display'], $seatIDs);
+        $priceGroups = self::priceGroupsFor($show, $seatIDs, $seats);
         $connection = DB::get_conn();
         $connection->transactionStart();
         try {
@@ -157,6 +164,8 @@ class TicketBooking extends DataObject
                 'SeatLabels' => implode("\n", $labels),
                 'SeatCount' => count($seatIDs),
                 'CreatedByID' => $createdBy?->ID ?? 0,
+                'PriceGroups' => $priceGroups ? json_encode($priceGroups, JSON_UNESCAPED_UNICODE) : null,
+                'TotalPrice' => $priceGroups ? self::totalOf($priceGroups) ?? 0 : 0,
             ]));
             $booking->write();
             foreach ($seatIDs as $seatID) {
@@ -178,6 +187,73 @@ class TicketBooking extends DataObject
             }
             throw $e;
         }
+    }
+
+    /**
+     * Plätze nach Preisklasse gruppiert (Reihenfolge der Klassen, Plätze ohne Klasse
+     * zuletzt), je Gruppe {Title, Color, Price, Seats: [Beschriftung]}. Null, wenn das
+     * Event keine Preisklassen hat.
+     *
+     * @param array<int, string> $seatIDs
+     * @param array<string, array> $seats SeatingPlanContent::seats()
+     */
+    public static function priceGroupsFor(TicketShow $show, array $seatIDs, array $seats): ?array
+    {
+        $event = $show->Event();
+        if (!$event || !$event->exists() || !$event->TicketPriceClasses()->exists()) {
+            return null;
+        }
+        $seatClasses = TicketPriceClass::seatMap((int) $show->SeatingPlanID);
+        $groups = [];
+        foreach ($event->TicketPriceClasses() as $class) {
+            $groups[(int) $class->ID] = [
+                'Title' => $class->Title,
+                'Color' => $class->toApi()['Color'],
+                'Price' => $class->priceOrNull(),
+                'Seats' => [],
+            ];
+        }
+        $groups[0] = ['Title' => null, 'Color' => null, 'Price' => null, 'Seats' => []];
+        foreach ($seatIDs as $seatID) {
+            $classID = $seatClasses[$seatID] ?? 0;
+            $groups[isset($groups[$classID]) ? $classID : 0]['Seats'][] = $seats[$seatID]['display'] ?? $seatID;
+        }
+        $zero = $groups[0];
+        unset($groups[0]);
+        $groups[] = $zero;
+        return array_values(array_filter($groups, fn (array $group) => $group['Seats']));
+    }
+
+    /** Summe aller Gruppen mit Preis; null, wenn keine einen Preis hat */
+    public static function totalOf(array $groups): ?float
+    {
+        $total = null;
+        foreach ($groups as $group) {
+            if (($group['Price'] ?? null) !== null) {
+                $total = ($total ?? 0) + $group['Price'] * count($group['Seats']);
+            }
+        }
+        return $total === null ? null : round($total, 2);
+    }
+
+    /** Gespeicherte Preisgruppen, mit zusammengefassten Plätzen ("Platz 5–6") für die Anzeige */
+    public function priceGroupsForApi(): ?array
+    {
+        $groups = $this->PriceGroups ? json_decode($this->PriceGroups, true) : null;
+        if (!is_array($groups) || !$groups) {
+            return null;
+        }
+        return array_map(fn (array $group) => $group + [
+            'SeatGroups' => self::groupSeatLabels($group['Seats'] ?? []),
+            'Count' => count($group['Seats'] ?? []),
+        ], $groups);
+    }
+
+    /** Gesamtpreis oder null, wenn keine Preisklasse der Buchung einen Preis hat */
+    public function totalPriceOrNull(): ?float
+    {
+        $groups = $this->PriceGroups ? json_decode($this->PriceGroups, true) : null;
+        return is_array($groups) ? self::totalOf($groups) : null;
     }
 
     /** Buchung stornieren: die Plätze werden sofort wieder frei */
@@ -275,6 +351,8 @@ class TicketBooking extends DataObject
             'SeatGroups' => $this->groupedSeatLabels(),
             'SeatIDs' => array_values(array_map('strval', $this->Seats()->column('SeatID'))),
             'SeatCount' => (int) $this->SeatCount,
+            'PriceGroups' => $this->priceGroupsForApi(),
+            'TotalPrice' => $this->totalPriceOrNull(),
             'CanCancel' => !$this->isCancelled() && !$show->isPast(),
             'Show' => $show->exists() ? $show->toApi() : null,
             'Event' => $event->exists() ? [
@@ -307,6 +385,8 @@ class TicketBooking extends DataObject
             'SeatGroups' => $this->groupedSeatLabels(),
             'SeatIDs' => array_values(array_map('strval', $this->Seats()->column('SeatID'))),
             'SeatCount' => (int) $this->SeatCount,
+            'PriceGroups' => $this->priceGroupsForApi(),
+            'TotalPrice' => $this->totalPriceOrNull(),
             'Created' => $this->Created ? date('c', strtotime($this->Created)) : null,
             'CancelledAt' => $this->CancelledAt ? date('c', strtotime($this->CancelledAt)) : null,
             'EmailSentAt' => $this->EmailSentAt ? date('c', strtotime($this->EmailSentAt)) : null,

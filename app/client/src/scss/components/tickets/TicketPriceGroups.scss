@@ -1,0 +1,97 @@
+@use "../../base/variables" as *;
+
+// Plätze nach Preisklasse (TicketPriceGroups.vue)
+.ticket-price-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ticket-price-groups_group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ticket-price-groups_head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+}
+
+// Farbpunkt der Preisklasse: Ring wie der Rand der Plätze
+.ticket-price-groups_dot {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border: 3px solid var(--ColorGray);
+    border-radius: 50%;
+    box-sizing: border-box;
+
+    &.is-none {
+        border-style: dashed;
+        border-width: 2px;
+    }
+}
+
+@each $key, $name in $price-class-colors {
+    .ticket-price-groups_dot.has-class-#{$key},
+    .price-class-dot.has-class-#{$key} {
+        border-color: var(--PriceClass#{$name});
+    }
+}
+
+.ticket-price-groups_title {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+}
+
+.ticket-price-groups_price {
+    color: var(--ColorDarkGray);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.ticket-price-groups_seats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0 0 0 20px;
+    list-style: none;
+
+    li {
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: var(--ColorVeryLightGray);
+        font-size: 13px;
+        font-weight: 700;
+    }
+}
+
+.ticket-price-groups_total {
+    display: flex;
+    justify-content: space-between;
+    margin: 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--ColorLightGray);
+    font-size: 15px;
+
+    strong {
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+// Kleiner Farbring einer Preisklasse, z.B. in Legenden
+.price-class-dot {
+    display: inline-block;
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border: 3px solid var(--ColorGray);
+    border-radius: 50%;
+    box-sizing: border-box;
+    vertical-align: middle;
+}

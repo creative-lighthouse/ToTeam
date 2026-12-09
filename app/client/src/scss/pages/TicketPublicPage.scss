@@ -121,6 +121,11 @@
         }
     }
 
+    .ticket-public_pay-hint {
+        color: var(--ColorGray);
+        font-size: 13px;
+    }
+
     .ticket-public_info {
         margin-top: 8px !important;
         color: var(--ColorDarkGray);

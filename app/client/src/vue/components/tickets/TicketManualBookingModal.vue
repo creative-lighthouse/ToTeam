@@ -1,9 +1,9 @@
 <template>
   <!--
-    Plätze von Hand als besetzt markieren (z.B. Ehrengäste, Buchungen per Telefon).
+    Plätze von Hand blockieren (z.B. Ehrengäste, Buchungen per Telefon).
     Name und E-Mail sind optional; mit E-Mail kann das Ticket direkt verschickt werden.
   -->
-  <AppModal ref="modal" class="ticket-manual-booking-modal" title="Plätze als besetzt markieren" @close="close">
+  <AppModal ref="modal" class="ticket-manual-booking-modal" title="Plätze von Hand blockieren" @close="close">
     <form id="ticket-manual-booking-form" class="modalform" @submit.prevent="submit">
       <p class="field ticket-manual-booking-modal_seats">{{ seatLabels.join(' · ') }}</p>
       <label class="field field--3">
@@ -28,7 +28,7 @@
     <template #actions>
       <AppButton variant="secondary" :disabled="saving" @click="close">Abbrechen</AppButton>
       <AppButton type="submit" form="ticket-manual-booking-form" variant="primary" :disabled="saving">
-        {{ saving ? 'Speichert…' : 'Als besetzt markieren' }}
+        {{ saving ? 'Speichert…' : 'Blockieren' }}
       </AppButton>
     </template>
   </AppModal>

@@ -162,13 +162,27 @@ class TicketShow extends DataObject
     }
 
     /**
-     * IDs der belegten Sitze (gebucht oder von Hand blockiert).
+     * IDs der belegten Sitze: gebucht, von Hand blockiert oder am Einlass als besetzt
+     * abgehakt (TicketCheckIn, z.B. bei freier Platzwahl) — alle sind nicht mehr buchbar.
      *
      * @return array<int, string>
      */
     public function takenSeatIDs(): array
     {
-        return array_values(array_map('strval', $this->BookedSeats()->column('SeatID')));
+        $booked = array_map('strval', $this->BookedSeats()->column('SeatID'));
+        $checkedIn = array_map('strval', $this->CheckIns()->column('SeatID'));
+        return array_values(array_unique([...$booked, ...$checkedIn]));
+    }
+
+    /**
+     * Am Einlass besetzte Sitze ohne Buchung.
+     *
+     * @return array<int, string>
+     */
+    public function checkedInUnbookedSeatIDs(): array
+    {
+        $booked = array_map('strval', $this->BookedSeats()->column('SeatID'));
+        return array_values(array_diff(array_map('strval', $this->CheckIns()->column('SeatID')), $booked));
     }
 
     /** "Samstag, 14. November 2026, 19:00 Uhr" */
@@ -197,7 +211,7 @@ class TicketShow extends DataObject
     public function toApi(bool $withStats = false): array
     {
         $seatCount = $this->hasSeatingPlan() ? SeatingPlanContent::seatCount($this->SeatingPlan()) : 0;
-        $takenCount = (int) $this->BookedSeats()->count();
+        $takenCount = count($this->takenSeatIDs());
         $data = [
             'ID' => (int) $this->ID,
             'Title' => $this->Title ?: null,

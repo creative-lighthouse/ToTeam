@@ -66,6 +66,23 @@
     }
 }
 
+// Preisklasse: nur der Umriss in der Farbe der Klasse (--SeatClassStroke). Füllung
+// und Lehne zeigen weiter den Zustand (--SeatFill / --SeatStroke).
+@each $key, $name in $price-class-colors {
+    .seating-item.has-class-#{$key} {
+        --SeatClassStroke: var(--PriceClass#{$name});
+    }
+}
+
+// Es gibt Preisklassen, dieser Platz gehört zu keiner: grauer Umriss, normal dick
+.seating-item.has-class-none {
+    --SeatClassStroke: var(--SeatTakenBorder);
+}
+
+.seating-item[class*="has-class-"]:not(.has-class-none) .seating-item_cushion {
+    stroke-width: 2.5;
+}
+
 .seating-item_hit {
     fill: transparent;
 }
@@ -78,11 +95,14 @@
 
 .seating-item_back-fill {
     fill: var(--SeatStroke);
+    // Eckige Lehne: mit Preisklasse ein Umriss in deren Farbe, die Füllung bleibt der Zustand
+    stroke: var(--SeatClassStroke, none);
+    stroke-width: 1.5;
 }
 
 .seating-item_cushion {
     fill: var(--SeatFill);
-    stroke: var(--SeatStroke);
+    stroke: var(--SeatClassStroke, var(--SeatStroke));
     stroke-width: 1.5;
 }
 
