@@ -238,6 +238,11 @@ body {
     --BoardRedBorder: #f3b4ae;
     --BoardOrange: #ffe8cf;
     --BoardOrangeBorder: #f3c58c;
+    // Versionsvergleich im Text-Totem (hinzugefügt / geändert / entfernt)
+    --DiffInsert: #d7f5dd;
+    --DiffChange: #fff0c2;
+    --DiffDelete: #fde0e0;
+    --DiffDeleteText: #b42318;
     --BoardYellow: #fff3c4;
     --BoardYellowBorder: #ecd477;
     --BoardGreen: #ddf3dc;
@@ -319,6 +324,10 @@ body.theme--dark {
     --BoardRedBorder: #6d3d42;
     --BoardOrange: #412f22;
     --BoardOrangeBorder: #6e5134;
+    --DiffInsert: #1f4a2c;
+    --DiffChange: #4a3f16;
+    --DiffDelete: #5a2328;
+    --DiffDeleteText: #ff9b93;
     --BoardYellow: #3c3720;
     --BoardYellowBorder: #665c31;
     --BoardGreen: #23372a;

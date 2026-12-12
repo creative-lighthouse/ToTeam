@@ -8,6 +8,8 @@
 // - Laden/Speichern über ToTeam: Yjs-Stand (base64) + TipTap-JSON (für Suche,
 //   Versionen, Export). Seiten ohne Yjs-Stand werden einmalig aus ihrem JSON
 //   umgewandelt — mit demselben Schema wie im Browser (shared/textSchema.js).
+// - POST /recheck/page-<ID> (mit Geheimnis): Rechte sofort nachprüfen, z.B. nach
+//   dem Sperren einer Seite (sonst erst bei der nächsten Runde).
 // - POST /reset/page-<ID> (mit Geheimnis): ToTeam hat den Inhalt selbst geändert;
 //   das Dokument wird ohne Speichern geschlossen und beim nächsten Verbinden neu geladen.
 //
@@ -122,6 +124,20 @@ const server = new Server({
       response.end(JSON.stringify({ ok: true, documents: instance.getDocumentsCount(), connections: instance.getConnectionsCount() }))
       throw null // eslint-disable-line no-throw-literal -- Hocuspocus: Anfrage ist beantwortet
     }
+    // POST /recheck/page-<ID>: Rechte sofort nachprüfen (ToTeam hat die Seite gesperrt/entsperrt)
+    const recheck = /^\/recheck\/(page-\d+)$/.exec(url.pathname)
+    if (recheck && request.method === 'POST') {
+      if (request.headers['x-collab-secret'] !== SECRET) {
+        response.writeHead(403)
+        response.end()
+        throw null // eslint-disable-line no-throw-literal
+      }
+      const document = instance.documents.get(recheck[1])
+      if (document) await checkAccess(recheck[1], document)
+      response.writeHead(200, { 'Content-Type': 'application/json' })
+      response.end(JSON.stringify({ ok: true }))
+      throw null // eslint-disable-line no-throw-literal
+    }
     const reset = /^\/reset\/(page-\d+)$/.exec(url.pathname)
     if (reset && request.method === 'POST') {
       if (request.headers['x-collab-secret'] !== SECRET) {
@@ -146,25 +162,32 @@ const server = new Server({
   },
 })
 
-// Rechte laufender Verbindungen nachprüfen
+// Rechte der Verbindungen eines Dokuments bei ToTeam nachprüfen: wer die Seite nicht
+// mehr sehen darf, fliegt raus; wer nicht mehr bearbeiten darf (z.B. Seite gesperrt),
+// wird schreibgeschützt
+async function checkAccess(name, document) {
+  const connections = [...document.connections.keys()]
+  const memberIds = [...new Set(connections.map(c => c.context?.memberId).filter(Boolean))]
+  if (!memberIds.length) return
+  try {
+    const { access } = await toteam('access', { pageId: pageIdOf(name), memberIds })
+    for (const connection of connections) {
+      const rights = access[String(connection.context?.memberId)]
+      if (!rights?.canView) {
+        connection.close({ code: 4403, reason: 'Kein Zugriff mehr' })
+      } else {
+        connection.readOnly = !rights.canEdit
+      }
+    }
+  } catch (error) {
+    console.error(`Rechteprüfung ${name}: ${error.message}`)
+  }
+}
+
+// Regelmäßig alle offenen Dokumente (deckt auch zeitgesteuerte Sperren ab)
 setInterval(async () => {
   for (const [name, document] of server.hocuspocus.documents) {
-    const connections = [...document.connections.keys()]
-    const memberIds = [...new Set(connections.map(c => c.context?.memberId).filter(Boolean))]
-    if (!memberIds.length) continue
-    try {
-      const { access } = await toteam('access', { pageId: pageIdOf(name), memberIds })
-      for (const connection of connections) {
-        const rights = access[String(connection.context?.memberId)]
-        if (!rights?.canView) {
-          connection.close({ code: 4403, reason: 'Kein Zugriff mehr' })
-        } else {
-          connection.readOnly = !rights.canEdit
-        }
-      }
-    } catch (error) {
-      console.error(`Rechteprüfung ${name}: ${error.message}`)
-    }
+    await checkAccess(name, document)
   }
 }, ACCESS_CHECK_SECONDS * 1000)
 

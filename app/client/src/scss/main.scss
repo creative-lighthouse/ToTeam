@@ -226,6 +226,9 @@
 @use "components/text/TextEditor.scss";
 @use "components/text/TextEditorToolbar.scss";
 @use "components/text/TextPageView.scss";
+@use "components/text/text-side-panel.scss";
+@use "components/text/TextCommentsPanel.scss";
+@use "components/text/TextVersionsPanel.scss";
 @use "components/text/text-modals.scss";
 @use "components/text/editor/text-editor-nodes.scss";
 @use "components/text/types/TextScriptPage.scss";

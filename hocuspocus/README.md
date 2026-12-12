@@ -23,6 +23,9 @@ Browser ──wss://<domain>/collab──▶ Nginx ──▶ Hocuspocus (127.0.0
 - **Umwandlung:** Seiten ohne Yjs-Stand werden beim ersten Öffnen einmalig aus ihrem
   JSON umgewandelt — mit demselben Schema wie im Browser (`shared/textSchema.js`, das
   Frontend importiert es als `@shared/textSchema`).
+- **Sperre:** Gesperrte Seiten darf niemand bearbeiten. Nach dem Sperren/Entsperren ruft
+  ToTeam `POST /recheck/page-<ID>`, damit offene Verbindungen sofort schreibgeschützt
+  werden; zeitgesteuerte Sperren greifen bei der nächsten regelmäßigen Prüfung.
 - **Reset:** Ändert ToTeam den Inhalt selbst (Version wiederherstellen, Dokument ⇄ Skript,
   Speichern ohne Echtzeit), verwirft es den Yjs-Stand und ruft `POST /reset/page-<ID>`.
   Der Dienst schließt die Verbindungen (Code 4000) ohne zu speichern; die Browser bauen

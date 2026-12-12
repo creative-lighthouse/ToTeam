@@ -149,7 +149,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, inject, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { PlusIcon } from '@lucide/vue'
 import ContextMenu from '@components/ui/ContextMenu.vue'
@@ -176,6 +176,8 @@ const props = defineProps({
 })
 const emit = defineEmits(['change'])
 
+// Versionsvorschau (TextVersionPreview): { enabled, cells: Map ref → added|changed|removed }
+const versionDiff = inject('textVersionDiff', null)
 const editable = computed(() => props.page.CanEdit && props.mode === 'edit')
 
 const sheet = reactive(normalizeSheet(props.page.Content))
@@ -272,6 +274,8 @@ function cellClass(r, c) {
     'is-number': !s.al && typeof value === 'number',
     'is-error': isFormulaError(value),
     'is-flash': flashRef.value === cellRef(r, c),
+    // Versionsvorschau: geänderte Zellen
+    [`is-diff-${versionDiff?.enabled && versionDiff.cells?.get(cellRef(r, c))}`]: !!(versionDiff?.enabled && versionDiff.cells?.has(cellRef(r, c))),
     'is-selected': r >= range.value.r1 && r <= range.value.r2 && c >= range.value.c1 && c <= range.value.c2 && !isSingle.value,
     [`is-align-${s.al}`]: !!s.al,
   }

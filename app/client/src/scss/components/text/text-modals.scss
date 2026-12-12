@@ -1,6 +1,6 @@
 @use "../../base/variables" as *;
 
-// Modals des Text-Totems (Sichtbarkeit, Versionen, Papierkorb)
+// Modals des Text-Totems (Sichtbarkeit, Sperre, Papierkorb)
 .text-visibility-modal_note {
     padding: 0.5rem 0.75rem;
     border-radius: 0.4rem;
@@ -37,68 +37,6 @@
     align-items: center;
 }
 
-.text-versions-modal {
-    width: min(64rem, 95vw);
-}
-
-.text-versions-modal_layout {
-    display: grid;
-    grid-template-columns: 14rem minmax(0, 1fr);
-    gap: 1rem;
-    min-height: 50vh;
-
-    @include media(max-medium) {
-        grid-template-columns: 1fr;
-    }
-}
-
-.text-versions-modal_list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    max-height: 60vh;
-    overflow-y: auto;
-    border-right: 1px solid var(--ColorVeryLightGray);
-}
-
-.text-versions-modal_item {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    padding: 0.4rem 0.6rem;
-    border: none;
-    border-radius: 0.4rem;
-    background: none;
-    color: inherit;
-    text-align: left;
-    cursor: pointer;
-
-    &:hover,
-    &--active {
-        background: var(--ColorVeryLightGray);
-    }
-}
-
-.text-versions-modal_date {
-    font-weight: 600;
-    font-size: 0.9rem;
-}
-
-.text-versions-modal_author {
-    font-size: 0.8rem;
-    opacity: 0.7;
-}
-
-.text-versions-modal_preview {
-    max-height: 60vh;
-    overflow-y: auto;
-}
-
-.text-versions-modal_title {
-    margin-top: 0;
-}
-
-.text-versions-modal_empty,
 .text-trash-modal_empty {
     opacity: 0.6;
 }
@@ -412,4 +350,56 @@
     margin: 0;
     font-size: 0.8rem;
     opacity: 0.6;
+}
+
+// Sperre (TextLockModal)
+.text-lock-modal {
+    width: min(34rem, 95vw);
+}
+
+.text-lock-modal_form {
+    text-align: start;
+}
+
+.text-lock-modal_intro,
+.text-lock-modal_by {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+.text-lock-modal_intro {
+    color: var(--ColorGray);
+    font-size: 0.9rem;
+}
+
+.text-lock-modal_by {
+    font-size: 0.85rem;
+    opacity: 0.7;
+}
+
+.modalform .field.text-lock-modal_group {
+    gap: 0.35rem;
+    padding: 0;
+    border: none;
+
+    legend {
+        padding: 0;
+        margin-bottom: 0.4rem;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ColorGray);
+    }
+
+    @include media(max-medium) {
+        grid-column: span 6;
+    }
+}
+
+.text-lock-modal_option {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    font-size: 15px;
+    color: var(--ColorBlack);
+    cursor: pointer;
 }

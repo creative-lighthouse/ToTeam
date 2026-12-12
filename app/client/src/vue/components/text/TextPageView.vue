@@ -1,5 +1,5 @@
 <template>
-  <article class="text-page" :class="`text-page--${page.Type}`">
+  <article class="text-page" :class="[`text-page--${page.Type}`, { 'text-page--with-panel': commentCtx.visible || versions.open }]">
     <!-- Kopfzeile: bleibt beim Scrollen oben stehen -->
     <header class="text-page_bar no-print">
       <nav class="text-page_breadcrumbs" aria-label="Pfad">
@@ -27,11 +27,37 @@
       <div class="text-page_bar-actions">
         <span v-if="page.Trashed" class="text-page_badge text-page_badge--danger">Im Papierkorb</span>
         <span v-if="page.VisibleForRoleIDs?.length || page.RestrictedByAncestor" class="text-page_badge" :title="visibilityTitle">
-          <LockIcon :size="12" /> Eingeschränkt
+          <EyeOffIcon :size="12" /> Eingeschränkt
         </span>
+        <button
+          v-if="page.Lock"
+          type="button"
+          class="text-page_badge text-page_badge--lock"
+          :class="{ 'is-scheduled': !page.Lock.Active }"
+          :title="lockTitle"
+          :disabled="!page.Lock.CanManage"
+          @click="lockModal?.open(page)"
+        >
+          <LockIcon v-if="page.Lock.Active" :size="12" />
+          <ClockIcon v-else :size="12" />
+          {{ page.Lock.Active ? 'Gesperrt' : `Sperre ab ${formatShort(page.Lock.Start)}` }}
+        </button>
         <span v-if="page.CanEdit && saveLabel" class="text-page_save" :class="`text-page_save--${saveState}`">{{ saveLabel }}</span>
         <TextPresence :users="collab.users.value" />
-        <TextModeToggle v-model="mode" :modes="modes" />
+        <button
+          v-if="page.CanComment"
+          type="button"
+          class="text-page_bar-btn text-page_comments-btn"
+          :class="{ 'is-active': commentCtx.visible }"
+          :aria-pressed="commentCtx.visible"
+          :title="commentCtx.visible ? 'Kommentare ausblenden' : 'Kommentare anzeigen'"
+          :aria-label="commentCtx.visible ? 'Kommentare ausblenden' : 'Kommentare anzeigen'"
+          @click="toggleComments"
+        >
+          <MessageSquareIcon :size="17" />
+          <span v-if="commentCount" class="text-page_comments-count">{{ commentCount }}</span>
+        </button>
+        <TextModeToggle :model-value="mode" :modes="modes" @update:model-value="selectMode" />
         <button
           v-if="page.ExportFormats?.length"
           type="button"
@@ -41,7 +67,7 @@
           @click="openExport($event.currentTarget)"
         ><DownloadIcon :size="17" /></button>
         <button
-          v-if="page.CanEdit"
+          v-if="page.CanEditUnlocked"
           type="button"
           class="text-page_bar-btn"
           title="Importieren (als Unterseiten)"
@@ -115,8 +141,43 @@
       <p class="text-page_edited">{{ editedText }}</p>
     </div>
 
+    <!-- Versionsvorschau: gewählte Version statt des aktuellen Stands -->
+    <div v-if="versions.preview" class="text-page_version-banner no-print" role="status">
+      <div class="text-page_version-info">
+        <HistoryIcon :size="16" />
+        <span>
+          <strong>Version vom {{ formatLong(versions.preview.version.LastEdited.replace(' ', 'T')) }}</strong>
+          <template v-if="versions.preview.version.Author"> · {{ versions.preview.version.Author.Name }}</template>
+          <template v-if="versions.preview.version.Title !== page.Title"> · Titel damals: „{{ versions.preview.version.Title }}“</template>
+        </span>
+      </div>
+      <div v-if="versions.highlight && versions.preview.previous" class="text-page_version-legend">
+        <template v-if="page.Type === 'sheet'">
+          <span class="text-page_version-key is-added">neu</span>
+          <span class="text-page_version-key is-changed">geändert</span>
+          <span class="text-page_version-key is-removed">geleert</span>
+        </template>
+        <template v-else>
+          <span class="text-diff-ins">hinzugefügt</span>
+          <del class="text-diff-del">entfernt</del>
+        </template>
+      </div>
+      <AppButton size="small" variant="secondary" @click="closeVersions">Zum aktuellen Stand</AppButton>
+    </div>
+    <TextVersionPreview
+      v-if="versions.preview"
+      :key="versions.preview.version.ID"
+      :page="page"
+      :version="versions.preview.version"
+      :previous="versions.preview.previous"
+      :images="versions.preview.images"
+      :highlight="versions.highlight"
+      @counts="counts => (versions.counts = counts)"
+    />
+
     <component
       :is="typeComponent"
+      v-show="!versions.preview"
       :key="page.Type"
       ref="body"
       :page="page"
@@ -137,15 +198,35 @@
       </ul>
     </section>
 
+    <Transition name="text-side-panel-slide">
+      <TextVersionsPanel
+        v-if="versions.open"
+        :state="versions"
+        @select="selectVersion"
+        @restore="restoreSelectedVersion"
+        @close="closeVersions"
+      />
+    </Transition>
+
+    <Transition name="text-side-panel-slide">
+      <TextCommentsPanel
+        v-if="commentCtx.visible"
+        :page="page"
+        :comments="commentCtx"
+        :can-comment="!!page.CanComment"
+        @close="toggleComments"
+      />
+    </Transition>
+
     <TextVisibilityModal ref="visibilityModal" />
-    <TextVersionsModal ref="versionsModal" @restored="onRestored" />
+    <TextLockModal ref="lockModal" />
   </article>
 </template>
 
 <script setup>
-import { ref, computed, watch, nextTick, onMounted } from 'vue'
+import { ref, reactive, computed, provide, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
-import { StarIcon, LockIcon, EyeIcon, PencilIcon, CrosshairIcon, GraduationCapIcon, UsersIcon, DownloadIcon, UploadIcon, FileTextIcon, FileDownIcon, FileJsonIcon, SheetIcon, FileCodeIcon } from '@lucide/vue'
+import { StarIcon, HistoryIcon, LockIcon, ClockIcon, EyeOffIcon, MessageSquareIcon, MessageSquarePlusIcon, EyeIcon, PencilIcon, CrosshairIcon, GraduationCapIcon, UsersIcon, DownloadIcon, UploadIcon, FileTextIcon, FileDownIcon, FileJsonIcon, SheetIcon, FileCodeIcon } from '@lucide/vue'
 import { apiDownload } from '@utils/api'
 import ContextMenu from '@components/ui/ContextMenu.vue'
 import { useTextStore } from '@stores/text'
@@ -159,7 +240,12 @@ import TextModeToggle from '@components/text/TextModeToggle.vue'
 import TextPresence from '@components/text/TextPresence.vue'
 import { useTextCollab } from '@utils/textEditor/useTextCollab'
 import TextVisibilityModal from '@components/text/TextVisibilityModal.vue'
-import TextVersionsModal from '@components/text/TextVersionsModal.vue'
+import TextLockModal from '@components/text/TextLockModal.vue'
+import TextCommentsPanel from '@components/text/TextCommentsPanel.vue'
+import { rememberTextMode } from '@utils/textEditor/textMode'
+import { toast } from '@utils/toast'
+import TextVersionsPanel from '@components/text/TextVersionsPanel.vue'
+import TextVersionPreview from '@components/text/TextVersionPreview.vue'
 import TextDocumentPage from '@components/text/types/TextDocumentPage.vue'
 import TextScriptPage from '@components/text/types/TextScriptPage.vue'
 import TextSheetPage from '@components/text/types/TextSheetPage.vue'
@@ -167,7 +253,7 @@ import TextNotebookPage from '@components/text/types/TextNotebookPage.vue'
 
 const props = defineProps({
   page: { type: Object, required: true },
-  // 'view' (Standard) oder 'edit' (frisch angelegte Seite)
+  // 'view' (Standard), 'edit' (frisch angelegte Seite) oder der zuletzt gemerkte Modus
   initialMode: { type: String, default: 'view' },
 })
 const emit = defineEmits(['create-child', 'import'])
@@ -185,19 +271,138 @@ const pageHeaderStore = usePageHeaderStore()
 const router = useRouter()
 const body = ref(null)
 const visibilityModal = ref(null)
-const versionsModal = ref(null)
+const lockModal = ref(null)
 const titleInput = ref(null)
 const iconPickerOpen = ref(false)
 const renaming = ref(false)
 const title = ref(props.page.Title)
-const mode = ref(props.page.CanEdit ? props.initialMode : 'view')
+// Gemerkter Modus nur, wenn die Seite ihn erlaubt (gesperrt/ohne Recht: Ansicht)
+const mode = ref(
+  props.initialMode === 'edit' && props.page.CanEdit ? 'edit'
+    : props.initialMode === 'comment' && props.page.CanComment ? 'comment'
+      : 'view'
+)
+
+/** Modus per Umschalter gewählt: auch fürs nächste Mal merken */
+function selectMode(next) {
+  if (versions.open) closeVersions()
+  mode.value = next
+  rememberTextMode(next)
+}
+
+// ── Versionen (Seitenleiste + Vorschau im Hauptbereich) ───────────────
+const VERSION_DIFF_KEY = 'toteam_text_version_diff'
+const versions = reactive({
+  open: false,
+  list: [],
+  activities: [], // Verlauf ohne Inhaltsänderung (Sperren, Termin, Sichtbarkeit …)
+  loading: false,
+  canRestore: false,
+  selectedId: null,
+  highlight: (() => {
+    try {
+      return localStorage.getItem(VERSION_DIFF_KEY) !== '0'
+    } catch {
+      return true
+    }
+  })(),
+  restoring: false,
+  counts: null, // { inserted, deleted } bzw. { cells }
+  preview: null, // { version (mit Content), previous (Content | null), images }
+})
+const versionCache = new Map() // Versions-ID → { version, images }
+
+watch(() => versions.highlight, value => {
+  try {
+    localStorage.setItem(VERSION_DIFF_KEY, value ? '1' : '0')
+  } catch {
+    // egal
+  }
+})
+
+async function openVersions() {
+  await autosave.flush()
+  // In der Vorschau wird nichts bearbeitet
+  if (mode.value === 'edit' || mode.value === 'comment') mode.value = 'view'
+  versions.open = true
+  versions.loading = true
+  versionCache.clear()
+  try {
+    const response = await store.fetchVersions(props.page.ID)
+    versions.list = response.versions || []
+    versions.activities = response.activities || []
+    versions.canRestore = !!response.CanRestore
+  } finally {
+    versions.loading = false
+  }
+  // Gleich die neueste zeigen: was hat sich zuletzt geändert?
+  if (versions.open && versions.list.length) selectVersion(versions.list[0].ID)
+}
+
+async function loadVersion(id) {
+  if (!versionCache.has(id)) {
+    const response = await store.fetchVersion(id)
+    if (!response?.version) return null
+    versionCache.set(id, { version: response.version, images: response.images || {} })
+  }
+  return versionCache.get(id)
+}
+
+async function selectVersion(id) {
+  versions.selectedId = id
+  versions.counts = null
+  const index = versions.list.findIndex(v => v.ID === id)
+  const olderId = versions.list[index + 1]?.ID
+  const [current, older] = await Promise.all([loadVersion(id), olderId ? loadVersion(olderId) : null])
+  if (versions.selectedId !== id || !versions.open) return
+  if (!current) {
+    toast.error('Version konnte nicht geladen werden.')
+    return
+  }
+  versions.preview = {
+    version: current.version,
+    previous: older?.version.Content ?? null,
+    images: { ...(older?.images || {}), ...current.images },
+  }
+}
+
+function closeVersions() {
+  versions.open = false
+  versions.preview = null
+  versions.selectedId = null
+  versions.counts = null
+}
+
+async function restoreSelectedVersion() {
+  if (!confirm('Diese Version wiederherstellen? Der aktuelle Stand bleibt als Version erhalten.')) return
+  versions.restoring = true
+  try {
+    const response = await store.restoreVersion(versions.selectedId)
+    if (!response.success) {
+      toast.error('Wiederherstellen fehlgeschlagen', { text: response.error })
+      return
+    }
+    closeVersions()
+    onRestored(response.data.page)
+  } finally {
+    versions.restoring = false
+  }
+}
 
 const typeComponent = computed(() => TYPE_COMPONENTS[props.page.Type] ?? TextDocumentPage)
 
-// Alle Seitentypen: Ansicht/Bearbeiten; Skripte zusätzlich Fokus, Lernen, Rollen
+// Alle Seitentypen: Ansicht/Bearbeiten (gesperrt: ausgegraut), Kommentieren;
+// Skripte zusätzlich Fokus, Lernen, Rollen
 const modes = computed(() => [
   { key: 'view', label: 'Ansicht', icon: EyeIcon },
-  props.page.CanEdit && { key: 'edit', label: 'Bearbeiten', icon: PencilIcon },
+  (props.page.CanEdit || props.page.CanEditUnlocked) && {
+    key: 'edit',
+    label: 'Bearbeiten',
+    icon: PencilIcon,
+    disabled: !props.page.CanEdit,
+    title: props.page.CanEdit ? 'Bearbeiten' : lockTitle.value,
+  },
+  props.page.CanComment && { key: 'comment', label: 'Kommentieren', icon: MessageSquarePlusIcon },
   props.page.Type === 'script' && { key: 'focus', label: 'Fokus', icon: CrosshairIcon },
   props.page.Type === 'script' && { key: 'learn', label: 'Lernen', icon: GraduationCapIcon },
   props.page.Type === 'script' && props.page.TypeData?.CanManageRoles && { key: 'roles', label: 'Rollen', icon: UsersIcon },
@@ -221,6 +426,129 @@ const autosave = usePageAutosave(() => store.currentPage, {
 // Beim Verlassen des Bearbeiten-Modus sofort speichern
 watch(mode, (next, previous) => {
   if (previous === 'edit' && next !== 'edit') autosave.flush()
+  if (next !== 'comment') commentCtx.draft = null
+})
+
+// ── Sperre ──────────────────────────────────────────────────────────
+const shortFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
+const longFormat = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
+const formatShort = value => (value ? shortFormat.format(new Date(value)) : '')
+const formatLong = value => (value ? longFormat.format(new Date(value)) : '')
+
+const lockTitle = computed(() => {
+  const lock = props.page.Lock
+  if (!lock) return ''
+  const until = lock.End ? ` bis ${formatLong(lock.End)}` : ''
+  const text = lock.Active ? `Gesperrt${until}` : `Wird ab ${formatLong(lock.Start)} gesperrt${until ? ` (${until.trim()})` : ''}`
+  const by = lock.By ? ` — gesetzt von ${lock.By}` : ''
+  return `${text}${by}${lock.CanManage ? '. Klicken zum Ändern.' : '.'}`
+})
+
+// Wird die Seite gesperrt (geplant oder von jemand anderem), endet das Bearbeiten
+watch(() => props.page.CanEdit, canEdit => {
+  if (!canEdit && mode.value === 'edit') mode.value = 'view'
+})
+
+// Geplante Sperre beginnt/endet: zum Zeitpunkt die Rechte neu laden
+let lockTimer = null
+function scheduleLockRefresh() {
+  clearTimeout(lockTimer)
+  const lock = props.page.Lock
+  const next = lock && (lock.Active ? lock.End : lock.Start)
+  if (!next) return
+  // setTimeout verträgt höchstens ~24 Tage; bei längeren Zeiten zwischendurch neu planen
+  const delay = Math.min(new Date(next).getTime() - Date.now() + 1000, 86400000)
+  lockTimer = setTimeout(async () => {
+    if (new Date(next).getTime() <= Date.now()) await store.refreshPageMeta(props.page.Hash)
+    scheduleLockRefresh()
+  }, Math.max(delay, 1000))
+}
+watch(() => [props.page.Lock?.Start, props.page.Lock?.End, props.page.Lock?.Active], scheduleLockRefresh, { immediate: true })
+
+// Speichern scheitert an einer frischen Sperre (423): Stand der Sperre holen
+watch(() => autosave.error.value, error => {
+  if (error && /gesperrt/i.test(error)) store.refreshPageMeta(props.page.Hash)
+})
+
+// ── Kommentare ──────────────────────────────────────────────────────
+const COMMENTS_KEY = 'toteam_text_comments'
+const commentsShown = ref((() => {
+  try {
+    return localStorage.getItem(COMMENTS_KEY) === '1'
+  } catch {
+    return false
+  }
+})())
+const commentsLoaded = ref(false)
+
+// Gemeinsamer Zustand für Editor (Markierungen) und Kommentarspalte
+const commentCtx = reactive({
+  list: [],
+  draft: null, // { quote, prefix, suffix } — neuer Kommentar an der markierten Stelle
+  activeId: null,
+  positions: {}, // Kommentar-ID → Position im Text (fehlt = Stelle nicht mehr da)
+  jump: null, // vom Editor gesetzt: (id) => zur Stelle scrollen
+  visible: computed(() => !!props.page.CanComment && !versions.open && (commentsShown.value || mode.value === 'comment')),
+  canCreate: computed(() => !!props.page.CanComment && mode.value === 'comment'),
+  setActive(id) {
+    commentCtx.activeId = id
+  },
+  startComment(anchor) {
+    commentCtx.activeId = null
+    commentCtx.draft = anchor
+  },
+})
+provide('textComments', commentCtx)
+
+const commentCount = computed(() => (commentsLoaded.value ? commentCtx.list.length : props.page.CommentCount || 0))
+
+function toggleComments() {
+  const show = !commentCtx.visible
+  if (versions.open) closeVersions()
+  commentsShown.value = show
+  try {
+    localStorage.setItem(COMMENTS_KEY, show ? '1' : '0')
+  } catch {
+    // egal
+  }
+  if (!show && mode.value === 'comment') selectMode('view')
+}
+
+let commentsTimer = null
+let lastCommentsJson = ''
+async function loadComments() {
+  clearTimeout(commentsTimer)
+  if (!commentCtx.visible) return
+  if (document.visibilityState === 'visible') {
+    const response = await store.fetchComments(props.page.ID)
+    if (response?.comments) {
+      // Nur bei Änderungen ersetzen — sonst springen Markierungen/Auswahl im Text
+      const json = JSON.stringify(response.comments)
+      if (json !== lastCommentsJson) {
+        lastCommentsJson = json
+        commentCtx.list = response.comments
+      }
+      commentsLoaded.value = true
+    }
+  }
+  commentsTimer = setTimeout(loadComments, 15000)
+}
+watch(() => commentCtx.visible, visible => {
+  if (visible) loadComments()
+  else {
+    clearTimeout(commentsTimer)
+    commentCtx.activeId = null
+    commentCtx.draft = null
+  }
+}, { immediate: true })
+// Eigene Änderungen aus der Spalte nicht beim nächsten Abruf erneut "ändern"
+watch(() => commentCtx.list, list => {
+  lastCommentsJson = JSON.stringify(list)
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(lockTimer)
+  clearTimeout(commentsTimer)
 })
 
 onMounted(() => {
@@ -307,12 +635,14 @@ const visibilityTitle = computed(() => {
 const menuButtonAnchor = () => document.querySelector('.text-page_bar .app-modal-menu')
 
 const menuItems = computed(() => [
-  props.page.CanEdit && { label: 'Unterseite anlegen', onClick: () => emit('create-child', menuButtonAnchor()) },
-  props.page.CanEdit && { label: 'Sichtbarkeit…', onClick: () => visibilityModal.value?.open(props.page) },
+  props.page.CanEditUnlocked && { label: 'Unterseite anlegen', onClick: () => emit('create-child', menuButtonAnchor()) },
+  props.page.CanLock && { label: 'Sperren…', onClick: () => lockModal.value?.open(props.page) },
+  props.page.Lock?.CanManage && { label: 'Sperre ändern…', onClick: () => lockModal.value?.open(props.page) },
+  props.page.CanEditUnlocked && { label: 'Sichtbarkeit…', onClick: () => visibilityModal.value?.open(props.page) },
   props.page.CanEdit && props.page.Type === 'document' && { label: 'In Skript umwandeln', onClick: () => convert('script') },
   props.page.CanEdit && props.page.Type === 'document' && !props.page.ParentID && { label: 'In Notizbuch umwandeln', onClick: () => convert('notebook') },
   props.page.CanEdit && ['script', 'notebook'].includes(props.page.Type) && { label: 'In Dokument umwandeln', onClick: () => convert('document') },
-  { label: 'Versionen…', onClick: () => versionsModal.value?.open(props.page) },
+  { label: 'Versionen', onClick: () => (versions.open ? closeVersions() : openVersions()) },
   { label: 'Drucken', onClick: () => window.print() },
   props.page.CanDelete && { label: 'In den Papierkorb', onClick: trash, danger: true },
 ])

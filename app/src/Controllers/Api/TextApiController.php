@@ -16,6 +16,9 @@ use App\Text\TextProtocolAttendee;
 use App\Text\TextProtocol;
 use App\Text\TextCollab;
 use App\Text\TextPageFavorite;
+use App\Text\TextComment;
+use App\Text\TextPageActivity;
+use App\Text\TextCommentLike;
 use App\Text\Types\NotebookType;
 use App\Teams\OrgEvent;
 use App\Text\Export\TextExporter;
@@ -37,9 +40,19 @@ class TextApiController extends ApiController
 {
     private static $url_segment = 'api/v1/text';
 
+    /** Seitentypen mit Fließtext-Editor — nur dort lassen sich Textstellen kommentieren */
+    private const COMMENT_TYPES = ['document', 'script', 'notebook'];
+
     private static $allowed_actions = [
         'index',
         'page',
+        'lock',
+        'unlock',
+        'comments',
+        'commentStore',
+        'commentUpdate',
+        'commentRemove',
+        'commentLike',
         'status',
         'store',
         'update',
@@ -129,6 +142,25 @@ class TextApiController extends ApiController
             return [null, null, $this->errorResponse('Die Seite liegt im Papierkorb', 410)];
         }
         return [$page, $access, null];
+    }
+
+    /** "Probe – 12.03.2026" für den Verlauf (Titel und Datum zum Zeitpunkt der Änderung) */
+    private function appointmentLabel(?Appointment $appointment): string
+    {
+        if (!$appointment || !$appointment->exists()) {
+            return '';
+        }
+        $date = $appointment->DateStart ? date('d.m.Y', strtotime((string) $appointment->DateStart)) : '';
+        return trim($appointment->Title . ($date ? ' – ' . $date : ''));
+    }
+
+    /** Antwort, wenn bearbeiten nicht erlaubt ist — gesperrte Seiten mit eigenem Hinweis (423) */
+    private function editDenied(TextPage $page, TextAccess $access): HTTPResponse
+    {
+        if ($access->canEditPage($page, true) && $page->isLocked()) {
+            return $this->errorResponse('Die Seite ist gesperrt und lässt sich nicht bearbeiten.', 423);
+        }
+        return $this->errorResponse('Keine Berechtigung', 403);
     }
 
     private function writePage(TextPage $page): ?string
@@ -235,6 +267,14 @@ class TextApiController extends ApiController
             'Collab'               => TextCollab::apiInfo($page, $access->member),
             'CanEdit'              => $editable,
             'CanDelete'            => $editable,
+            // Sperre: null ohne; CanEditUnlocked = dürfte bearbeiten, wenn nicht gesperrt
+            // (dann zeigt die Seite "Bearbeiten" ausgegraut statt gar nicht)
+            'Lock'                 => $page->lockApi($access),
+            'CanLock'              => !$page->isTrashed() && !$page->hasLock() && $access->canLock($page),
+            'CanEditUnlocked'      => $access->canEditPage($page, true) && !$page->isTrashed(),
+            // Kommentare an Textstellen (nur Seiten mit Fließtext-Editor)
+            'CanComment'           => !$page->isTrashed() && in_array($page->Type, self::COMMENT_TYPES, true),
+            'CommentCount'         => (int) $page->Comments()->filter('ParentID', 0)->count(),
             'TypeData'             => (object) $page->pageType()->apiData($page, $access),
         ];
     }
@@ -413,7 +453,7 @@ class TextApiController extends ApiController
             return $error;
         }
         if (!$access->canEditPage($page)) {
-            return $this->errorResponse('Keine Berechtigung', 403);
+            return $this->editDenied($page, $access);
         }
 
         $body = $this->getJsonBody();
@@ -486,7 +526,7 @@ class TextApiController extends ApiController
         if ($error) {
             return $error;
         }
-        if (!$access->canEditPage($page)) {
+        if (!$access->canEditPage($page, true)) {
             return $this->errorResponse('Keine Berechtigung', 403);
         }
 
@@ -498,7 +538,7 @@ class TextApiController extends ApiController
         $parentID = (int) ($body['ParentID'] ?? 0);
         if ($parentID) {
             $parent = TextPage::get()->byID($parentID);
-            if (!$parent || (int) $parent->OrganizationID !== (int) $page->OrganizationID || $parent->isTrashed() || !$access->canEditPage($parent)) {
+            if (!$parent || (int) $parent->OrganizationID !== (int) $page->OrganizationID || $parent->isTrashed() || !$access->canEditPage($parent, true)) {
                 return $this->errorResponse('Ziel nicht gefunden', 404);
             }
             if ($access->isInSubtree((int) $page->ID, $parentID)) {
@@ -506,6 +546,7 @@ class TextApiController extends ApiController
             }
         }
 
+        $parentChanged = (int) $page->ParentID !== $parentID;
         $page->ParentID = $parentID;
         $page->keepSortOrder = true;
         $page->SortOrder = array_search((int) $page->ID, $orderedIDs, true);
@@ -525,6 +566,10 @@ class TextApiController extends ApiController
                 $sibling->SortOrder = $index;
                 $sibling->write();
             }
+        }
+
+        if ($parentChanged) {
+            TextPageActivity::log($page, $member, 'move', $parentID ? 'nach „' . $parent->Title . '“' : 'auf die oberste Ebene');
         }
 
         TextAccess::reset();
@@ -552,7 +597,7 @@ class TextApiController extends ApiController
             return $error;
         }
         if (!$access->canEditPage($page)) {
-            return $this->errorResponse('Keine Berechtigung', 403);
+            return $this->editDenied($page, $access);
         }
 
         $type = (string) ($this->getJsonBody()['Type'] ?? '');
@@ -598,6 +643,7 @@ class TextApiController extends ApiController
             return $this->errorResponse($error, 400);
         }
         $page->snapshot($member, true);
+        TextPageActivity::log($page, $member, 'convert', $oldType->label() . ' → ' . $newType->label());
 
         return $this->successResponse(
             ['page' => $this->formatPage($page, $access)],
@@ -732,7 +778,7 @@ class TextApiController extends ApiController
         if ($request->httpMethod() !== 'PUT') {
             return $this->errorResponse('Method not allowed', 405);
         }
-        if (!$access->canEditPage($page)) {
+        if (!$access->canEditPage($page, true)) {
             return $this->errorResponse('Keine Berechtigung', 403);
         }
         $requested = array_values(array_unique(array_map('intval', (array) ($this->getJsonBody()['EventIDs'] ?? []))));
@@ -742,7 +788,12 @@ class TextApiController extends ApiController
         if (count($valid) !== count($requested)) {
             return $this->errorResponse('Unbekanntes Event', 400);
         }
+        $before = array_map('intval', $page->Events()->column('ID'));
         $page->Events()->setByIDList($valid);
+        if (array_diff($before, $valid) || array_diff($valid, $before)) {
+            $titles = $valid ? OrgEvent::get()->filter('ID', $valid)->sort('DateStart')->column('Title') : [];
+            TextPageActivity::log($page, $member, 'events', $titles ? implode(', ', $titles) : 'keine');
+        }
         return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Gespeichert');
     }
 
@@ -825,7 +876,7 @@ class TextApiController extends ApiController
         $parentID = (int) $request->postVar('ParentID');
         if ($parentID) {
             $parent = TextPage::get()->byID($parentID);
-            if (!$parent || (int) $parent->OrganizationID !== (int) $access->org->ID || $parent->isTrashed() || !$access->canEditPage($parent)) {
+            if (!$parent || (int) $parent->OrganizationID !== (int) $access->org->ID || $parent->isTrashed() || !$access->canEditPage($parent, true)) {
                 return $this->errorResponse('Übergeordnete Seite nicht gefunden', 404);
             }
         }
@@ -861,7 +912,7 @@ class TextApiController extends ApiController
         if ($error) {
             return $error;
         }
-        if (!$access->canEditPage($page)) {
+        if (!$access->canEditPage($page, true)) {
             return $this->errorResponse('Keine Berechtigung', 403);
         }
 
@@ -877,7 +928,14 @@ class TextApiController extends ApiController
             return $this->errorResponse('Du würdest die Seite danach selbst nicht mehr sehen. Wähle mindestens eine deiner Rollen aus.', 400);
         }
 
+        $before = array_map('intval', $page->VisibleForRoles()->column('ID'));
         $page->VisibleForRoles()->setByIDList($roleIDs);
+        if (array_diff($before, $roleIDs) || array_diff($roleIDs, $before)) {
+            $detail = $roleIDs
+                ? 'Nur: ' . implode(', ', OrgRole::get()->filter('ID', $roleIDs)->sort('Title')->column('Title'))
+                : 'Alle Mitglieder';
+            TextPageActivity::log($page, $member, 'visibility', $detail);
+        }
         TextAccess::reset();
         $access = TextAccess::for($member, (int) $page->OrganizationID);
 
@@ -901,16 +959,20 @@ class TextApiController extends ApiController
             return $error;
         }
         if (!$access->canEditPage($page)) {
-            return $this->errorResponse('Keine Berechtigung', 403);
+            return $this->editDenied($page, $access);
         }
         // Unterseiten, die der Nutzer nicht sieht, dürfen nicht unbemerkt mit verschwinden
         foreach ($page->subtree(false) as $descendant) {
             if (!$access->canView($descendant)) {
                 return $this->errorResponse('Unter dieser Seite liegen Seiten, die du nicht sehen kannst. Bitte eine Administratorin oder einen Administrator fragen.', 403);
             }
+            if ($descendant->isLocked()) {
+                return $this->errorResponse('Unter dieser Seite liegt eine gesperrte Seite („' . $descendant->Title . '“). Sie muss erst entsperrt werden.', 423);
+            }
         }
 
         $page->moveToTrash($member);
+        TextPageActivity::log($page, $member, 'trash');
 
         return $this->successResponse([], 'In den Papierkorb verschoben');
     }
@@ -968,6 +1030,7 @@ class TextApiController extends ApiController
         }
 
         $page->restoreFromTrash();
+        TextPageActivity::log($page, $member, 'untrash');
 
         return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Seite wiederhergestellt');
     }
@@ -1012,7 +1075,15 @@ class TextApiController extends ApiController
         foreach ($page->Versions()->sort('ID', 'DESC')->limit(200) as $version) {
             $versions[] = $version->toApi();
         }
-        return $this->jsonResponse(['versions' => $versions, 'CanRestore' => $access->canEditPage($page) && !$page->isTrashed()]);
+        $activities = [];
+        foreach ($page->Activities()->sort('ID', 'DESC')->limit(200) as $activity) {
+            $activities[] = $activity->toApi();
+        }
+        return $this->jsonResponse([
+            'versions'   => $versions,
+            'activities' => $activities,
+            'CanRestore' => $access->canEditPage($page) && !$page->isTrashed(),
+        ]);
     }
 
     /** GET /api/v1/text/version/$ID — eine Version mit Inhalt (ID = Versions-ID) */
@@ -1048,7 +1119,7 @@ class TextApiController extends ApiController
             return $this->errorResponse('Version nicht gefunden', 404);
         }
         if (!$access->canEditPage($page) || $page->isTrashed()) {
-            return $this->errorResponse('Keine Berechtigung', 403);
+            return $this->editDenied($page, $access);
         }
 
         $page->Title = $version->Title ?: $page->Title;
@@ -1059,6 +1130,7 @@ class TextApiController extends ApiController
         $page->LastEditedByID = $member->ID;
         $page->write();
         $page->snapshot($member, true);
+        TextPageActivity::log($page, $member, 'restore_version', 'vom ' . date('d.m.Y H:i', strtotime((string) $version->LastEdited)));
 
         return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Version wiederhergestellt');
     }
@@ -1240,7 +1312,7 @@ class TextApiController extends ApiController
             return $error;
         }
         if (!$access->canEditPage($page)) {
-            return $this->errorResponse('Keine Berechtigung', 403);
+            return $this->editDenied($page, $access);
         }
         $config = PhotoStorageConfig::forOrganization((int) $page->OrganizationID);
         if (!$config || !$config->isComplete()) {
@@ -1346,7 +1418,7 @@ class TextApiController extends ApiController
             return [null, null, $this->errorResponse('Nur Dokumente lassen sich mit einem Termin verknüpfen', 400)];
         }
         if (!$access->canEditPage($page)) {
-            return [null, null, $this->errorResponse('Keine Berechtigung', 403)];
+            return [null, null, $this->editDenied($page, $access)];
         }
         return [$page, $access, null];
     }
@@ -1398,6 +1470,9 @@ class TextApiController extends ApiController
         }
 
         $body = $this->getJsonBody();
+        $oldAppointmentID = (int) $page->AppointmentID;
+        $oldAppointment = $oldAppointmentID ? $this->appointmentLabel($page->Appointment()) : '';
+        $oldDate = (string) $page->ProtocolDate;
         if (array_key_exists('AppointmentID', $body)) {
             $appointmentID = (int) $body['AppointmentID'];
             if (!$appointmentID) {
@@ -1422,6 +1497,17 @@ class TextApiController extends ApiController
             $page->ProtocolDate = $date ?: null;
         }
         $page->write();
+
+        $newAppointmentID = (int) $page->AppointmentID;
+        if ($newAppointmentID !== $oldAppointmentID) {
+            if ($newAppointmentID) {
+                TextPageActivity::log($page, $member, 'appointment_link', $this->appointmentLabel($page->Appointment()));
+            } else {
+                TextPageActivity::log($page, $member, 'appointment_unlink', $oldAppointment);
+            }
+        } elseif ($newAppointmentID && (string) $page->ProtocolDate !== $oldDate) {
+            TextPageActivity::log($page, $member, 'protocol_date', $page->ProtocolDate ? date('d.m.Y', strtotime((string) $page->ProtocolDate)) : 'Datum des Termins');
+        }
 
         return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Gespeichert');
     }
@@ -1448,6 +1534,7 @@ class TextApiController extends ApiController
         }
 
         $present = TextProtocol::syncFromRsvps($page);
+        TextPageActivity::log($page, $member, 'attendance_sync', sprintf('%d anwesend', $present));
 
         return $this->successResponse(
             ['page' => $this->formatPage($page, $access)],
@@ -1479,11 +1566,15 @@ class TextApiController extends ApiController
             }
             $row = TextProtocolAttendee::create(['PageID' => $page->ID, 'MemberID' => $memberID]);
         }
+        $person = Member::get()->byID($memberID);
+        $name = $person ? $person->getDisplayName() : 'Unbekannt';
         if (!empty($body['Remove'])) {
             $row->delete();
+            TextPageActivity::log($page, $member, 'attendance', $name . ': entfernt');
         } else {
             $row->Present = !empty($body['Present']);
             $row->write();
+            TextPageActivity::log($page, $member, 'attendance', $name . ': ' . ($row->Present ? 'anwesend' : 'abwesend'));
         }
 
         return $this->successResponse(['page' => $this->formatPage($page, $access)]);
@@ -1593,6 +1684,7 @@ class TextApiController extends ApiController
         ]);
         $page->write();
         $page->snapshot($member, true);
+        TextPageActivity::log($page, $member, 'appointment_link', $this->appointmentLabel($appointment));
 
         TextAccess::reset();
         $access = TextAccess::for($member, (int) $page->OrganizationID);
@@ -1624,5 +1716,284 @@ class TextApiController extends ApiController
         $container->write();
         $container->snapshot($member, true);
         return $container;
+    }
+
+    // ── Sperre ──────────────────────────────────────────────────────────
+
+    /**
+     * POST /api/v1/text/lock/$ID {start?, end?} — Seite sperren (sofort oder ab `start`),
+     * optional bis `end` (danach von selbst entsperrt). Ändert auch eine bestehende
+     * Sperre — das dürfen nur der Ersteller der Seite und wer TEXT_LOCK hat.
+     */
+    public function lock(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member);
+        if ($error) {
+            return $error;
+        }
+        if (!$access->canManageLock($page)) {
+            return $this->errorResponse(
+                $page->hasLock()
+                    ? 'Die Sperre können nur die Person, die die Seite angelegt hat, und Berechtigte ändern.'
+                    : 'Keine Berechtigung',
+                403
+            );
+        }
+
+        $body = $this->getJsonBody();
+        $now = time();
+        $start = !empty($body['start']) ? strtotime((string) $body['start']) : $now;
+        $end = !empty($body['end']) ? strtotime((string) $body['end']) : null;
+        if ($start === false || $end === false) {
+            return $this->errorResponse('Ungültiges Datum', 400);
+        }
+        $start = max($start, $now);
+        if ($end !== null && $end <= $start) {
+            return $this->errorResponse('Das Entsperren muss nach dem Sperren liegen.', 400);
+        }
+
+        $hadLock = $page->hasLock();
+        $page->setLock($start, $end, (int) $member->ID);
+        TextCollab::recheck($page);
+        $until = $end ? 'bis ' . date('d.m.Y H:i', $end) : 'bis auf Weiteres';
+        if ($hadLock) {
+            TextPageActivity::log($page, $member, 'lock_changed', ($start > $now + 60 ? 'ab ' . date('d.m.Y H:i', $start) . ', ' : '') . $until);
+        } elseif ($start > $now + 60) {
+            TextPageActivity::log($page, $member, 'lock_scheduled', 'ab ' . date('d.m.Y H:i', $start) . ', ' . $until);
+        } else {
+            TextPageActivity::log($page, $member, 'lock', $until);
+        }
+
+        return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Sperre gespeichert');
+    }
+
+    /** POST /api/v1/text/unlock/$ID — Sperre (laufend oder geplant) aufheben */
+    public function unlock(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member);
+        if ($error) {
+            return $error;
+        }
+        if (!$page->hasLock()) {
+            return $this->successResponse(['page' => $this->formatPage($page, $access)]);
+        }
+        if (!$access->canManageLock($page)) {
+            return $this->errorResponse('Entsperren können nur die Person, die die Seite angelegt hat, und Berechtigte.', 403);
+        }
+        $page->setLock(null, null, (int) $member->ID);
+        TextCollab::recheck($page);
+        TextPageActivity::log($page, $member, 'unlock');
+
+        return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Seite entsperrt');
+    }
+
+    // ── Kommentare ──────────────────────────────────────────────────────
+
+    /** Alle Kommentare einer Seite als Threads (Kommentar + Antworten) */
+    private function commentThreads(TextPage $page, TextAccess $access): array
+    {
+        $all = TextComment::get()->filter('PageID', $page->ID)->toArray();
+        $ids = array_map(fn ($c) => (int) $c->ID, $all);
+        $likeCounts = [];
+        $liked = [];
+        if ($ids) {
+            $rows = DB::prepared_query(
+                'SELECT "CommentID", COUNT(*) AS "Count" FROM "TextCommentLike" WHERE "CommentID" IN (' . DB::placeholders($ids) . ') GROUP BY "CommentID"',
+                $ids
+            );
+            foreach ($rows as $row) {
+                $likeCounts[(int) $row['CommentID']] = (int) $row['Count'];
+            }
+            foreach (TextCommentLike::get()->filter(['CommentID' => $ids, 'MemberID' => $access->member->ID]) as $like) {
+                $liked[(int) $like->CommentID] = true;
+            }
+        }
+        $replies = [];
+        foreach ($all as $comment) {
+            if ($comment->ParentID) {
+                $replies[(int) $comment->ParentID][] = $comment->toApi($access, $likeCounts, $liked);
+            }
+        }
+        $threads = [];
+        foreach ($all as $comment) {
+            if (!$comment->ParentID) {
+                $threads[] = $comment->toApi($access, $likeCounts, $liked, $replies[(int) $comment->ID] ?? []);
+            }
+        }
+        return $threads;
+    }
+
+    /**
+     * Kommentar per ID laden; die Seite muss sichtbar und nicht im Papierkorb sein.
+     * @return array{0: ?TextComment, 1: ?TextPage, 2: ?TextAccess, 3: ?HTTPResponse}
+     */
+    private function loadComment(HTTPRequest $request, Member $member): array
+    {
+        $comment = TextComment::get()->byID((int) $request->param('ID'));
+        $page = $comment ? $comment->Page() : null;
+        $access = $page && $page->exists() ? TextAccess::for($member, (int) $page->OrganizationID) : null;
+        if (!$comment || !$access || !$access->canView($page) || $page->isTrashed()) {
+            return [null, null, null, $this->errorResponse('Kommentar nicht gefunden', 404)];
+        }
+        return [$comment, $page, $access, null];
+    }
+
+    /** GET /api/v1/text/comments/$ID — Kommentare der Seite */
+    public function comments(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member);
+        if ($error) {
+            return $error;
+        }
+        return $this->jsonResponse(['comments' => $this->commentThreads($page, $access)]);
+    }
+
+    /**
+     * POST /api/v1/text/commentStore/$ID {content, quote, prefix, suffix} — neuer
+     * Kommentar an einer Textstelle; mit {content, parentId} eine Antwort.
+     */
+    public function commentStore(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member);
+        if ($error) {
+            return $error;
+        }
+        if (!in_array($page->Type, self::COMMENT_TYPES, true)) {
+            return $this->errorResponse('Diese Seite lässt sich nicht kommentieren.', 400);
+        }
+        $body = $this->getJsonBody();
+        $content = trim((string) ($body['content'] ?? ''));
+        if ($content === '' || mb_strlen($content) > TextComment::MAX_CONTENT) {
+            return $this->errorResponse('Bitte schreib einen Kommentar (höchstens ' . TextComment::MAX_CONTENT . ' Zeichen).', 400);
+        }
+
+        $comment = TextComment::create([
+            'PageID'   => $page->ID,
+            'AuthorID' => $member->ID,
+            'Content'  => $content,
+        ]);
+        $parentID = (int) ($body['parentId'] ?? 0);
+        if ($parentID) {
+            $parent = TextComment::get()->filter(['ID' => $parentID, 'PageID' => $page->ID, 'ParentID' => 0])->first();
+            if (!$parent) {
+                return $this->errorResponse('Kommentar nicht gefunden', 404);
+            }
+            $comment->ParentID = $parent->ID;
+        } else {
+            $quote = trim((string) ($body['quote'] ?? ''));
+            if ($quote === '' || mb_strlen($quote) > TextComment::MAX_QUOTE) {
+                return $this->errorResponse('Bitte markiere eine Textstelle (höchstens ' . TextComment::MAX_QUOTE . ' Zeichen).', 400);
+            }
+            $comment->Quote = $quote;
+            $comment->Prefix = mb_substr((string) ($body['prefix'] ?? ''), -TextComment::CONTEXT_LENGTH);
+            $comment->Suffix = mb_substr((string) ($body['suffix'] ?? ''), 0, TextComment::CONTEXT_LENGTH);
+        }
+        $comment->write();
+
+        return $this->successResponse([
+            'id'       => (int) $comment->ID,
+            'comments' => $this->commentThreads($page, $access),
+        ], 'Kommentar gespeichert');
+    }
+
+    /** POST /api/v1/text/commentUpdate/$ID {content} — eigenen Kommentar ändern */
+    public function commentUpdate(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$comment, $page, $access, $error] = $this->loadComment($request, $member);
+        if ($error) {
+            return $error;
+        }
+        if ((int) $comment->AuthorID !== (int) $member->ID) {
+            return $this->errorResponse('Nur eigene Kommentare lassen sich ändern.', 403);
+        }
+        $content = trim((string) ($this->getJsonBody()['content'] ?? ''));
+        if ($content === '' || mb_strlen($content) > TextComment::MAX_CONTENT) {
+            return $this->errorResponse('Bitte schreib einen Kommentar (höchstens ' . TextComment::MAX_CONTENT . ' Zeichen).', 400);
+        }
+        if ($content !== $comment->Content) {
+            $comment->Content = $content;
+            $comment->EditedAt = date('Y-m-d H:i:s');
+            $comment->write();
+        }
+        return $this->successResponse(['comments' => $this->commentThreads($page, $access)], 'Kommentar gespeichert');
+    }
+
+    /** POST /api/v1/text/commentRemove/$ID — eigenen Kommentar (Admins: jeden) samt Antworten löschen */
+    public function commentRemove(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$comment, $page, $access, $error] = $this->loadComment($request, $member);
+        if ($error) {
+            return $error;
+        }
+        if (!$comment->canModerate($access)) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+        $comment->delete();
+        return $this->successResponse(['comments' => $this->commentThreads($page, $access)], 'Kommentar gelöscht');
+    }
+
+    /** POST /api/v1/text/commentLike/$ID — "Gefällt mir" umschalten */
+    public function commentLike(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$comment, , , $error] = $this->loadComment($request, $member);
+        if ($error) {
+            return $error;
+        }
+        $existing = TextCommentLike::get()->filter(['CommentID' => $comment->ID, 'MemberID' => $member->ID])->first();
+        if ($existing) {
+            $existing->delete();
+        } else {
+            TextCommentLike::create(['CommentID' => $comment->ID, 'MemberID' => $member->ID])->write();
+        }
+        return $this->successResponse([
+            'Liked'     => !$existing,
+            'LikeCount' => (int) TextCommentLike::get()->filter('CommentID', $comment->ID)->count(),
+        ]);
     }
 }

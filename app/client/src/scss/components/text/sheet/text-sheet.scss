@@ -342,6 +342,11 @@ body.theme--dark .sheet-grid_rowhead {
         animation: text-find-flash 3s ease-out;
     }
 
+    // Versionsvorschau: geänderte Zellen
+    &.is-diff-added { background-color: var(--DiffInsert); }
+    &.is-diff-changed { background-color: var(--DiffChange); }
+    &.is-diff-removed { background-color: var(--DiffDelete); }
+
     &.is-selected {
         background-image: linear-gradient(var(--SheetSelectFill), var(--SheetSelectFill));
     }

@@ -28,6 +28,8 @@ class TextAccess
     public readonly bool $isAdmin;
     public readonly bool $canEdit;
     public readonly bool $canManageRoles;
+    /** Sperren fremder Seiten ändern/aufheben ({@see OrgPermissions::TEXT_LOCK}, Admins immer) */
+    public readonly bool $canManageLocks;
 
     /** @var int[] OrgRole-IDs des Mitglieds in dieser Organisation */
     private array $roleIDs = [];
@@ -35,6 +37,8 @@ class TextAccess
     private ?array $restrictions = null;
     /** @var array<int, int>|null pageID => ParentID (alle Seiten der Org, auch im Papierkorb) */
     private ?array $parents = null;
+    /** @var array<int, array{0: ?string, 1: ?string}> pageID => [LockStart, LockEnd] (nur Seiten mit Sperre) */
+    private array $locks = [];
     /** @var array<int, bool> */
     private array $visible = [];
 
@@ -45,6 +49,7 @@ class TextAccess
         $this->isAdmin = $this->isMember && $member->isAdminOfOrg($org);
         $this->canEdit = $this->isMember && $member->hasOrgPermission($org, OrgPermissions::TEXT_EDIT);
         $this->canManageRoles = $this->canEdit || ($this->isMember && $member->hasOrgPermission($org, OrgPermissions::SCRIPT_MANAGE_ROLES));
+        $this->canManageLocks = $this->isAdmin || ($this->isMember && $member->hasOrgPermission($org, OrgPermissions::TEXT_LOCK));
         if ($this->isMember) {
             $this->roleIDs = array_map('intval', $membership->Roles()->column('ID'));
         }
@@ -74,11 +79,14 @@ class TextAccess
         $this->parents = [];
         $this->restrictions = [];
         $rows = DB::prepared_query(
-            'SELECT "ID", "ParentID" FROM "TextPage" WHERE "OrganizationID" = ?',
+            'SELECT "ID", "ParentID", "LockStart", "LockEnd" FROM "TextPage" WHERE "OrganizationID" = ?',
             [$this->org->ID]
         );
         foreach ($rows as $row) {
             $this->parents[(int) $row['ID']] = (int) $row['ParentID'];
+            if ($row['LockStart']) {
+                $this->locks[(int) $row['ID']] = [$row['LockStart'], $row['LockEnd']];
+            }
         }
         $rows = DB::prepared_query(
             'SELECT j."TextPageID", j."OrgRoleID" FROM "TextPage_VisibleForRoles" j
@@ -137,9 +145,49 @@ class TextAccess
         return $this->visible[$id] = $result;
     }
 
-    public function canEditPage(TextPage|int $page): bool
+    /**
+     * Inhalt, Titel usw. der Seite ändern. Eine gesperrte Seite ({@see TextPage::isLocked()})
+     * darf niemand bearbeiten — auch nicht, wer sie entsperren dürfte: erst entsperren.
+     * $ignoreLock für Dinge, die die Sperre nicht betrifft (Unterseiten anlegen,
+     * verschieben, Sichtbarkeit).
+     */
+    public function canEditPage(TextPage|int $page, bool $ignoreLock = false): bool
     {
-        return $this->canEdit && $this->canView($page);
+        if (!$this->canEdit || !$this->canView($page)) {
+            return false;
+        }
+        return $ignoreLock || !$this->isLocked($page);
+    }
+
+    public function isLocked(TextPage|int $page): bool
+    {
+        if ($page instanceof TextPage) {
+            return $page->isLocked();
+        }
+        $this->load();
+        $lock = $this->locks[$page] ?? null;
+        return $lock !== null && TextPage::lockActive($lock[0], $lock[1]);
+    }
+
+    /** Eine neue Sperre setzen: wer bearbeiten darf (die Sperre selbst ignoriert) */
+    public function canLock(TextPage $page): bool
+    {
+        return $this->canEditPage($page, true) || ($this->canManageLocks && $this->canView($page));
+    }
+
+    /**
+     * Eine bestehende (laufende oder geplante) Sperre ändern oder aufheben: der
+     * Ersteller der Seite oder wer TEXT_LOCK hat. Ohne Sperre wie canLock().
+     */
+    public function canManageLock(TextPage $page): bool
+    {
+        if (!$this->canView($page)) {
+            return false;
+        }
+        if (!$page->hasLock()) {
+            return $this->canLock($page);
+        }
+        return $this->canManageLocks || (int) $page->CreatedByID === (int) $this->member->ID;
     }
 
     /**

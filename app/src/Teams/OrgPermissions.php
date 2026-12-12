@@ -52,6 +52,8 @@ class OrgPermissions
     /** Nur noch für die Datenmigration (MigrateScriptsToTextTask) */
     public const LEGACY_SCRIPT_EDIT = 'SCRIPT_EDIT';
     public const SCRIPT_MANAGE_ROLES = 'SCRIPT_MANAGE_ROLES';
+    /** Text-Totem: Sperren fremder Seiten ändern und aufheben (die eigene darf der Ersteller immer) */
+    public const TEXT_LOCK = 'TEXT_LOCK';
 
     public const MARKETING_MANAGE_SIZES = 'MARKETING_MANAGE_SIZES';
     public const MARKETING_MANAGE_ENTRIES = 'MARKETING_MANAGE_ENTRIES';
@@ -130,6 +132,7 @@ class OrgPermissions
             'Texte' => [
                 self::TEXT_EDIT => 'Seiten & Skripte anlegen und bearbeiten',
                 self::SCRIPT_MANAGE_ROLES => 'Skript-Rollen verwalten & zuweisen',
+                self::TEXT_LOCK => 'Gesperrte Seiten entsperren und Sperren ändern',
             ],
             'Marketing' => [
                 self::MARKETING_MANAGE_SIZES => 'Plakat-Größen verwalten',
