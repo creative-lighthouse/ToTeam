@@ -24,8 +24,13 @@
     cursor: pointer;
     opacity: 0.75;
 
-    &:hover {
+    &:hover:not(:disabled) {
         opacity: 1;
+    }
+
+    &:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
     }
 
     &--active {

@@ -80,6 +80,28 @@ class TextCollab
     }
 
     /**
+     * Rechte der offenen Verbindungen sofort nachprüfen lassen (z.B. nach Sperren
+     * oder Entsperren) statt erst bei der nächsten Runde (ACCESS_CHECK_SECONDS).
+     * Zeitgesteuerte Sperren greifen bei der nächsten Runde.
+     */
+    public static function recheck(TextPage $page): void
+    {
+        $internal = trim((string) Environment::getEnv('TEXT_COLLAB_INTERNAL_URL'));
+        $secret = self::secret();
+        if ($internal === '' || !$secret || !self::isEnabled()) {
+            return;
+        }
+        try {
+            (new Client(['timeout' => 3]))->post(rtrim($internal, '/') . '/recheck/' . self::documentName($page), [
+                'headers' => ['X-Collab-Secret' => $secret],
+            ]);
+        } catch (\Throwable $e) {
+            // Nicht erreichbar oder älterer Dienst ohne /recheck: dann greift die regelmäßige Prüfung
+            error_log('TextCollab::recheck: ' . $e->getMessage());
+        }
+    }
+
+    /**
      * Inhalt wurde von ToTeam geändert (Version wiederhergestellt, umgewandelt …):
      * Yjs-Stand verwerfen und Hocuspocus anweisen, das Dokument neu zu laden.
      * Verbundene Browser verbinden sich neu und bekommen den neuen Stand.

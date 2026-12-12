@@ -99,7 +99,7 @@ export const useTextStore = defineStore('text', () => {
   function syncTreeEntry(page) {
     const entry = byId.value.get(page.ID)
     if (entry) {
-      Object.assign(entry, { Title: page.Title, Icon: page.Icon, Type: page.Type, Hash: page.Hash })
+      Object.assign(entry, { Title: page.Title, Icon: page.Icon, Type: page.Type, Hash: page.Hash, Locked: !!page.Lock?.Active })
     }
   }
 
@@ -280,6 +280,51 @@ export const useTextStore = defineStore('text', () => {
     return apiGet(`/text/eventNotebooks/${eventId}`, false)
   }
 
+  // ── Sperre ──────────────────────────────────────────────────────────
+
+  /** Seite sperren: { start?, end? } als ISO-Zeitpunkte (ohne start = sofort) */
+  async function lockPage(id, { start = null, end = null } = {}) {
+    const response = applyPage(await apiPost(`/text/lock/${id}`, { start, end }))
+    if (response.success) syncTreeEntry(response.data.page)
+    return response
+  }
+
+  async function unlockPage(id) {
+    const response = applyPage(await apiPost(`/text/unlock/${id}`, {}))
+    if (response.success) syncTreeEntry(response.data.page)
+    return response
+  }
+
+  /** Sperr-/Rechte-Felder der geöffneten Seite neu laden (Sperre beginnt/endet) */
+  async function refreshPageMeta(hash) {
+    const response = await apiGet(`/text/page?hash=${encodeURIComponent(hash)}`, false)
+    if (response?.page) applyPage({ success: true, data: { page: response.page } })
+    return response
+  }
+
+  // ── Kommentare ──────────────────────────────────────────────────────
+
+  function fetchComments(pageId) {
+    return apiGet(`/text/comments/${pageId}`, false)
+  }
+
+  /** data: { content, quote, prefix, suffix } oder { content, parentId } */
+  function createComment(pageId, data) {
+    return apiPost(`/text/commentStore/${pageId}`, data)
+  }
+
+  function updateComment(commentId, content) {
+    return apiPost(`/text/commentUpdate/${commentId}`, { content })
+  }
+
+  function deleteComment(commentId) {
+    return apiPost(`/text/commentRemove/${commentId}`, {})
+  }
+
+  function likeComment(commentId) {
+    return apiPost(`/text/commentLike/${commentId}`, {})
+  }
+
   // ── Protokolle ──────────────────────────────────────────────────────
 
   function applyPage(response) {
@@ -319,6 +364,14 @@ export const useTextStore = defineStore('text', () => {
   }
 
   return {
+    lockPage,
+    unlockPage,
+    refreshPageMeta,
+    fetchComments,
+    createComment,
+    updateComment,
+    deleteComment,
+    likeComment,
     favorites,
     favoritePages,
     notebooks,

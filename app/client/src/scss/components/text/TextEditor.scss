@@ -273,3 +273,58 @@
     0%, 60% { background: var(--ColorStatusWarning); box-shadow: 0 0 0 3px var(--ColorStatusWarning); }
     100% { background: transparent; box-shadow: none; }
 }
+
+// Kommentierte Stellen (Decorations aus utils/textEditor/comments.js)
+.text-comment-mark {
+    background: var(--BoardYellow);
+    border-bottom: 2px solid var(--BoardYellowBorder);
+    cursor: pointer;
+
+    &.is-active,
+    &.is-draft {
+        background: var(--ColorStatusWarning);
+        color: #222;
+    }
+}
+
+// Kommentieren-Modus: Knopf unter der Markierung
+.text-editor_comment-btn {
+    position: absolute;
+    z-index: 15;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.7rem;
+    border: none;
+    border-radius: 999px;
+    background: var(--ColorPrimary);
+    color: var(--ColorWhite);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+    cursor: pointer;
+}
+
+// Versionsvorschau: Änderungen gegenüber der Version davor (utils/textEditor/versionDiff.js)
+.text-diff-ins {
+    background: var(--DiffInsert);
+    border-radius: 0.15em;
+    text-decoration: none;
+}
+
+.text-diff-del {
+    background: var(--DiffDelete);
+    color: var(--DiffDeleteText);
+    border-radius: 0.15em;
+    text-decoration: line-through;
+    // Gelöschter Text ist nicht Teil des Dokuments: nicht auswählbar/kopierbar
+    user-select: none;
+
+    // Nicht direkt am Wort danach kleben
+    .text-content & {
+        margin-right: 0.15em;
+    }
+}

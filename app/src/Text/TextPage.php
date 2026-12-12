@@ -49,6 +49,9 @@ use SilverStripe\Security\Member;
  * @property ?string $ProtocolDate
  * @property ?string $ProtocolSyncedAt
  * @property ?string $YjsState
+ * @property ?string $LockStart
+ * @property ?string $LockEnd
+ * @property int $LockedByID
  * @property int $AppointmentID
  * @method Appointment Appointment()
  * @method DataList|TextProtocolAttendee[] ProtocolAttendees()
@@ -57,9 +60,12 @@ use SilverStripe\Security\Member;
  * @method Member CreatedBy()
  * @method Member LastEditedBy()
  * @method Member DeletedBy()
+ * @method Member LockedBy()
+ * @method DataList|TextComment[] Comments()
  * @method TextPage TrashRoot()
  * @method DataList|TextPage[] Children()
  * @method DataList|TextPageVersion[] Versions()
+ * @method DataList|TextPageActivity[] Activities()
  * @method DataList|ScriptRole[] ScriptRoles()
  * @method \SilverStripe\ORM\ManyManyList|OrgRole[] VisibleForRoles()
  * @method \SilverStripe\ORM\ManyManyList|OrgEvent[] Events()
@@ -99,6 +105,10 @@ class TextPage extends DataObject
         'ProtocolSyncedAt' => 'Datetime',
         // Echtzeit-Bearbeitung: Yjs-Stand (base64), gepflegt von Hocuspocus (TextCollab)
         'YjsState'         => 'Text',
+        // Sperre: ab LockStart nicht mehr bearbeitbar, bis LockEnd (leer = bis jemand
+        // entsperrt). Ohne LockStart keine Sperre. Siehe isLocked()/lockApi().
+        'LockStart'        => 'Datetime',
+        'LockEnd'          => 'Datetime',
     ];
 
     private static $has_one = [
@@ -107,6 +117,8 @@ class TextPage extends DataObject
         'CreatedBy'    => Member::class,
         'LastEditedBy' => Member::class,
         'DeletedBy'    => Member::class,
+        // Wer die Sperre zuletzt gesetzt hat
+        'LockedBy'     => Member::class,
         'TrashRoot'    => TextPage::class,
         // Protokoll: der Termin, zu dem es gehört (ein Termin kann mehrere Protokolle haben)
         'Appointment'  => Appointment::class,
@@ -115,8 +127,12 @@ class TextPage extends DataObject
     private static $has_many = [
         'Children'    => TextPage::class . '.Parent',
         'Versions'    => TextPageVersion::class,
+        // Verlauf neben den Versionen (Sperren, Termin, Sichtbarkeit …)
+        'Activities'  => TextPageActivity::class . '.Page',
         'ScriptRoles' => ScriptRole::class . '.Page',
         'ProtocolAttendees' => TextProtocolAttendee::class . '.Page',
+        // Kommentare an Textstellen (samt Antworten, die hängen über Parent am Kommentar)
+        'Comments'    => TextComment::class . '.Page',
     ];
 
     private static $many_many = [
@@ -192,6 +208,64 @@ class TextPage extends DataObject
     public function isTrashed(): bool
     {
         return (bool) $this->DeletedAt;
+    }
+
+    // ── Sperre ──────────────────────────────────────────────────────────
+
+    /**
+     * Gesperrt = nicht bearbeitbar (Inhalt, Titel, Icon, Umwandeln, Papierkorb),
+     * z.B. ein fertiges Drehbuch. Zeitgesteuert: die Sperre greift ab LockStart
+     * und endet von selbst mit LockEnd. Kommentieren bleibt möglich.
+     */
+    public static function lockActive(?string $start, ?string $end, ?int $now = null): bool
+    {
+        $now ??= time();
+        return $start !== null && $start !== ''
+            && strtotime($start) <= $now
+            && ($end === null || $end === '' || strtotime($end) > $now);
+    }
+
+    public function isLocked(?int $now = null): bool
+    {
+        return self::lockActive($this->LockStart, $this->LockEnd, $now);
+    }
+
+    /** Ob eine Sperre gilt oder noch kommt (eine abgelaufene zählt nicht) */
+    public function hasLock(?int $now = null): bool
+    {
+        $now ??= time();
+        return (bool) $this->LockStart && (!$this->LockEnd || strtotime($this->LockEnd) > $now);
+    }
+
+    /**
+     * Sperre setzen (Zeitstempel) oder mit null aufheben — direkt in der Datenbank,
+     * damit "Zuletzt bearbeitet" (LastEdited) nicht auf den Zeitpunkt des Sperrens springt.
+     */
+    public function setLock(?int $start, ?int $end, int $byID): void
+    {
+        $this->LockStart = $start !== null ? date('Y-m-d H:i:s', $start) : null;
+        $this->LockEnd = $start !== null && $end !== null ? date('Y-m-d H:i:s', $end) : null;
+        $this->LockedByID = $start !== null ? $byID : (int) $this->LockedByID;
+        DB::prepared_query(
+            'UPDATE "TextPage" SET "LockStart" = ?, "LockEnd" = ?, "LockedByID" = ? WHERE "ID" = ?',
+            [$this->LockStart, $this->LockEnd, (int) $this->LockedByID, (int) $this->ID]
+        );
+    }
+
+    /** Für die Seiten-API: null ohne (gültige) Sperre */
+    public function lockApi(TextAccess $access): ?array
+    {
+        if (!$this->hasLock()) {
+            return null;
+        }
+        $by = $this->LockedBy();
+        return [
+            'Active'    => $this->isLocked(),
+            'Start'     => date('c', strtotime($this->LockStart)),
+            'End'       => $this->LockEnd ? date('c', strtotime($this->LockEnd)) : null,
+            'By'        => $by->exists() ? $by->getDisplayName() : null,
+            'CanManage' => $access->canManageLock($this),
+        ];
     }
 
     /** Vorfahren von der Wurzel bis zur Elternseite */
@@ -411,6 +485,9 @@ class TextPage extends DataObject
     {
         parent::onBeforeDelete();
         $this->pageType()->onPurge($this);
+        foreach ($this->Activities() as $activity) {
+            $activity->delete();
+        }
         foreach ($this->Versions() as $version) {
             $version->delete();
         }
@@ -425,6 +502,10 @@ class TextPage extends DataObject
         }
         foreach (TextPageFavorite::get()->filter('PageID', $this->ID) as $favorite) {
             $favorite->delete();
+        }
+        // Antworten hängen an ihrem Kommentar und gehen mit ihm
+        foreach ($this->Comments()->filter('ParentID', 0) as $comment) {
+            $comment->delete();
         }
         $this->VisibleForRoles()->removeAll();
         $this->Events()->removeAll();
@@ -450,6 +531,7 @@ class TextPage extends DataObject
             'ParentID'   => (int) $this->ParentID,
             'SortOrder'  => (int) $this->SortOrder,
             'Restricted' => $access->isRestricted((int) $this->ID),
+            'Locked'     => $this->isLocked(),
         ];
     }
 }

@@ -112,7 +112,7 @@
         v-else-if="store.currentPage"
         :key="store.currentPage.ID"
         :page="store.currentPage"
-        :initial-mode="newPageId === store.currentPage.ID || route.query.edit === '1' ? 'edit' : 'view'"
+        :initial-mode="newPageId === store.currentPage.ID || route.query.edit === '1' ? 'edit' : storedTextMode()"
         @create-child="(anchor) => createPage(anchor, store.currentPage.ID)"
         @import="id => importModal?.open(id)"
       />
@@ -146,6 +146,7 @@ import TextTrashModal from '@components/text/TextTrashModal.vue'
 import TextImportModal from '@components/text/TextImportModal.vue'
 import TextSearchModal from '@components/text/TextSearchModal.vue'
 import TextHome from '@components/text/TextHome.vue'
+import { storedTextMode } from '@utils/textEditor/textMode'
 
 const route = useRoute()
 const router = useRouter()

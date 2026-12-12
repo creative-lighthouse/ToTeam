@@ -9,6 +9,7 @@ use App\Teams\OrgEvent;
 use App\Teams\OrganizationMembership;
 use App\Text\TextAccess;
 use App\Text\TextPage;
+use App\Text\TextPageActivity;
 use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Control\HTTPResponse;
 use SilverStripe\Security\Member;
@@ -429,7 +430,10 @@ class SkriptApiController extends ApiController
             return $this->errorResponse('Skript oder Titel ist erforderlich', 400);
         }
 
-        $page->Events()->add($event);
+        if (!$page->Events()->byID($event->ID)) {
+            $page->Events()->add($event);
+            TextPageActivity::log($page, $member, 'event_link', $event->Title);
+        }
 
         return $this->successResponse($this->formatEventScripts($event, $member), 'Skript hinzugefügt');
     }
@@ -469,6 +473,7 @@ class SkriptApiController extends ApiController
             }
         }
         $page->Events()->remove($event);
+        TextPageActivity::log($page, $member, 'event_unlink', $event->Title);
 
         return $this->successResponse($this->formatEventScripts($event, $member), 'Skript entfernt');
     }

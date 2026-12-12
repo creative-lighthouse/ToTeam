@@ -35,7 +35,8 @@
       </button>
       <TextPageIcon :icon="page.Icon" :type="page.Type" :size="15" class="text-tree-node_icon" />
       <span class="text-tree-node_title">{{ page.Title }}</span>
-      <LockIcon v-if="page.Restricted" :size="11" class="text-tree-node_lock" aria-label="Eingeschränkt sichtbar" />
+      <EyeOffIcon v-if="page.Restricted" :size="11" class="text-tree-node_lock" aria-label="Eingeschränkt sichtbar" />
+      <LockIcon v-if="page.Locked" :size="11" class="text-tree-node_lock" aria-label="Gesperrt" />
       <span v-if="canEdit" class="text-tree-node_handle" data-drag-handle title="Ziehen zum Verschieben" aria-hidden="true">
         <GripVerticalIcon :size="13" />
       </span>
@@ -70,7 +71,7 @@
 <script setup>
 import { computed, inject } from 'vue'
 import { useRouter } from 'vue-router'
-import { ChevronRightIcon, LockIcon, PlusIcon, GripVerticalIcon } from '@lucide/vue'
+import { ChevronRightIcon, EyeOffIcon, LockIcon, PlusIcon, GripVerticalIcon } from '@lucide/vue'
 import { useTextStore } from '@stores/text'
 import TextPageIcon from '@components/text/TextPageIcon.vue'
 
