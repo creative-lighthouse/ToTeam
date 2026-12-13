@@ -29,7 +29,6 @@
         <AppToggle v-model="prefs.NotifyEvents" label="Termine" field-class="settings-toggle" @update:model-value="savePrefs" />
         <AppToggle v-model="prefs.NotifyAnnouncements" label="Beiträge von Organisationen" field-class="settings-toggle" @update:model-value="savePrefs" />
         <AppToggle v-model="prefs.NotifyMeals" label="Essensvorschläge" field-class="settings-toggle" @update:model-value="savePrefs" />
-        <AppToggle v-model="prefs.NotifyMaps" label="Lagepläne" field-class="settings-toggle" @update:model-value="savePrefs" />
         <AppToggle v-model="prefs.NotifyApplications" label="Organisationen: Bewerbungen &amp; Einladungen" field-class="settings-toggle" @update:model-value="savePrefs" />
         <AppToggle v-model="prefs.NotifyInventory" label="Inventar-Ausleihen" field-class="settings-toggle" @update:model-value="savePrefs" />
         <AppToggle v-model="prefs.NotifyFeedback" label="Kommentare zu Feedback" field-class="settings-toggle" @update:model-value="savePrefs" />
@@ -64,7 +63,6 @@ const prefs = reactive({
   NotifyEvents: true,
   NotifyAnnouncements: true,
   NotifyMeals: true,
-  NotifyMaps: true,
   NotifyApplications: true,
   NotifyInventory: true,
   NotifyFeedback: true,
@@ -149,7 +147,6 @@ async function loadPrefs() {
     prefs.NotifyEvents = data.NotifyEvents
     prefs.NotifyAnnouncements = data.NotifyAnnouncements
     prefs.NotifyMeals = data.NotifyMeals
-    prefs.NotifyMaps = data.NotifyMaps
     prefs.NotifyApplications = data.NotifyApplications
     prefs.NotifyInventory = data.NotifyInventory
     prefs.NotifyFeedback = data.NotifyFeedback

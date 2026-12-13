@@ -67,6 +67,30 @@
         gap: 6px;
     }
 
+    // Event-Kontext: Grundplan oder ein Event, das den Plan benutzt
+    .board-view_context {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 36px;
+        padding: 0 4px 0 12px;
+        border-radius: 999px;
+        background: var(--ColorWhite);
+        box-shadow: var(--BoxShadowMenu);
+        color: var(--ColorDarkGray);
+
+        select {
+            max-width: 220px;
+            padding: 4px 6px;
+            border: 0;
+            background: transparent;
+            color: var(--ColorBlack);
+            font: inherit;
+            font-size: 14px;
+            cursor: pointer;
+        }
+    }
+
     .board-view_message {
         position: absolute;
         inset: 60px 0 0;
@@ -137,6 +161,37 @@
     }
 
     .board-view_drop-hint,
+    .board-view_legacy {
+        position: absolute;
+        z-index: 4;
+        top: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: max-content;
+        max-width: min(560px, calc(100% - 24px));
+        padding: 10px 14px;
+        border-radius: var(--BorderRadiusSmall);
+        background: var(--ColorWhite);
+        box-shadow: var(--BoxShadowLight);
+        font-size: 13px;
+        line-height: 1.4;
+    }
+
+    .board-view_legacy-action {
+        flex-shrink: 0;
+        padding: 6px 10px;
+        border: 0;
+        border-radius: var(--BorderRadiusSmall);
+        background: var(--ColorPrimary);
+        color: var(--ColorWhite);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
     .board-view_notice {
         position: absolute;
         z-index: 4;
@@ -232,5 +287,169 @@
 
     .board-sidebar {
         top: 12px;
+    }
+}
+
+// ── Raum zeichnen (Werkzeug "area") ────────────────────────────────────────
+.section--BoardView {
+    .board-viewport.is-area-tool,
+    .board-viewport.is-area-tool .board-item,
+    .board-viewport.is-geo-tool,
+    .board-viewport.is-geo-tool .board-item {
+        cursor: crosshair;
+    }
+
+    // Passpunkte beim Verorten, im Bildschirmraum (Mitte = der Punkt)
+    .board-geo-point {
+        position: absolute;
+        z-index: 3;
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        margin: -13px 0 0 -13px;
+        padding: 0;
+        border: 2px solid var(--ColorWhite);
+        border-radius: 50%;
+        background: var(--ColorDarkGray);
+        box-shadow: var(--BoxShadowLight);
+        color: var(--ColorWhite);
+        font-size: 12px;
+        font-weight: 700;
+        cursor: move;
+        touch-action: none;
+
+        &.is-active {
+            background: var(--ColorPrimary);
+            outline: 3px solid color-mix(in srgb, var(--ColorPrimary) 35%, transparent);
+        }
+
+        &.is-draft {
+            border-style: dashed;
+            background: var(--ColorStatusWarning);
+        }
+    }
+
+    // Eigener Standort: blauer Punkt mit Genauigkeitskreis
+    .board-geo-position {
+        position: absolute;
+        z-index: 2;
+        width: 0;
+        height: 0;
+        pointer-events: none;
+    }
+
+    .board-geo-position_accuracy {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        background: color-mix(in srgb, #2b7bff 14%, transparent);
+        border: 1px solid color-mix(in srgb, #2b7bff 40%, transparent);
+    }
+
+    .board-geo-position_dot {
+        position: absolute;
+        width: 16px;
+        height: 16px;
+        transform: translate(-50%, -50%);
+        border: 3px solid #fff;
+        border-radius: 50%;
+        background: #2b7bff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    // Gesetzte Eckpunkte und die Linie zum Zeiger, im Bildschirmraum
+    .board-area-draft {
+        position: absolute;
+        z-index: 2;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        pointer-events: none;
+
+        polyline {
+            fill: color-mix(in srgb, var(--ColorPrimary) 12%, transparent);
+            stroke: var(--ColorPrimary);
+            stroke-width: 2;
+            stroke-dasharray: 6 4;
+        }
+
+        circle {
+            fill: var(--ColorWhite);
+            stroke: var(--ColorPrimary);
+            stroke-width: 2;
+
+            &.is-first {
+                fill: var(--ColorPrimary);
+            }
+        }
+    }
+
+    // Hinweis und Knöpfe beim Zeichnen — oben mittig wie die anderen Hinweise
+    .board-area-bar {
+        position: absolute;
+        z-index: 4;
+        top: 16px;
+        left: 50%;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transform: translateX(-50%);
+        padding: 6px 6px 6px 16px;
+        border-radius: 999px;
+        background: var(--ColorWhite);
+        box-shadow: var(--BoxShadowLight);
+        color: var(--ColorBlack);
+        font-size: 14px;
+        white-space: nowrap;
+
+        button {
+            padding: 4px 12px;
+            border: 1px solid var(--ColorLightGray);
+            border-radius: 999px;
+            background: var(--ColorWhite);
+            color: inherit;
+            font: inherit;
+            cursor: pointer;
+
+            &:hover {
+                background: var(--ColorVeryLightGray);
+            }
+
+            &.is-primary {
+                border-color: var(--ColorPrimary);
+                background: var(--ColorPrimary);
+                color: var(--ColorWhite);
+            }
+        }
+    }
+}
+
+// ── Handy: Bedienleisten schmaler, Verorten als Blatt unten ────────────────
+@include media(max-medium) {
+    .section--BoardView {
+        .board-view_context select {
+            max-width: 120px;
+        }
+
+        .board-view_event-edit {
+            padding-inline: 12px;
+            font-size: 13px;
+        }
+
+        .board-geo-indicators {
+            bottom: 132px;
+        }
+    }
+
+    .area_content .section.section--BoardView .board-geo-panel,
+    .area_content .section.section--BoardView.is-embedded .board-geo-panel {
+        top: auto;
+        right: 8px;
+        bottom: 88px;
+        left: 8px;
+        width: auto;
+        max-height: 60dvh;
     }
 }

@@ -14,7 +14,8 @@ use Throwable;
  * Class \App\Maps\UpdateMapTilesJob
  *
  * Lädt die Kartendaten für die Event-Karte herunter: einen Ausschnitt der täglich
- * neu gebauten Protomaps-Weltkarte (OpenStreetMap) als .pmtiles-Datei, dazu die
+ * neu gebauten Protomaps-Weltkarte (OpenStreetMap) als .pmtiles-Datei, eine grobe
+ * Übersicht der ganzen Welt (MapTilesSettings::$overview_max_zoom) und die
  * Schriften und Symbole des Kartenstils. Alles landet in public/tiles/ (siehe
  * MapTilesSettings) und wird vom Webserver direkt ausgeliefert.
  *
@@ -153,7 +154,8 @@ class UpdateMapTilesJob extends AbstractQueuedJob
         }
         $size = (float) $m[1] * (['B' => 1, 'kB' => 1e3, 'MB' => 1e6, 'GB' => 1e9, 'TB' => 1e12][$m[2]]);
         // Die alte Datei bleibt bis zum Schluss liegen, die neue braucht also zusätzlich Platz
-        $needed = (int) ($size * 1.1) + 200 * 1024 * 1024;
+        // (+ 200 MB Reserve, darin auch die weltweite Übersicht mit Zoom ≤ 6)
+        $needed = (int) ($size * 1.1) + 200 * 1024 * 1024 + ($this->overviewMaxZoom() > 6 ? 250 * 1024 * 1024 : 0);
         $free = (int) disk_free_space($settings->getDirectoryPath());
         if ($free < $needed) {
             throw new RuntimeException(sprintf(
@@ -201,6 +203,7 @@ class UpdateMapTilesJob extends AbstractQueuedJob
                 escapeshellarg($this->bbox),
                 $this->maxZoom
             ),
+            ...$this->overviewCommands(),
             'echo "Download abgeschlossen"',
         ]) . "\n";
         file_put_contents(self::workPath('run.sh'), $script);
@@ -275,6 +278,12 @@ class UpdateMapTilesJob extends AbstractQueuedJob
             self::removeDir($old);
         }
         rename(self::partPath(), $settings->getFilePath());
+        if (is_file(self::overviewPartPath()) && filesize(self::overviewPartPath())) {
+            rename(self::overviewPartPath(), $settings->getOverviewFilePath());
+        } elseif (!$this->overviewMaxZoom()) {
+            // Abgeschaltet: alte Übersicht nicht weiter ausliefern
+            self::deleteFile($settings->getOverviewFilePath());
+        }
 
         $settings->TilesBuild = $this->build;
         $settings->TilesBBox = $this->bbox;
@@ -349,9 +358,33 @@ class UpdateMapTilesJob extends AbstractQueuedJob
         return static::config()->get('build_url') . $this->build . '.pmtiles';
     }
 
+    /** Weltweite Übersicht laden (klein, ohne Bereich) — leer, wenn abgeschaltet */
+    private function overviewCommands(): array
+    {
+        if (!$this->overviewMaxZoom()) {
+            return [];
+        }
+        return [
+            'echo "Lade weltweite Übersicht …"',
+            sprintf(
+                '%s extract %s %s --maxzoom=%d',
+                escapeshellarg($this->ensureBinary()),
+                escapeshellarg($this->sourceURL()),
+                escapeshellarg(self::overviewPartPath()),
+                $this->overviewMaxZoom()
+            ),
+        ];
+    }
+
+    private function overviewMaxZoom(): int
+    {
+        return max(0, min(8, (int) MapTilesSettings::config()->get('overview_max_zoom')));
+    }
+
     private function cleanup(): void
     {
         self::deleteFile(self::partPath());
+        self::deleteFile(self::overviewPartPath());
         self::removeDir(self::assetsPath());
         foreach (['run.sh', 'run.log', 'run.exit', 'run.pid'] as $file) {
             self::deleteFile(self::workPath($file));
@@ -378,6 +411,11 @@ class UpdateMapTilesJob extends AbstractQueuedJob
     private static function partPath(): string
     {
         return MapTilesSettings::current()->getDirectoryPath() . DIRECTORY_SEPARATOR . '.download.pmtiles';
+    }
+
+    private static function overviewPartPath(): string
+    {
+        return MapTilesSettings::current()->getDirectoryPath() . DIRECTORY_SEPARATOR . '.download-overview.pmtiles';
     }
 
     private static function assetsPath(): string

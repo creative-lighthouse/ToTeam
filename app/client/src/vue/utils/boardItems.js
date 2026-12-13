@@ -145,6 +145,31 @@ export const BOARD_ITEM_TYPES = [
     radius: false,
     defaults: { width: 220, height: 140, color: 'default', radius: 0, borderWidth: 2, borderStyle: 'solid', alignX: 'center', alignY: 'middle' },
   },
+  // Plan-Elemente (früher Lageplan): Farbe 'layer' = die ihrer Ebene.
+  // Marker zeichnen sich in fester Bildschirmgröße (wie die Griffe); ihr Kasten
+  // ist nur der Anfasser, die Spitze sitzt unten in der Mitte (markerTip()).
+  {
+    key: 'marker',
+    label: 'Marker',
+    hint: 'Punkt auf dem Plan, z.B. Eingang oder Erste Hilfe',
+    group: 'plan',
+    text: false,
+    radius: false,
+    border: false,
+    resize: false,
+    rotate: false,
+    connect: false,
+    defaults: { width: 40, height: 40, color: 'layer', radius: 0, borderWidth: 0, borderStyle: 'solid', alignX: 'center', alignY: 'middle' },
+  },
+  {
+    key: 'area',
+    label: 'Raum',
+    hint: 'Raum als Fläche — Eckpunkte auf den Plan klicken',
+    group: 'plan',
+    text: true,
+    radius: false,
+    defaults: { width: 200, height: 160, color: 'layer', radius: 0, borderWidth: 2, borderStyle: 'solid', alignX: 'center', alignY: 'middle' },
+  },
   {
     key: 'image',
     label: 'Bild',
@@ -168,6 +193,104 @@ export function supportsRadius(item) {
 
 export function supportsText(item) {
   return boardType(item?.type).text
+}
+
+/** Fähigkeiten eines Typs (Standard: alles erlaubt) */
+export function supports(item, capability) {
+  return boardType(item?.type)[capability] !== false
+}
+
+/** Farbe 'layer' bei Plan-Elementen: die Farbe ihrer Ebene */
+export const LAYER_COLOR = 'layer'
+
+export function isPlanItem(item) {
+  return boardType(item?.type).group === 'plan'
+}
+
+/** Tatsächliche Farbe eines Elements — 'layer' aufgelöst über die Ebenenfarbe */
+export function resolvedColor(item, layerColor) {
+  return item.color === LAYER_COLOR ? (layerColor || 'blue') : item.color
+}
+
+/** Spitze eines Markers in Weltkoordinaten: unten in der Mitte seines Kastens */
+export function markerTip(item) {
+  return { x: item.x + item.width / 2, y: item.y + item.height }
+}
+
+const DEFAULT_AREA_POINTS = [[0, 0], [1, 0], [1, 1], [0, 1]]
+
+/** Eckpunkte einer Fläche als Anteile ihres Kastens (0…1), mindestens drei */
+export function normalizePoints(raw) {
+  const points = (Array.isArray(raw) ? raw : [])
+    .filter(point => Array.isArray(point) && Number.isFinite(Number(point[0])) && Number.isFinite(Number(point[1])))
+    .map(point => [Math.max(0, Math.min(1, Number(point[0]))), Math.max(0, Math.min(1, Number(point[1])))])
+  return points.length >= 3 ? points.slice(0, 200) : DEFAULT_AREA_POINTS.map(point => [...point])
+}
+
+/** Eckpunkte einer Fläche in Weltkoordinaten (folgen der Drehung) */
+export function areaWorldPoints(item) {
+  const centerX = item.x + item.width / 2
+  const centerY = item.y + item.height / 2
+  return item.points.map(([px, py]) => {
+    const local = rotateVector((px - 0.5) * item.width, (py - 0.5) * item.height, item.rotation || 0)
+    return { x: centerX + local.x, y: centerY + local.y }
+  })
+}
+
+/**
+ * Kasten und Anteile neu aus Eckpunkten im Eigensystem der Fläche (Pixel ab
+ * ihrer linken oberen Ecke, ungedreht). Der Kasten umschließt die Punkte genau;
+ * seine Lage im Raum folgt der Drehung. Zu schmale Flächen werden mittig auf
+ * die Mindestgröße gebracht.
+ */
+export function fitAreaToLocalPoints(item, localPoints) {
+  const xs = localPoints.map(point => point.x)
+  const ys = localPoints.map(point => point.y)
+  let minX = Math.min(...xs)
+  let maxX = Math.max(...xs)
+  let minY = Math.min(...ys)
+  let maxY = Math.max(...ys)
+  if (maxX - minX < MIN_SIZE) {
+    const mid = (minX + maxX) / 2
+    minX = mid - MIN_SIZE / 2
+    maxX = mid + MIN_SIZE / 2
+  }
+  if (maxY - minY < MIN_SIZE) {
+    const mid = (minY + maxY) / 2
+    minY = mid - MIN_SIZE / 2
+    maxY = mid + MIN_SIZE / 2
+  }
+  const width = Math.min(MAX_SIZE, maxX - minX)
+  const height = Math.min(MAX_SIZE, maxY - minY)
+  // Neuer Mittelpunkt: Verschiebung im Eigensystem in die Welt drehen
+  const shift = rotateVector((minX + maxX) / 2 - item.width / 2, (minY + maxY) / 2 - item.height / 2, item.rotation || 0)
+  const centerX = item.x + item.width / 2 + shift.x
+  const centerY = item.y + item.height / 2 + shift.y
+  item.points = localPoints.map(point => [
+    Math.max(0, Math.min(1, (point.x - minX) / width)),
+    Math.max(0, Math.min(1, (point.y - minY) / height)),
+  ])
+  item.width = width
+  item.height = height
+  item.x = centerX - width / 2
+  item.y = centerY - height / 2
+}
+
+/** Neue Fläche aus Eckpunkten in Weltkoordinaten (ungedreht) */
+export function createAreaItem(worldPoints) {
+  const xs = worldPoints.map(point => point.x)
+  const ys = worldPoints.map(point => point.y)
+  const item = {
+    ...createItem('area', 0, 0),
+    x: Math.min(...xs),
+    y: Math.min(...ys),
+    width: Math.max(...xs) - Math.min(...xs),
+    height: Math.max(...ys) - Math.min(...ys),
+    description: '',
+    points: [],
+  }
+  fitAreaToLocalPoints(item, worldPoints.map(point => ({ x: point.x - item.x, y: point.y - item.y })))
+  return item
 }
 
 // Größte Kante eines neu eingefügten Bilds in Weltpixeln
@@ -284,6 +407,8 @@ export function createItem(typeKey, x, y) {
     alignY,
     rotation: 0,
     borderColor: 'auto',
+    ...(type.key === 'marker' ? { markerText: '', description: '', roomId: null } : {}),
+    ...(type.key === 'area' ? { description: '', points: DEFAULT_AREA_POINTS.map(point => [...point]) } : {}),
   }
 }
 
@@ -299,7 +424,9 @@ export function normalizeItem(raw) {
     y: Number(raw?.y) || 0,
     width: clampSize(Number(raw?.width) || defaults.width),
     height: clampSize(Number(raw?.height) || defaults.height),
-    color: BOARD_COLORS.some(entry => entry.key === raw?.color) ? raw.color : defaults.color,
+    color: BOARD_COLORS.some(entry => entry.key === raw?.color) || (type.group === 'plan' && raw?.color === LAYER_COLOR)
+      ? raw.color
+      : defaults.color,
     radius: clampRadius(raw?.radius ?? defaults.radius),
     borderWidth: clampBorderWidth(raw?.borderWidth ?? defaults.borderWidth),
     borderStyle: BORDER_STYLES.some(entry => entry.key === raw?.borderStyle) ? raw.borderStyle : defaults.borderStyle,
@@ -307,7 +434,13 @@ export function normalizeItem(raw) {
     alignY: ALIGN_Y.some(entry => entry.key === raw?.alignY) ? raw.alignY : defaults.alignY,
     rotation: normalizeAngle(raw?.rotation ?? 0),
     borderColor: BORDER_COLORS.some(entry => entry.key === raw?.borderColor) ? raw.borderColor : 'auto',
+    // Ebene (utils/boardLayers.js) — unbekannte setzt assignLayers() auf die unterste
+    layerId: raw?.layerId ? String(raw.layerId) : null,
     ...(type.key === 'image' ? { imageId: Number(raw?.imageId) || null, crop: normalizeCrop(raw?.crop) } : {}),
+    ...(type.key === 'marker'
+      ? { markerText: String(raw?.markerText ?? '').slice(0, 4), description: String(raw?.description ?? ''), roomId: Number(raw?.roomId) || null }
+      : {}),
+    ...(type.key === 'area' ? { description: String(raw?.description ?? ''), points: normalizePoints(raw?.points) } : {}),
   }
 }
 
@@ -389,6 +522,15 @@ export function shapeGeometry(item) {
       dash,
       attrs: { cx: width / 2, cy: height / 2, rx: (width - stroke) / 2, ry: (height - stroke) / 2 },
     }
+  }
+
+  if (item.type === 'area' && Array.isArray(item.points)) {
+    const innerWidth = width - stroke
+    const innerHeight = height - stroke
+    const d = item.points
+      .map(([px, py], index) => `${index ? 'L' : 'M'} ${(inset + px * innerWidth).toFixed(1)} ${(inset + py * innerHeight).toFixed(1)}`)
+      .join(' ')
+    return { kind: 'path', stroke, dash, attrs: { d: `${d} Z` } }
   }
 
   if (UNIT_PATHS[item.type]) {

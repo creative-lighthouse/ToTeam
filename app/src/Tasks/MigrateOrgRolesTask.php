@@ -73,7 +73,6 @@ class MigrateOrgRolesTask extends BuildTask
                 OrgPermissions::CALENDAR_DELETE,
                 OrgPermissions::FOOD_MANAGE_MEALS,
                 OrgPermissions::LINKS_MANAGE,
-                OrgPermissions::TEXT_SITEPLANS_EDIT,
                 OrgPermissions::TEXT_BOARDS_EDIT,
                 OrgPermissions::TEXT_SEATING_EDIT,
                 OrgPermissions::ROOMS_CREATE,

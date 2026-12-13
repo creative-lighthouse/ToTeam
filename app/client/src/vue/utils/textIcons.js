@@ -74,8 +74,7 @@ export const PAGE_TYPES = [
   { key: 'sheet', label: 'Tabelle', icon: 'sheet' },
   // Nur auf oberster Ebene (enthält Seiten, steht in eigenem Abschnitt)
   { key: 'notebook', label: 'Notizbuch', icon: 'book-open' },
-  // Pläne (Inhalt in einer Map, eingebetteter Editor)
-  { key: 'siteplan', label: 'Lageplan', icon: 'map' },
+  // Pläne (Inhalt in einer Map, eingebetteter Editor); Lagepläne sind Boards
   { key: 'board', label: 'Board', icon: 'presentation' },
   { key: 'seating', label: 'Sitzplan', icon: 'armchair' },
 ]

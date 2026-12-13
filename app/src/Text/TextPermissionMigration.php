@@ -25,7 +25,6 @@ class TextPermissionMigration
     ];
 
     public const LEGACY_MAPS_CODES = [
-        OrgPermissions::TEXT_SITEPLANS_EDIT,
         OrgPermissions::TEXT_BOARDS_EDIT,
         OrgPermissions::TEXT_SEATING_EDIT,
     ];

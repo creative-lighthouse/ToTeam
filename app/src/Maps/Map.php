@@ -10,7 +10,6 @@ use SilverStripe\ORM\DataObject;
 use SilverStripe\Security\Member;
 use SilverStripe\Security\Permission;
 use SilverStripe\Security\PermissionProvider;
-use App\Notifications\PushNotificationService;
 use App\Tickets\TicketShow;
 use App\Text\TextPage;
 use App\Text\TextPlanPages;
@@ -66,6 +65,7 @@ class Map extends DataObject implements PermissionProvider
     private static $has_one = [
         "Parent" => Organization::class,
         "Author" => Member::class,
+        // Nur noch Altdaten für SitePlanBoardMigration (wie die Coordinates*-Felder und MapLayers)
         "BackgroundImage" => Image::class,
         // Gesetzt bei Lageplänen eines Events (OrgEvent.SitePlans): sie erscheinen nicht
         // in der allgemeinen Übersicht, und wer das Event verwalten darf, darf sie bearbeiten
@@ -78,24 +78,28 @@ class Map extends DataObject implements PermissionProvider
         "BoardImages" => BoardImage::class,
         // Vorstellungen, die auf diesem Sitzplan gebucht werden
         "TicketShows" => TicketShow::class . '.SeatingPlan',
+        // Index der Raum-Flächen eines Boards (für Foto-Markierungen), MapPOI::syncBoardAreas()
+        "BoardAreas" => MapPOI::class . '.Board',
     ];
 
     // Ebenen (und über sie die Marker und Räume) gehören zum Plan — früher blieben sie
     // beim Löschen verwaist zurück. Board-Bilder löschen dabei auch ihre Datei bei Bunny.
+    // Events, die diesen Plan mitbenutzen (OrgEvent.Plans) — siehe Event-Kontext im Board
+    private static $belongs_many_many = [
+        "LinkedEvents" => OrgEvent::class . '.Plans',
+    ];
+
     private static $cascade_deletes = [
         "MapLayers",
         "BoardImages",
+        "BoardAreas",
     ];
 
     private static $defaults = [
         "Active" => true,
-        "Type" => "map",
+        // Neue Pläne sind Boards (Lagepläne sind darin aufgegangen)
+        "Type" => "board",
         "BoardContent" => "[]",
-    ];
-
-    private static $owns = [
-        "MapLayers",
-        'BackgroundImage',
     ];
 
     private static $field_labels = [
@@ -117,19 +121,20 @@ class Map extends DataObject implements PermissionProvider
     ];
 
     private static $summary_fields = [
-        "BackgroundImage.CMSThumbnail" => "Hintergrundbild",
         "Title" => "Titel",
         "Active.Nice" => "Aktiv",
     ];
 
-    /** Typen: Lageplan (Marker auf Ebenen), Whiteboard, Sitzplan eines Events */
-    public const TYPE_MAP = 'map';
+    /**
+     * Typen: Board (auch Lagepläne) und Sitzplan. Alte Lagepläne hatten 'map' (oder
+     * keinen Typ) — sie wandelt SitePlanBoardMigration in Boards um.
+     */
     public const TYPE_BOARD = 'board';
     public const TYPE_SEATING = 'seating';
 
     private static $table_name = 'Map';
-    private static $singular_name = "Lageplan";
-    private static $plural_name = "Lagepläne";
+    private static $singular_name = "Plan";
+    private static $plural_name = "Pläne";
 
     public function getCMSFields()
     {
@@ -148,22 +153,10 @@ class Map extends DataObject implements PermissionProvider
         return $this->Type === self::TYPE_SEATING;
     }
 
-    /** Klassischer Lageplan mit Ebenen und Markern (alles, was weder Board noch Sitzplan ist) */
-    public function isSitePlan(): bool
-    {
-        return !$this->isBoard() && !$this->isSeating();
-    }
-
-    /** Typ für die API: 'map' | 'board' | 'seating' */
-    public function apiType(): string
-    {
-        return $this->isSitePlan() ? self::TYPE_MAP : $this->Type;
-    }
-
     public function getLink()
     {
         $page = $this->textPage();
-        return $page ? '/app/text/' . $page->Hash : '/maps/view/' . $this->ID;
+        return $page ? '/app/text/' . $page->Hash : null;
     }
 
     /**
@@ -177,11 +170,6 @@ class Map extends DataObject implements PermissionProvider
         $changedFields = $this->getChangedFields(false, 1);
         $isNew = isset($changedFields['ID']) && empty($changedFields['ID']['before']);
 
-        // Lagepläne eines Events sind interne Planung — kein Hinweis an alle Mitglieder
-        if ($isNew && !$this->EventID && $this->isSitePlan()) {
-            PushNotificationService::notifyNewMap($this);
-        }
-
         // Jeder Plan ist eine Seite im Text-Totem (TextPlanPages)
         if (!TextPlanPages::$suspended) {
             if ($isNew) {
@@ -192,122 +180,6 @@ class Map extends DataObject implements PermissionProvider
         }
     }
 
-    /**
-     * Eckpunkte als [lat, lng]-Paare (UL, UR, LL) des Koordinatensystems, in dem die
-     * Marker gespeichert sind — wie im Frontend (js/maprenderer.js): die vier
-     * Eckkoordinaten, sonst ein künstliches System um (0,0) aus dem Seitenverhältnis
-     * des Hintergrundbilds (generateSyntheticCoordinates()). Null, wenn weder noch.
-     *
-     * @param array<string, ?string>|null $corners UL/UR/LL/LR als "lat,lng" (null = die gespeicherten)
-     * @return array{0: float[], 1: float[], 2: float[]}|null
-     */
-    public function coordinateFrame(?array $corners = null): ?array
-    {
-        $corners ??= [
-            'UL' => $this->CoordinatesUpperLeft,
-            'UR' => $this->CoordinatesUpperRight,
-            'LL' => $this->CoordinatesLowerLeft,
-            'LR' => $this->CoordinatesLowerRight,
-        ];
-        $parsed = array_map([self::class, 'parseCoordinates'], $corners);
-        if (!in_array(null, $parsed, true)) {
-            return [$parsed['UL'], $parsed['UR'], $parsed['LL']];
-        }
-
-        $image = $this->BackgroundImage();
-        if (!$image || !$image->exists() || !$image->getWidth() || !$image->getHeight()) {
-            return null;
-        }
-        $halfW = 0.5;
-        $halfH = $halfW / ($image->getWidth() / $image->getHeight());
-        return [[$halfH, -$halfW], [$halfH, $halfW], [-$halfH, -$halfW]];
-    }
-
-    /** "lat,lng" → [lat, lng] oder null */
-    public static function parseCoordinates(?string $value): ?array
-    {
-        if (!$value || !preg_match('/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/', $value, $m)) {
-            return null;
-        }
-        return [(float) $m[1], (float) $m[2]];
-    }
-
-    /**
-     * Neue Eckkoordinaten setzen und alle Positionen auf dem Plan (Marker der Ebenen,
-     * platzierte Objekte eines Events) so umrechnen, dass sie an derselben Stelle im
-     * Bild bleiben. Leere Ecken = zurück zum künstlichen System aus dem Bild.
-     *
-     * @param array<string, ?string> $corners UL/UR/LL/LR als "lat,lng" oder leer
-     */
-    public function changeCorners(array $corners): void
-    {
-        $old = $this->coordinateFrame();
-        $new = $this->coordinateFrame($corners);
-
-        $this->CoordinatesUpperLeft = $corners['UL'] ?: null;
-        $this->CoordinatesUpperRight = $corners['UR'] ?: null;
-        $this->CoordinatesLowerLeft = $corners['LL'] ?: null;
-        $this->CoordinatesLowerRight = $corners['LR'] ?: null;
-        $this->write();
-
-        if (!$old || !$new || $old === $new) {
-            return;
-        }
-        $records = [
-            ...MapPOI::get()->filter('ParentID', $this->MapLayers()->column('ID') ?: [0])->toArray(),
-            ...OrgEventItemPlacement::get()->filter('MapID', $this->ID)->toArray(),
-        ];
-        foreach ($records as $record) {
-            // Flächen: alle Eckpunkte umrechnen (der Mittelpunkt ergibt sich daraus neu)
-            if ($record instanceof MapPOI && $record->Type === 'area') {
-                $moved = array_filter(array_map(fn (array $p) => self::transformPoint($p, $old, $new), $record->getShapePoints()));
-                if ($moved) {
-                    $record->setShapePoints($moved);
-                    $record->write();
-                }
-                continue;
-            }
-            $point = self::parseCoordinates($record->Coordinates);
-            if (!$point) {
-                continue;
-            }
-            $moved = self::transformPoint($point, $old, $new);
-            if ($moved) {
-                $record->Coordinates = $moved[0] . ',' . $moved[1];
-                $record->write();
-            }
-        }
-    }
-
-    /**
-     * Punkt von einem Eck-System ins andere: Lage im Bild (u, v) aus P = UL + u·(UR−UL) + v·(LL−UL)
-     * bestimmen (wie geoToCanvas() im Frontend) und mit den neuen Ecken zurückrechnen.
-     */
-    private static function transformPoint(array $point, array $from, array $to): ?array
-    {
-        [$ul, $ur, $ll] = $from;
-        // Achsen in [lat, lng]: Oberkante (UL→UR) und linke Kante (UL→LL)
-        $top = [$ur[0] - $ul[0], $ur[1] - $ul[1]];
-        $left = [$ll[0] - $ul[0], $ll[1] - $ul[1]];
-        $vec = [$point[0] - $ul[0], $point[1] - $ul[1]];
-        $det = $top[1] * $left[0] - $top[0] * $left[1];
-        if (abs($det) < 1e-12) {
-            return null;
-        }
-        $u = ($vec[1] * $left[0] - $vec[0] * $left[1]) / $det;
-        $v = ($top[1] * $vec[0] - $top[0] * $vec[1]) / $det;
-
-        [$nul, $nur, $nll] = $to;
-        return [
-            $nul[0] + $u * ($nur[0] - $nul[0]) + $v * ($nll[0] - $nul[0]),
-            $nul[1] + $u * ($nur[1] - $nul[1]) + $v * ($nll[1] - $nul[1]),
-        ];
-    }
-
-    /**
-     * Objekte eines Events, die auf diesem Plan standen, gelten danach als nicht
-     * platziert — ihre Notizen (z.B. DMX-Adressen) bleiben erhalten
-     */
     /** Die Seite im Text-Totem, über die der Plan erreichbar ist */
     public function textPage(): ?TextPage
     {
@@ -346,63 +218,6 @@ class Map extends DataObject implements PermissionProvider
                 $placement->write();
             }
         }
-    }
-
-    /**
-     * Kopiert den Plan samt Ebenen und Markern als eigenen Lageplan eines Events.
-     * Hintergrund- und Ebenenbilder werden nicht dupliziert, sondern mitbenutzt
-     * (Uploads ersetzen nur die Verknüpfung, sie löschen keine Dateien).
-     */
-    public function copyForEvent(OrgEvent $event, string $title, int $authorID): Map
-    {
-        $copy = Map::create([
-            'Title'                 => $title,
-            'ShortText'             => $this->ShortText,
-            'CoordinatesUpperLeft'  => $this->CoordinatesUpperLeft,
-            'CoordinatesUpperRight' => $this->CoordinatesUpperRight,
-            'CoordinatesLowerLeft'  => $this->CoordinatesLowerLeft,
-            'CoordinatesLowerRight' => $this->CoordinatesLowerRight,
-            'Active'                => true,
-            'ParentID'              => $event->OrganizationID,
-            'EventID'               => $event->ID,
-            'AuthorID'              => $authorID,
-            'BackgroundImageID'     => $this->BackgroundImageID,
-        ]);
-        $copy->write();
-
-        foreach ($this->MapLayers() as $layer) {
-            $layerCopy = MapLayer::create([
-                'Title'       => $layer->Title,
-                'Description' => $layer->Description,
-                'Active'      => $layer->Active,
-                'LayerColor'  => $layer->LayerColor,
-                'SortOrder'   => $layer->SortOrder,
-                'ImageID'     => $layer->ImageID,
-                'ParentID'    => $copy->ID,
-            ]);
-            $layerCopy->write();
-            // Räume gehören zur Organisation — beim Kopieren in eine andere werden
-            // Raummarker zu normalen Markern
-            $keepRooms = (int) $this->ParentID === (int) $event->OrganizationID;
-            foreach ($layer->POIs() as $poi) {
-                $isRoom = $poi->Type === 'room' && $keepRooms;
-                // Flächen (Räume eines Events) werden neue, eigene Flächen des neuen Events —
-                // Fotos des alten Events bleiben an den alten
-                $isArea = $poi->Type === 'area';
-                MapPOI::create([
-                    'Title'       => $poi->Title,
-                    'MarkerText'  => $poi->getField('MarkerText'),
-                    'Description' => $poi->Description,
-                    'Active'      => $poi->Active,
-                    'Coordinates' => $poi->Coordinates,
-                    'Type'        => $isArea ? 'area' : ($isRoom ? 'room' : 'marker'),
-                    'Shape'       => $isArea ? $poi->Shape : null,
-                    'RoomID'      => $isRoom ? $poi->RoomID : 0,
-                    'ParentID'    => $layerCopy->ID,
-                ])->write();
-            }
-        }
-        return $copy;
     }
 
     public function providePermissions()

@@ -1,5 +1,5 @@
 <template>
-  <article class="text-page" :class="[`text-page--${page.Type}`, { 'text-page--plan': isPlan, 'text-page--no-head': !showHead, 'text-page--with-panel': commentCtx.visible || versions.open }]">
+  <article class="text-page" :class="[`text-page--${page.Type}`, { 'text-page--plan': isPlan, 'text-page--no-head': !showHead, 'text-page--with-panel': commentCtx.visible || versions.open || layersOpen }]">
     <!-- Kopfzeile: bleibt beim Scrollen oben stehen -->
     <header class="text-page_bar no-print">
       <nav class="text-page_breadcrumbs" aria-label="Pfad">
@@ -73,6 +73,17 @@
           {{ page.Lock.Active ? 'Gesperrt' : `Sperre ab ${formatShort(page.Lock.Start)}` }}
         </button>
         <TextPresence :users="collab.users.value" />
+        <!-- Ebenen eines Boards (Board.vue meldet sich über textPlanPanel an) -->
+        <button
+          v-if="planPanel.layers"
+          type="button"
+          class="text-page_bar-btn"
+          :class="{ 'is-active': layersOpen }"
+          :aria-pressed="layersOpen"
+          :title="layersOpen ? 'Ebenen ausblenden' : 'Ebenen anzeigen'"
+          :aria-label="layersOpen ? 'Ebenen ausblenden' : 'Ebenen anzeigen'"
+          @click="toggleLayers"
+        ><LayersIcon :size="17" /></button>
         <button
           v-if="page.CanComment"
           type="button"
@@ -274,6 +285,14 @@
     </Transition>
 
     <Transition name="text-side-panel-slide">
+      <TextBoardLayersPanel
+        v-if="layersOpen"
+        :controller="planPanel.layers"
+        @close="toggleLayers"
+      />
+    </Transition>
+
+    <Transition name="text-side-panel-slide">
       <TextCommentsPanel
         v-if="commentCtx.visible"
         :page="page"
@@ -291,9 +310,9 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, provide, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, shallowReactive, computed, provide, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
-import { ArchiveIcon, StarIcon, HistoryIcon, LockIcon, ClockIcon, EyeOffIcon, MessageSquareIcon, MessageSquarePlusIcon, EyeIcon, PencilIcon, CrosshairIcon, GraduationCapIcon, UsersIcon, DownloadIcon, UploadIcon, FileTextIcon, FileDownIcon, FileJsonIcon, SheetIcon, FileCodeIcon } from '@lucide/vue'
+import { ArchiveIcon, LayersIcon, StarIcon, HistoryIcon, LockIcon, ClockIcon, EyeOffIcon, MessageSquareIcon, MessageSquarePlusIcon, EyeIcon, PencilIcon, CrosshairIcon, GraduationCapIcon, UsersIcon, DownloadIcon, UploadIcon, FileTextIcon, FileDownIcon, FileJsonIcon, SheetIcon, FileCodeIcon } from '@lucide/vue'
 import { apiDownload } from '@utils/api'
 import ContextMenu from '@components/ui/ContextMenu.vue'
 import { useTextStore } from '@stores/text'
@@ -313,6 +332,7 @@ import { rememberTextMode } from '@utils/textEditor/textMode'
 import { useMediaQuery } from '@utils/useMediaQuery'
 import { toast } from '@utils/toast'
 import TextVersionsPanel from '@components/text/TextVersionsPanel.vue'
+import TextBoardLayersPanel from '@components/text/TextBoardLayersPanel.vue'
 import TextVersionPreview from '@components/text/TextVersionPreview.vue'
 import TextDocumentPage from '@components/text/types/TextDocumentPage.vue'
 import TextScriptPage from '@components/text/types/TextScriptPage.vue'
@@ -335,11 +355,10 @@ const TYPE_COMPONENTS = {
   sheet: TextSheetPage,
   notebook: TextNotebookPage,
   // Pläne: der eingebettete Editor des Plans (Inhalt in einer Map)
-  siteplan: TextPlanPage,
   board: TextPlanPage,
   seating: TextPlanPage,
 }
-const PLAN_TYPES = ['siteplan', 'board', 'seating']
+const PLAN_TYPES = ['board', 'seating']
 
 const store = useTextStore()
 const pageHeaderStore = usePageHeaderStore()
@@ -401,6 +420,7 @@ watch(() => versions.highlight, value => {
 
 async function openVersions() {
   await autosave.flush()
+  setLayersShown(false)
   // In der Vorschau wird nichts bearbeitet
   if (mode.value === 'edit' || mode.value === 'comment') mode.value = 'view'
   versions.open = true
@@ -589,6 +609,7 @@ const commentCount = computed(() => (commentsLoaded.value ? commentCtx.list.leng
 function toggleComments() {
   const show = !commentCtx.visible
   if (versions.open) closeVersions()
+  if (show) setLayersShown(false)
   commentsShown.value = show
   try {
     localStorage.setItem(COMMENTS_KEY, show ? '1' : '0')
@@ -732,6 +753,38 @@ const saveState = computed(() => {
 
 // Speicherstand eingebetteter Pläne (Board, Sitzplan): { state: idle|pending|saving|error, error }
 const planSave = ref(null)
+
+// Ebenen-Panel eines Boards: Board.vue setzt `layers` auf seine Schnittstelle, solange
+// es angezeigt wird. Teilt sich den Platz rechts mit Kommentaren und Versionen.
+const LAYERS_KEY = 'toteam_board_layers_panel'
+const planPanel = shallowReactive({ layers: null })
+provide('textPlanPanel', planPanel)
+const layersShown = ref((() => {
+  try {
+    return localStorage.getItem(LAYERS_KEY) === '1'
+  } catch {
+    return false
+  }
+})())
+const layersOpen = computed(() => layersShown.value && !!planPanel.layers && !commentCtx.visible && !versions.open)
+
+function setLayersShown(show) {
+  layersShown.value = show
+  try {
+    localStorage.setItem(LAYERS_KEY, show ? '1' : '0')
+  } catch {
+    // egal
+  }
+}
+
+function toggleLayers() {
+  const show = !layersOpen.value
+  if (show) {
+    if (versions.open) closeVersions()
+    if (commentCtx.visible) toggleComments()
+  }
+  setLayersShown(show)
+}
 
 /**
  * Einheitliche Speicher-Pille unten links (TextSaveStatus): "Live", wenn der Inhalt

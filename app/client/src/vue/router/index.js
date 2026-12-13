@@ -16,7 +16,6 @@ import TicketBooking from '@views/TicketBooking.vue'
 import TicketPublic from '@views/TicketPublic.vue'
 import TicketAdmin from '@views/TicketAdmin.vue'
 import TicketCheckIn from '@views/TicketCheckIn.vue'
-import MapLayerEdit from '@views/MapLayerEdit.vue'
 import PlanRedirect from '@views/PlanRedirect.vue'
 import Links from '@views/Links.vue'
 import Organizations from '@views/Organizations.vue'
@@ -153,12 +152,7 @@ const routes = [
   // leiten auf die Seite des Plans um (Namen bleiben, damit Links per Name weiter gehen)
   { path: '/map', name: 'Map', redirect: '/text' },
   { path: '/map/new', redirect: '/text' },
-  {
-    path: '/map/:mapId/layer/:layerId/edit',
-    name: 'MapLayerEdit',
-    component: MapLayerEdit,
-    meta: { requiresAuth: true }
-  },
+  { path: '/map/:mapId/layer/:layerId/edit', redirect: to => `/map/${to.params.mapId}` },
   { path: '/map/:id', name: 'MapDetail', component: PlanRedirect, meta: { requiresAuth: true, remountOnParams: true } },
   { path: '/board/:id', name: 'Board', component: PlanRedirect, meta: { requiresAuth: true, remountOnParams: true } },
   { path: '/seating/:id', name: 'SeatingPlan', component: PlanRedirect, meta: { requiresAuth: true, remountOnParams: true } },

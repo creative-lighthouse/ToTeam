@@ -394,8 +394,13 @@ class PhotosApiController extends ApiController
     /** Raum als Fläche: Titel plus Lageplan und Event, zu dem er gehört */
     private function formatArea(MapPOI $area): array
     {
-        $layer = $area->Parent();
-        $map = $layer && $layer->exists() ? $layer->Parent() : null;
+        // Fläche eines Boards (Index-Zeile) oder eines alten Lageplans (über die Ebene)
+        if ($area->BoardID) {
+            $map = $area->Board();
+        } else {
+            $layer = $area->Parent();
+            $map = $layer && $layer->exists() ? $layer->Parent() : null;
+        }
         return [
             'ID'      => $area->ID,
             'Title'   => $area->Title,
@@ -406,14 +411,15 @@ class PhotosApiController extends ApiController
     }
 
     /**
-     * Räume als Fläche auf den Lageplänen der angegebenen Events
+     * Räume als Fläche auf den Boards der angegebenen Events (Index-Zeilen, MapPOI::syncBoardAreas())
      * @param int[] $eventIDs
      */
     private function eventAreas(array $eventIDs)
     {
-        return MapPOI::get()->filter([
-            'Type'                  => 'area',
-            'Parent.Parent.EventID' => $eventIDs ?: [0],
+        return MapPOI::get()->filter(['Type' => 'area', 'BoardID:GreaterThan' => 0])->filterAny([
+            'Board.EventID'         => $eventIDs ?: [0],
+            // Räume mitbenutzter Pläne (z.B. Gelände der Organisation, OrgEvent.Plans)
+            'Board.LinkedEvents.ID' => $eventIDs ?: [0],
         ]);
     }
 
@@ -1275,6 +1281,8 @@ class PhotosApiController extends ApiController
             return $this->errorResponse($message, 400);
         }
         $config->write();
+        // Bilder alter Lagepläne können jetzt in den eigenen Speicher umziehen
+        \App\Maps\MoveLegacyBoardImagesJob::queue();
 
         return $this->successResponse([
             'settings' => $config->toApi(),

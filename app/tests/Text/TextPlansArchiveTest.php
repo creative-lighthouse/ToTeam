@@ -30,7 +30,7 @@ class TextPlansArchiveTest extends TextApiTestCase
         $doc = $this->createPage('Konzept');
         $sheet = $this->createPage('Einkaufsliste', 0, 'sheet');
 
-        $planner = $this->memberWith('Plana', [OrgPermissions::TEXT_SITEPLANS_EDIT]);
+        $planner = $this->memberWith('Plana', [OrgPermissions::TEXT_BOARDS_EDIT]);
         $sheetReader = $this->memberWith('Tabea', [OrgPermissions::TEXT_SHEETS_VIEW]);
         $nobody = $this->memberWith('Nora', [OrgPermissions::CALENDAR_MANAGE]);
 
@@ -45,26 +45,31 @@ class TextPlansArchiveTest extends TextApiTestCase
         $this->assertFalse($nobody->getEnabledTotems()['text']);
         $this->assertTrue($sheetReader->getEnabledTotems()['text']);
 
-        // Anlegen nur für die eigenen Typen
+        // Anlegen nur für die eigenen Typen; Lagepläne gar nicht mehr (sind jetzt Boards)
         $this->assertSame(403, $this->api($this->editor, 'POST', 'store', [
+            'OrganizationID' => $this->org->ID, 'Title' => 'Halle', 'Type' => 'board',
+        ])['_status']);
+        // Den Typ Lageplan gibt es nicht mehr
+        $this->assertSame(400, $this->api($this->admin, 'POST', 'store', [
             'OrganizationID' => $this->org->ID, 'Title' => 'Halle', 'Type' => 'siteplan',
         ])['_status']);
         $this->assertSame(403, $this->api($planner, 'POST', 'store', [
             'OrganizationID' => $this->org->ID, 'Title' => 'Notiz', 'Type' => 'document',
         ])['_status']);
         $types = array_column($this->apiOk($planner, 'GET', '')['types'], 'CanCreate', 'Key');
-        $this->assertTrue($types['siteplan']);
+        $this->assertTrue($types['board']);
         $this->assertFalse($types['document']);
-        $this->assertFalse($types['board']);
+        $this->assertFalse($types['seating']);
+        $this->assertFalse($types['siteplan'] ?? false);
     }
 
     public function testPlanPageCreatesMapAndSyncsTitle(): void
     {
-        $page = $this->createPage('Halle', 0, 'siteplan', $this->admin);
+        $page = $this->createPage('Halle', 0, 'board', $this->admin);
         $mapID = $page['TypeData']['MapID'];
         $this->assertNotNull($mapID);
         $map = Map::get()->byID($mapID);
-        $this->assertSame(Map::TYPE_MAP, $map->Type);
+        $this->assertSame(Map::TYPE_BOARD, $map->Type);
         $this->assertSame('Halle', $map->Title);
 
         // Titel der Seite → Plan
@@ -72,7 +77,7 @@ class TextPlansArchiveTest extends TextApiTestCase
         $this->assertSame('Große Halle', Map::get()->byID($mapID)->Title);
 
         // Titel des Plans (Board-Editor, Karten-API) → Seite
-        $this->apiOk($this->admin, 'POST', 'updatemap/' . $mapID, ['title' => 'Saal'], 'maps');
+        $this->apiOk($this->admin, 'POST', 'saveboard/' . $mapID, ['title' => 'Saal', 'version' => 0, 'items' => []], 'maps');
         $this->assertSame('Saal', TextPage::get()->byID($page['ID'])->Title);
 
         // Lesen über die Karten-API: wer die Seite sieht
@@ -120,7 +125,7 @@ class TextPlansArchiveTest extends TextApiTestCase
         $this->assertSame([(int) $event->ID], array_map('intval', $page->Parent()->Events()->column('ID')));
 
         // Neue Plan-Seite in diesem Notizbuch gehört zum Event
-        $sitePlan = $this->createPage('Gelände', (int) $page->ParentID, 'siteplan', $this->admin);
+        $sitePlan = $this->createPage('Gelände', (int) $page->ParentID, 'board', $this->admin);
         $this->assertSame((int) $event->ID, (int) Map::get()->byID($sitePlan['TypeData']['MapID'])->EventID);
 
         // Löschen über die Karten-API = Papierkorb
@@ -132,8 +137,8 @@ class TextPlansArchiveTest extends TextApiTestCase
     public function testPlaceholderForInvisibleTypeWithVisibleChildren(): void
     {
         $container = $this->createPage('Pläne', 0, 'document', $this->admin);
-        $this->createPage('Halle', $container['ID'], 'siteplan', $this->admin);
-        $planViewer = $this->memberWith('Pia', [OrgPermissions::TEXT_SITEPLANS_VIEW]);
+        $this->createPage('Halle', $container['ID'], 'board', $this->admin);
+        $planViewer = $this->memberWith('Pia', [OrgPermissions::TEXT_BOARDS_VIEW]);
 
         $tree = array_column($this->apiOk($planViewer, 'GET', '')['pages'], null, 'Title');
         $this->assertTrue($tree['Pläne']['Hidden']);
@@ -182,7 +187,6 @@ class TextPlansArchiveTest extends TextApiTestCase
         $codes = TextPermissionMigration::migrateCodes([OrgPermissions::MAPS_MANAGE_LAYERS, OrgPermissions::CALENDAR_MANAGE], false);
         $this->assertEqualsCanonicalizing([
             OrgPermissions::CALENDAR_MANAGE,
-            OrgPermissions::TEXT_SITEPLANS_EDIT,
             OrgPermissions::TEXT_BOARDS_EDIT,
             OrgPermissions::TEXT_SEATING_EDIT,
         ], $codes);

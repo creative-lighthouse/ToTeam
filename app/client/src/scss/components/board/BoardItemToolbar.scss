@@ -262,3 +262,19 @@
 .board-item-toolbar_menu {
     display: contents;
 }
+
+// "Farbe der Ebene" (Plan-Elemente): gestrichelter Innenring unterscheidet sie
+// von der gleichfarbigen festen Farbe
+.board-item-toolbar_swatch.is-layer,
+.board-item-toolbar_color.is-layer {
+    position: relative;
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset: 4px;
+        border: 1.5px dashed var(--ColorWhite);
+        border-radius: 50%;
+        pointer-events: none;
+    }
+}

@@ -64,6 +64,42 @@
 
       <span class="board-sidebar_divider" aria-hidden="true" />
 
+      <!-- Plan-Elemente: Marker wie die anderen ziehen/klicken; Räume werden gezeichnet -->
+      <button
+        type="button"
+        class="board-sidebar_button"
+        title="Marker — ziehen oder klicken"
+        aria-label="Marker"
+        @pointerdown="startDrag($event, 'marker')"
+      >
+        <MapPinIcon :size="20" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        class="board-sidebar_button"
+        :class="{ 'is-active': tool === 'area' }"
+        title="Raum zeichnen (R) — Eckpunkte nacheinander klicken, auf den ersten Punkt oder Enter schließt ab"
+        aria-label="Raum zeichnen"
+        :aria-pressed="tool === 'area'"
+        @click="$emit('tool', tool === 'area' ? 'select' : 'area')"
+      >
+        <PentagonIcon :size="20" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+      <button
+        v-if="canGeo"
+        type="button"
+        class="board-sidebar_button"
+        :class="{ 'is-active': tool === 'geo' }"
+        title="Verorten (G) — Punkte im Plan und auf der Karte zuordnen, damit Umgebungskarte und Standort passen"
+        aria-label="Verorten"
+        :aria-pressed="tool === 'geo'"
+        @click="$emit('tool', tool === 'geo' ? 'select' : 'geo')"
+      >
+        <EarthIcon :size="20" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+
+      <span class="board-sidebar_divider" aria-hidden="true" />
+
       <button
         type="button"
         class="board-sidebar_button"
@@ -113,7 +149,7 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
-import { HandIcon, ImageIcon, MousePointer2Icon, ShapesIcon, StickyNoteIcon, TypeIcon } from '@lucide/vue'
+import { EarthIcon, HandIcon, ImageIcon, MapPinIcon, MousePointer2Icon, PentagonIcon, ShapesIcon, StickyNoteIcon, TypeIcon } from '@lucide/vue'
 import BoardShapeIcon from '@components/board/BoardShapeIcon.vue'
 import { BOARD_ITEM_TYPES } from '@utils/boardItems'
 
@@ -128,6 +164,8 @@ const SHAPE_TYPES = BOARD_ITEM_TYPES.filter(type => type.group === 'shape')
 defineProps({
   // 'select' | 'pan' (Board.vue)
   tool: { type: String, default: 'select' },
+  // Verorten nur mit Rechten am Plan selbst (nicht als Event-Verwalter)
+  canGeo: { type: Boolean, default: true },
 })
 const emit = defineEmits(['create', 'image', 'tool'])
 

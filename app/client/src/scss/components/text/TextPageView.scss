@@ -172,8 +172,17 @@ button.text-page_badge {
     transition: padding-right 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.text-page--with-comments {
+.text-page--with-comments,
+.text-page--with-panel {
     @media (min-width: 1300px) {
+        padding-right: 21rem;
+    }
+}
+
+// Pläne (Board …) füllen die Breite: dort macht die Seitenleiste immer Platz,
+// sonst lägen Zoom und Speicherstand unter ihr — auf Telefonen ist sie ein Blatt unten
+.text-page--plan.text-page--with-panel {
+    @include media(medium) {
         padding-right: 21rem;
     }
 }

@@ -32,7 +32,6 @@ use App\Teams\OrgPermissions;
  * @property bool $NotifyEvents
  * @property bool $NotifyAnnouncements
  * @property bool $NotifyMeals
- * @property bool $NotifyMaps
  * @property bool $NotifyApplications
  * @property bool $NotifyInventory
  * @property bool $NotifyFeedback
@@ -61,7 +60,6 @@ class MemberExtension extends Extension
         "NotifyEvents"   => "Boolean(1)",
         "NotifyAnnouncements" => "Boolean(1)",
         "NotifyMeals"    => "Boolean(1)",
-        "NotifyMaps"         => "Boolean(1)",
         "NotifyApplications" => "Boolean(1)",
         "NotifyInventory"    => "Boolean(1)",
         "NotifyFeedback"     => "Boolean(1)",
@@ -75,7 +73,6 @@ class MemberExtension extends Extension
         "NotifyEvents"       => true,
         "NotifyAnnouncements" => true,
         "NotifyMeals"        => true,
-        "NotifyMaps"         => true,
         "NotifyApplications" => true,
         "NotifyInventory"    => true,
         "NotifyFeedback"     => true,

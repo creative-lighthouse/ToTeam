@@ -27,7 +27,7 @@
         v-if="hasColor"
         type="button"
         class="board-item-toolbar_color"
-        :class="[`board-item-toolbar_color--${item.color}`, { 'is-active': panel === 'color' }]"
+        :class="[`board-item-toolbar_color--${shownColor}`, { 'is-active': panel === 'color', 'is-layer': item.color === LAYER_COLOR }]"
         :aria-label="isConnection ? 'Linienfarbe' : 'Hintergrundfarbe'"
         :title="isConnection ? 'Linienfarbe' : 'Hintergrundfarbe'"
         :aria-expanded="panel === 'color'"
@@ -69,6 +69,17 @@
         <CropIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
       </button>
       <button
+        v-if="isPlan"
+        type="button"
+        class="board-item-toolbar_button"
+        aria-label="Details"
+        :title="item.type === 'marker' ? 'Name, Text im Marker, Beschreibung, Raum (Doppelklick)' : 'Name und Beschreibung'"
+        @click="$emit('details')"
+      >
+        <InfoIcon :size="18" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+      <button
+        v-if="hasBorder"
         type="button"
         class="board-item-toolbar_button"
         :class="{ 'is-active': panel === 'border' }"
@@ -114,6 +125,17 @@
     </div>
 
     <div v-if="panel === 'color'" class="board-item-toolbar_panel board-item-toolbar_swatches" role="group" aria-label="Hintergrundfarbe">
+      <!-- Plan-Elemente: Farbe der Ebene übernehmen (folgt ihr, wenn sie sich ändert) -->
+      <button
+        v-if="isPlan"
+        type="button"
+        class="board-item-toolbar_swatch is-layer"
+        :class="[`board-item-toolbar_color--${layerColor || 'blue'}`, { 'is-current': item.color === LAYER_COLOR }]"
+        aria-label="Farbe der Ebene"
+        :aria-pressed="item.color === LAYER_COLOR"
+        title="Farbe der Ebene"
+        @click="$emit('update', { color: LAYER_COLOR })"
+      />
       <button
         v-for="color in BOARD_COLORS"
         :key="color.key"
@@ -313,7 +335,11 @@ import {
   BORDER_STYLES,
   BORDER_WIDTH_STEPS,
   RADIUS_STEPS,
+  LAYER_COLOR,
   borderDashArray,
+  isPlanItem,
+  resolvedColor,
+  supports,
   supportsRadius,
   supportsText,
 } from '@utils/boardItems'
@@ -322,6 +348,7 @@ import {
   BringToFrontIcon,
   CheckIcon,
   CropIcon,
+  InfoIcon,
   LayerArrowDownIcon,
   LayerArrowUpIcon,
   LayersIcon,
@@ -344,9 +371,11 @@ const props = defineProps({
   position: { type: Object, default: () => ({}) },
   // Bild wird gerade zugeschnitten — dann nur Zoom, Zurücksetzen und Fertig
   cropping: { type: Boolean, default: false },
+  // Farbschlüssel der Ebene des Elements (Plan-Elemente mit Farbe 'layer')
+  layerColor: { type: String, default: null },
 })
 
-const emit = defineEmits(['update', 'duplicate', 'arrange', 'delete', 'reset-routing', 'crop-start', 'crop-zoom', 'crop-reset', 'crop-done'])
+const emit = defineEmits(['details', 'update', 'duplicate', 'arrange', 'delete', 'reset-routing', 'crop-start', 'crop-zoom', 'crop-reset', 'crop-done'])
 
 const ARRANGE_ICONS = { front: BringToFrontIcon, forward: LayerArrowUpIcon, backward: LayerArrowDownIcon, back: SendToBackIcon }
 const arrangeButton = ref(null)
@@ -373,10 +402,13 @@ const canRound = computed(() => !isConnection.value && supportsRadius(props.item
 const hasText = computed(() => supportsText(props.item))
 const hasColor = computed(() => isConnection.value || props.item.type !== 'image')
 const isImage = computed(() => !isConnection.value && props.item.type === 'image')
+const isPlan = computed(() => !isConnection.value && isPlanItem(props.item))
+const hasBorder = computed(() => isConnection.value || supports(props.item, 'border'))
+const shownColor = computed(() => (isConnection.value ? props.item.color : resolvedColor(props.item, props.layerColor)))
 
 const currentBorderColor = computed(() => props.item.borderColor || 'auto')
 // "Passend" zeigt den Rahmenton, der ohne eigene Wahl gilt — der der Füllfarbe
-const autoBorderKey = computed(() => props.item.color || 'default')
+const autoBorderKey = computed(() => shownColor.value || 'default')
 
 const currentArrow = computed(() => arrowKey(props.item))
 

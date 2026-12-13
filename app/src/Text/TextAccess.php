@@ -102,6 +102,10 @@ class TextAccess
 
     public function canEditType(?string $type): bool
     {
+        // Unbekannte Typen (z.B. der frühere Lageplan) lassen sich weder anlegen noch umwandeln
+        if (!isset(TextPage::pageTypes()[(string) $type])) {
+            return false;
+        }
         return $this->isMember && in_array(TextPage::groupForType($type), $this->editGroups, true);
     }
 

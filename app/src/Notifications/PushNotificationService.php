@@ -2,7 +2,6 @@
 
 namespace App\Notifications;
 
-use App\Maps\Map;
 use App\Food\Food;
 use App\Food\Meal;
 use App\Announcements\FeedPost;
@@ -37,7 +36,6 @@ class PushNotificationService
         'events'        => 'NotifyEvents',
         'announcements' => 'NotifyAnnouncements',
         'meals'         => 'NotifyMeals',
-        'maps'          => 'NotifyMaps',
         'applications'  => 'NotifyApplications',
         'inventory'     => 'NotifyInventory',
         'feedback'      => 'NotifyFeedback',
@@ -353,22 +351,6 @@ class PushNotificationService
             $excerpt,
             $feedback->Link(),
             [$comment->AuthorID]
-        );
-    }
-
-    // ── Lagepläne ────────────────────────────────────────────────────────────
-
-    /** Neuer Lageplan — an die Mitglieder der Organisation, der er gehört (außer dem Autor) */
-    public static function notifyNewMap(Map $map)
-    {
-        self::deliver(
-            self::orgMemberIDs($map->Parent()),
-            self::orgIDs($map->Parent()),
-            'maps',
-            '🗺️ Neuer Lageplan verfügbar',
-            (string) $map->Title,
-            '/app/map/' . $map->ID,
-            [$map->AuthorID]
         );
     }
 

@@ -9,7 +9,7 @@
     class="board-item"
     :class="[
       `board-item--${item.type}`,
-      `board-item--color-${item.color}`,
+      `board-item--color-${colorKey}`,
       `board-item--align-x-${item.alignX}`,
       `board-item--align-y-${item.alignY}`,
       item.borderColor && item.borderColor !== 'auto' ? `board-item--border-${item.borderColor}` : null,
@@ -20,6 +20,7 @@
         'is-editing': editing,
         'is-editable': canEdit,
         'is-connect-target': connectTarget,
+        'is-locked': locked,
       },
     ]"
     :style="itemStyle"
@@ -54,7 +55,17 @@
       <span v-if="uploading" class="board-item_uploading" :style="frameStyle">Lädt hoch…</span>
     </template>
 
+    <!-- Marker: Stecknadel in fester Bildschirmgröße, Spitze unten in der Mitte des Kastens -->
+    <div v-if="item.type === 'marker'" class="board-item_marker" :style="markerStyle">
+      <svg class="board-item_pin" viewBox="0 0 32 42" aria-hidden="true">
+        <path d="M16 40.5C16 40.5 3 25.5 3 15.5a13 13 0 1 1 26 0c0 10-13 25-13 25Z" />
+      </svg>
+      <span class="board-item_pin-text">{{ markerLabel }}</span>
+      <span v-if="item.text" class="board-item_marker-title">{{ item.text }}</span>
+    </div>
+
     <svg
+      v-else
       class="board-item_shape"
       :viewBox="`0 0 ${item.width} ${item.height}`"
       preserveAspectRatio="none"
@@ -98,8 +109,32 @@
     </template>
 
     <template v-else-if="selected && canEdit && !editing">
+      <!-- Raum: Eckpunkte ziehen, auf einer Kante einen neuen einfügen, Doppelklick entfernt -->
+      <template v-if="item.type === 'area'">
+        <button
+          v-for="(point, index) in item.points"
+          :key="`vertex-${index}`"
+          type="button"
+          class="board-item_vertex"
+          :style="vertexStyle(point)"
+          :aria-label="`Eckpunkt ${index + 1} verschieben`"
+          title="Ziehen verschiebt den Eckpunkt, Doppelklick entfernt ihn"
+          @pointerdown.stop="$emit('vertex', { index, event: $event })"
+          @dblclick.stop="$emit('vertex-remove', index)"
+        />
+        <button
+          v-for="(point, index) in edgeMidpoints"
+          :key="`insert-${index}`"
+          type="button"
+          class="board-item_vertex board-item_vertex--insert"
+          :style="vertexStyle(point)"
+          aria-label="Eckpunkt einfügen"
+          title="Ziehen fügt hier einen Eckpunkt ein"
+          @pointerdown.stop="$emit('vertex-insert', { index: index + 1, event: $event })"
+        />
+      </template>
       <button
-        v-for="handle in HANDLES"
+        v-for="handle in (canResize ? HANDLES : [])"
         :key="handle"
         type="button"
         class="board-item_handle"
@@ -109,7 +144,7 @@
         @pointerdown.stop="$emit('resize', { handle, event: $event })"
       />
       <button
-        v-for="side in CONNECTION_SIDES"
+        v-for="side in (canConnect ? CONNECTION_SIDES : [])"
         :key="`connect-${side}`"
         type="button"
         class="board-item_connector"
@@ -119,22 +154,24 @@
         title="Verbindung zu einem anderen Element ziehen"
         @pointerdown.stop="$emit('connect', { side, event: $event })"
       />
-      <button
-        type="button"
-        class="board-item_rotate"
-        :style="rotateStyle"
-        aria-label="Drehen"
-        title="Drehen (15°-Schritte, Alt: stufenlos)"
-        @pointerdown.stop="$emit('rotate', $event)"
-      />
-      <span class="board-item_rotate-stalk" :style="stalkStyle" aria-hidden="true" />
+      <template v-if="canRotate">
+        <button
+          type="button"
+          class="board-item_rotate"
+          :style="rotateStyle"
+          aria-label="Drehen"
+          title="Drehen (15°-Schritte, Alt: stufenlos)"
+          @pointerdown.stop="$emit('rotate', $event)"
+        />
+        <span class="board-item_rotate-stalk" :style="stalkStyle" aria-hidden="true" />
+      </template>
     </template>
   </div>
 </template>
 
 <script setup>
 import { computed, ref, watch, nextTick } from 'vue'
-import { cropImageStyle, normalizeAngle, shapeGeometry, supportsText } from '@utils/boardItems'
+import { cropImageStyle, normalizeAngle, resolvedColor, shapeGeometry, supports, supportsText } from '@utils/boardItems'
 import { CONNECTION_SIDES } from '@utils/boardConnections'
 
 const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
@@ -165,9 +202,44 @@ const props = defineProps({
   uploading: { type: Boolean, default: false },
   // Nur Bilder: Ausschnitt wird gerade bearbeitet
   cropping: { type: Boolean, default: false },
+  // Liegt auf einer gesperrten Ebene: sichtbar, aber Klicks gehen durch auf die Fläche
+  locked: { type: Boolean, default: false },
+  // Farbschlüssel der Ebene — für Plan-Elemente mit Farbe 'layer'
+  layerColor: { type: String, default: null },
+  // Nur Raummarker: Name des Raums (Anfangsbuchstabe im Marker, wenn kein eigener Text)
+  roomTitle: { type: String, default: null },
 })
 
-const emit = defineEmits(['select', 'drag', 'resize', 'rotate', 'connect', 'text', 'edit-start', 'edit-end', 'image-error', 'crop-start', 'crop-pan', 'crop-resize'])
+const emit = defineEmits(['select', 'drag', 'resize', 'rotate', 'connect', 'text', 'edit-start', 'edit-end', 'image-error', 'crop-start', 'crop-pan', 'crop-resize', 'vertex', 'vertex-insert', 'vertex-remove'])
+
+const colorKey = computed(() => resolvedColor(props.item, props.layerColor))
+const canResize = computed(() => supports(props.item, 'resize'))
+const canRotate = computed(() => supports(props.item, 'rotate'))
+const canConnect = computed(() => supports(props.item, 'connect'))
+
+// Marker: eigener Text, sonst Anfangsbuchstabe des Raums
+const markerLabel = computed(() => {
+  if (props.item.markerText) return props.item.markerText
+  return props.roomTitle ? props.roomTitle.slice(0, 1).toUpperCase() : ''
+})
+
+// Die Nadel bleibt auf dem Bildschirm gleich groß: um ihre Spitze gegenskalieren. Über die
+// CSS-Variable der Bühne (Board.vue), nicht über `zoom` — so muss beim Zoomen (Pinch!) nicht
+// jedes Element neu gerendert werden; `zoom` bekommen nur ausgewählte Elemente für ihre Griffe
+const markerStyle = { transform: 'scale(var(--BoardInverseZoom, 1))' }
+
+// Eckpunkte (Anteile des Kastens) als Position im Kasten, gegenskaliert wie die Griffe
+function vertexStyle([px, py]) {
+  return { left: `${px * props.item.width}px`, top: `${py * props.item.height}px`, transform: `scale(${1 / props.zoom})` }
+}
+
+const edgeMidpoints = computed(() => {
+  const points = props.item.points || []
+  return points.map((point, index) => {
+    const next = points[(index + 1) % points.length]
+    return [(point[0] + next[0]) / 2, (point[1] + next[1]) / 2]
+  })
+})
 
 const hasText = computed(() => supportsText(props.item))
 
@@ -264,6 +336,11 @@ function onPointerDown(event) {
 function onDoubleClick(event) {
   if (!props.canEdit || props.editing) return
   event.stopPropagation()
+  // Marker haben keinen Text auf dem Board — Doppelklick öffnet ihre Details
+  if (props.item.type === 'marker') {
+    emit('edit-start')
+    return
+  }
   // Bilder tragen keinen Text — Doppelklick schneidet sie stattdessen zu
   if (props.item.type === 'image') {
     if (props.item.imageId && !props.cropping) emit('crop-start')

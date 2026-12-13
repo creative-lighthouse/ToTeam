@@ -9,7 +9,7 @@ use SilverStripe\Security\Member;
 
 /**
  * Lagepläne, Boards und Sitzpläne leben als Seiten im Text-Totem
- * (Typen siteplan/board/seating, {@see \App\Text\Types\PlanType}): jede Map
+ * (Typen board/seating, {@see \App\Text\Types\PlanType}): jede Map
  * hat genau eine Seite (`TextPage.Map`). Die Seite ist für Titel, Ort im Baum,
  * Sichtbarkeit, Sperre und Papierkorb zuständig, die Map für den Inhalt.
  *
@@ -21,9 +21,8 @@ use SilverStripe\Security\Member;
  */
 class TextPlanPages
 {
-    /** Map-Typ → Seitentyp */
+    /** Map-Typ → Seitentyp (alte Lagepläne ohne Typ werden Boards, SitePlanBoardMigration) */
     public const PAGE_TYPES = [
-        Map::TYPE_MAP     => 'siteplan',
         Map::TYPE_BOARD   => 'board',
         Map::TYPE_SEATING => 'seating',
     ];
@@ -36,7 +35,7 @@ class TextPlanPages
 
     public static function pageTypeFor(Map $map): string
     {
-        return self::PAGE_TYPES[$map->apiType()] ?? 'siteplan';
+        return self::PAGE_TYPES[$map->Type] ?? 'board';
     }
 
     public static function mapTypeFor(string $pageType): ?string

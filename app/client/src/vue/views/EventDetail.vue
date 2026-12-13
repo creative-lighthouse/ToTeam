@@ -149,7 +149,7 @@
             <OrgEventNotebooks :event="event" />
 
             <section v-if="planState?.plans.length" class="event-page_section">
-              <h2 class="hl3 event-page_subtitle">{{ planState.plans.length === 1 ? 'Lageplan' : 'Lagepläne' }}</h2>
+              <h2 class="hl3 event-page_subtitle">{{ planState.plans.length === 1 ? 'Plan' : 'Pläne' }}</h2>
               <OrgEventSitePlans :event="event" :state="planState" :editable="editing && planState.CanManage" @update="planState = $event" />
             </section>
 
@@ -230,7 +230,7 @@
       v-if="planState?.CanManage"
       ref="sitePlanCreateModal"
       :event-id="event.ID"
-      :copy-sources="planState.copySources"
+      :link-sources="planState.linkSources || []"
       @created="onSitePlanCreated"
     />
     <OrgEventSeatingCreateModal
@@ -471,8 +471,8 @@ const addActions = computed(() => [
   },
   planState.value?.CanManage && {
     key: 'sitePlan',
-    label: 'Lageplan',
-    hint: 'Neu oder als Kopie – darauf platzierst du die ausgeliehenen Objekte (z.B. mit DMX-Adresse)',
+    label: 'Board',
+    hint: 'Vorhandenen Plan der Organisation mitbenutzen oder neu anlegen – darauf platzierst du die ausgeliehenen Objekte (z.B. mit DMX-Adresse)',
   },
   ticketState.value?.CanManagePlans && {
     key: 'seating',
@@ -506,9 +506,14 @@ async function openRentalRequest() {
   })
 }
 
-// Neuer Lageplan: gleich im Bearbeiten-Modus öffnen
-function onSitePlanCreated({ mapId }) {
-  router.push({ name: 'MapDetail', params: { id: mapId }, query: { edit: 1 } })
+// Neues Board: gleich im Bearbeiten-Modus öffnen; mitbenutztes: im Kontext des Events
+function onSitePlanCreated({ mapId, linked, plans }) {
+  const plan = plans?.find(entry => entry.ID === mapId)
+  if (!plan?.PageHash) {
+    router.push({ name: 'Board', params: { id: mapId }, query: linked ? { event: event.value.ID } : { edit: 1 } })
+    return
+  }
+  router.push({ path: `/text/${plan.PageHash}`, query: linked ? { event: event.value.ID } : { edit: 1 } })
 }
 
 // Neuer Sitzplan (leer oder als Kopie einer Vorlage): danach gleich im Editor öffnen

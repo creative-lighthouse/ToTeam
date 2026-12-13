@@ -307,3 +307,119 @@
     outline: 2px dashed var(--ColorPrimary);
     outline-offset: 3px;
 }
+
+// Element einer gesperrten Ebene: sichtbar, aber nicht anklickbar — Klicks landen
+// auf der Zeichenfläche (Auswahlkasten, Verschieben der Ansicht)
+.board-item.is-locked,
+.board-item.is-locked * {
+    pointer-events: none !important;
+}
+
+// ── Plan-Elemente ──────────────────────────────────────────────────────────
+
+// Raum: durchscheinende Fläche in der (Ebenen-)Farbe, Rand kräftig
+.board-item--area .board-item_shape > * {
+    fill: var(--BoardItemBorder);
+    fill-opacity: 0.18;
+    stroke: var(--BoardItemBorder);
+}
+
+.board-item--area .board-item_text {
+    font-weight: 600;
+}
+
+// Marker: Nadel (32×42) mit der Spitze genau auf der Kastenmitte unten; skaliert
+// wird um die Spitze, damit sie beim Zoomen an ihrem Punkt bleibt
+.board-item_marker {
+    position: absolute;
+    left: calc(50% - 16px);
+    bottom: 0;
+    width: 32px;
+    height: 42px;
+    transform-origin: 16px 42px;
+    pointer-events: none;
+}
+
+.board-item_pin {
+    display: block;
+    width: 32px;
+    height: 42px;
+    overflow: visible;
+    pointer-events: auto;
+    cursor: pointer;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+
+    path {
+        fill: var(--BoardItemBorder);
+        stroke: var(--ColorWhite);
+        stroke-width: 2;
+    }
+}
+
+.board-item.is-selected .board-item_pin path,
+.board-item.is-grouped .board-item_pin path {
+    stroke: var(--ColorPrimary);
+    stroke-width: 3;
+}
+
+.board-item_pin-text {
+    position: absolute;
+    top: 6px;
+    left: 0;
+    width: 32px;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    pointer-events: none;
+}
+
+.board-item_marker-title {
+    position: absolute;
+    top: 6px;
+    left: 34px;
+    max-width: 180px;
+    padding: 1px 6px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--ColorWhite);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    color: var(--ColorBlack);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+// Eckpunkte eines Raums — wie die Griffe gegenskaliert und über Ränder zentriert
+.board-item_vertex {
+    position: absolute;
+    z-index: 3;
+    width: 12px;
+    height: 12px;
+    margin: -6px 0 0 -6px;
+    padding: 0;
+    border: 2px solid var(--ColorPrimary);
+    border-radius: 50%;
+    background: var(--ColorWhite);
+    touch-action: none;
+    pointer-events: auto;
+    cursor: move;
+
+    &--insert {
+        width: 9px;
+        height: 9px;
+        margin: -4.5px 0 0 -4.5px;
+        border-width: 1px;
+        opacity: 0.55;
+        cursor: copy;
+
+        &:hover {
+            opacity: 1;
+        }
+    }
+}

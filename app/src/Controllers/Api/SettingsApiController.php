@@ -30,7 +30,6 @@ class SettingsApiController extends ApiController
                 'NotifyEvents'        => (bool) $member->NotifyEvents,
                 'NotifyAnnouncements' => (bool) $member->NotifyAnnouncements,
                 'NotifyMeals'         => (bool) $member->NotifyMeals,
-                'NotifyMaps'          => (bool) $member->NotifyMaps,
                 'NotifyApplications'  => (bool) $member->NotifyApplications,
                 'NotifyInventory'     => (bool) $member->NotifyInventory,
                 'NotifyFeedback'      => (bool) $member->NotifyFeedback,
@@ -40,7 +39,7 @@ class SettingsApiController extends ApiController
         if ($request->httpMethod() === 'PATCH' || $request->httpMethod() === 'POST') {
             $data = $this->getJsonBody();
 
-            $allowed = ['NotifyEvents', 'NotifyAnnouncements', 'NotifyMeals', 'NotifyMaps', 'NotifyApplications', 'NotifyInventory', 'NotifyFeedback'];
+            $allowed = ['NotifyEvents', 'NotifyAnnouncements', 'NotifyMeals', 'NotifyApplications', 'NotifyInventory', 'NotifyFeedback'];
             $changed = false;
 
             foreach ($allowed as $field) {

@@ -39,8 +39,25 @@ export async function loadMapLibre() {
 }
 
 /**
+ * Ebenen des Stils. Mit weltweiter Übersicht (OverviewURL, grobe Zoomstufen) liegt sie
+ * zwischen Hintergrund und Detaildaten: wo es Detail-Kacheln gibt, verdeckt deren
+ * Landfläche sie; außerhalb des heruntergeladenen Bereichs bleibt sie sichtbar (MapLibre
+ * vergrößert ihre letzte Stufe weiter), statt grauer Fläche mit harten Kachelkanten.
+ * Ohne Beschriftungen, damit Orte im Bereich nicht doppelt erscheinen.
+ */
+function styleLayers(layers, flavor, withOverview) {
+  const detail = layers('protomaps', flavor, { lang: 'de' })
+  if (!withOverview) return detail
+  const overview = layers('overview', flavor, { lang: 'de' })
+    .filter(layer => layer.type !== 'symbol' && layer.type !== 'background')
+    .map(layer => ({ ...layer, id: `overview-${layer.id}` }))
+  const background = detail.filter(layer => layer.type === 'background')
+  return [...background, ...overview, ...detail.filter(layer => layer.type !== 'background')]
+}
+
+/**
  * Karte mit unserem Grundstil erzeugen. `config` ist die Kartenkonfiguration
- * aus der API ({ TilesURL, AssetsURL, MaxZoom }), `options` geht an maplibregl.Map —
+ * aus der API ({ TilesURL, AssetsURL, MaxZoom, OverviewURL? }), `options` geht an maplibregl.Map —
  * bis auf `navigation: false`, das die Zoom-Buttons weglässt (z.B. für eine reine
  * Hintergrundkarte wie hinter einem Lageplan).
  */
@@ -60,8 +77,11 @@ export function createMap(maplibregl, container, config, { navigation = true, ..
           url: `pmtiles://${window.location.origin}${config.TilesURL}`,
           attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>',
         },
+        ...(config.OverviewURL && {
+          overview: { type: 'vector', url: `pmtiles://${window.location.origin}${config.OverviewURL}` },
+        }),
       },
-      layers: layers('protomaps', namedFlavor('light'), { lang: 'de' }),
+      layers: styleLayers(layers, namedFlavor('light'), Boolean(config.OverviewURL)),
     },
     // Über die Kartendaten hinaus vergrößert MapLibre die letzte Stufe einfach weiter
     maxZoom: 18,

@@ -62,8 +62,6 @@ class OrgPermissions
     public const TEXT_SCRIPTS_EDIT = 'TEXT_SCRIPTS_EDIT';
     public const TEXT_SHEETS_VIEW = 'TEXT_SHEETS_VIEW';
     public const TEXT_SHEETS_EDIT = 'TEXT_SHEETS_EDIT';
-    public const TEXT_SITEPLANS_VIEW = 'TEXT_SITEPLANS_VIEW';
-    public const TEXT_SITEPLANS_EDIT = 'TEXT_SITEPLANS_EDIT';
     public const TEXT_BOARDS_VIEW = 'TEXT_BOARDS_VIEW';
     public const TEXT_BOARDS_EDIT = 'TEXT_BOARDS_EDIT';
     public const TEXT_SEATING_VIEW = 'TEXT_SEATING_VIEW';
@@ -77,8 +75,7 @@ class OrgPermissions
         'documents' => [self::TEXT_DOCUMENTS_VIEW, self::TEXT_DOCUMENTS_EDIT, 'Dokumente & Notizbücher'],
         'scripts'   => [self::TEXT_SCRIPTS_VIEW, self::TEXT_SCRIPTS_EDIT, 'Skripte'],
         'sheets'    => [self::TEXT_SHEETS_VIEW, self::TEXT_SHEETS_EDIT, 'Tabellen'],
-        'siteplans' => [self::TEXT_SITEPLANS_VIEW, self::TEXT_SITEPLANS_EDIT, 'Lagepläne'],
-        'boards'    => [self::TEXT_BOARDS_VIEW, self::TEXT_BOARDS_EDIT, 'Boards'],
+        'boards'    => [self::TEXT_BOARDS_VIEW, self::TEXT_BOARDS_EDIT, 'Boards & Lagepläne'],
         'seating'   => [self::TEXT_SEATING_VIEW, self::TEXT_SEATING_EDIT, 'Sitzpläne'],
     ];
 

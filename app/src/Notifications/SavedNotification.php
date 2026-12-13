@@ -120,7 +120,7 @@ class SavedNotification extends DataObject
                 return '📢';
             case 'meals':
                 return '🍽️';
-            case 'maps':
+            case 'maps': // alte Hinweise auf neue Lagepläne (gibt es nicht mehr)
                 return '🗺️';
             case 'applications':
                 return '📋';

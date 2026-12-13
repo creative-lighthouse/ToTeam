@@ -11,7 +11,6 @@ use App\Text\Types\DocumentType;
 use App\Text\Types\ScriptType;
 use App\Text\Types\SheetType;
 use App\Text\Types\NotebookType;
-use App\Text\Types\SitePlanType;
 use App\Text\Types\BoardType;
 use App\Text\Types\SeatingType;
 use App\Maps\Map;
@@ -94,7 +93,6 @@ class TextPage extends DataObject
         'sheet'    => SheetType::class,
         'notebook' => NotebookType::class,
         // Pläne: Inhalt in einer Map (TextPlanPages)
-        'siteplan' => SitePlanType::class,
         'board'    => BoardType::class,
         'seating'  => SeatingType::class,
     ];
@@ -435,6 +433,16 @@ class TextPage extends DataObject
         }
         if ($plans = TextPlanPages::migrateAll()) {
             DB::alteration_message(sprintf('Text-Totem: %d Pläne als Seiten übernommen', $plans), 'created');
+        }
+        // Lagepläne → Boards (nach den Seiten, damit auch deren Typ umgestellt wird)
+        $boards = \App\Maps\SitePlanBoardMigration::run();
+        if ($boards['plans'] || $boards['roles'] || $boards['layers']) {
+            DB::alteration_message(sprintf(
+                'Text-Totem: %d Lagepläne in Boards umgewandelt, %d Rollen-Rechte zusammengeführt, %d alte Ebenen entfernt',
+                $boards['plans'],
+                $boards['roles'],
+                $boards['layers']
+            ), 'created');
         }
     }
 

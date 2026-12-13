@@ -1,0 +1,65 @@
+@use "../../base/variables" as *;
+
+// Nordpfeil und Maßstab eines verorteten Boards (BoardGeoIndicators.vue)
+.board-geo-indicators {
+    position: absolute;
+    z-index: 3;
+    // Rechts über der Zoom-Leiste (BoardViewControls, bottom 88px)
+    bottom: 136px;
+    right: 16px;
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    gap: 10px;
+    pointer-events: none;
+}
+
+.board-geo-indicators_north {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--ColorWhite);
+    box-shadow: var(--BoxShadowMenu);
+
+    svg {
+        width: 26px;
+        height: 26px;
+
+        path {
+            fill: var(--ColorLightGray);
+        }
+
+        .is-north {
+            fill: var(--ColorStatusBad);
+        }
+    }
+}
+
+.board-geo-indicators_n {
+    position: absolute;
+    top: -14px;
+    color: var(--ColorBlack);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.board-geo-indicators_scale {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    padding: 4px 8px;
+    border-radius: var(--BorderRadiusSmall);
+    background: color-mix(in srgb, var(--ColorWhite) 85%, transparent);
+    color: var(--ColorBlack);
+    font-size: 11px;
+}
+
+.board-geo-indicators_bar {
+    height: 6px;
+    border: 2px solid var(--ColorBlack);
+    border-top: 0;
+}

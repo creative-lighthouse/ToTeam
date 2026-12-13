@@ -10,6 +10,32 @@
       {{ saveLabel }}
     </p>
 
+    <!-- Nur bei verorteten Boards: Umgebungskarte und eigener Standort -->
+    <div v-if="geo" class="board-controls_group">
+      <button
+        v-if="geo.basemap"
+        type="button"
+        :class="{ 'is-active': geo.basemapShown }"
+        :aria-pressed="geo.basemapShown"
+        aria-label="Umgebungskarte"
+        title="Umgebungskarte ein-/ausblenden"
+        @click="$emit('basemap')"
+      >
+        <MapIcon :size="18" :stroke-width="1.6" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        :class="{ 'is-active': geo.locating, 'is-waiting': geo.locating && !geo.located }"
+        :aria-pressed="geo.locating"
+        aria-label="Mein Standort"
+        :title="geo.locating ? 'Standort ausblenden' : 'Meinen Standort anzeigen'"
+        @click="$emit('locate')"
+      >
+        <LocateFixedIcon v-if="geo.located" :size="18" :stroke-width="1.6" aria-hidden="true" />
+        <LocateIcon v-else :size="18" :stroke-width="1.6" aria-hidden="true" />
+      </button>
+    </div>
+
     <div class="board-controls_group">
       <button type="button" aria-label="Verkleinern" title="Verkleinern" @click="$emit('zoom', 0.85)">−</button>
       <span class="board-controls_zoom">{{ Math.round(zoom * 100) }}%</span>
@@ -26,6 +52,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { LocateFixedIcon, LocateIcon, MapIcon } from '@lucide/vue'
 
 const LABELS = {
   idle: 'Automatisch gespeichert',
@@ -42,9 +69,11 @@ const props = defineProps({
   canEdit: { type: Boolean, default: false },
   // Eingebettet im Text-Totem zeigt die Seite den Speicherstand (TextSaveStatus)
   showSave: { type: Boolean, default: true },
+  // Verortetes Board: { basemap, basemapShown, locating, located } — sonst null
+  geo: { type: Object, default: null },
 })
 
-defineEmits(['zoom', 'fit'])
+defineEmits(['zoom', 'fit', 'basemap', 'locate'])
 
 const saveLabel = computed(() =>
   props.state === 'error' && props.errorMessage

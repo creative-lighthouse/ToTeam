@@ -6,7 +6,6 @@ use App\Maps\BoardImage;
 use App\Maps\BoardPresence;
 use App\Maps\Map;
 use App\Maps\MapTilesSettings;
-use App\Maps\MapLayer;
 use App\Maps\MapPOI;
 use App\Maps\SeatingPlanContent;
 use App\Tickets\TicketBookingSeat;
@@ -24,8 +23,6 @@ use App\Text\TextPageActivity;
 use App\Text\TextPlanPages;
 use App\Controllers\ApiController;
 use SilverStripe\Assets\Image;
-use SilverStripe\Assets\Upload;
-use SilverStripe\Assets\Upload_Validator;
 use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Control\HTTPResponse;
 use SilverStripe\ORM\FieldType\DBDatetime;
@@ -43,7 +40,6 @@ class MapsApiController extends ApiController
     private static $url_segment = 'api/v1/maps';
 
     private static $allowed_actions = [
-        'index',
         'view',
         'managedorgs',
         'createboard',
@@ -53,89 +49,16 @@ class MapsApiController extends ApiController
         'boardsync',
         'boardimage',
         'boardimages',
-        'createmap',
-        'updatemap',
         'deletemap',
-        'uploadbackgroundimage',
-        'savelayer',
-        'deletelayer',
-        'uploadlayerimage',
-        'createlayer',
-        'reorderlayers',
         'eventPlans',
         'eventPlanCreate',
+        'eventPlanLink',
+        'eventPlanUnlink',
         'eventPlacementSave',
     ];
 
-    /** Ausleihen, deren Objekte auf den Lageplänen eines Events erscheinen */
+    /** Ausleihen, deren Objekte auf den Boards eines Events erscheinen */
     private const EVENT_RENTAL_STATUSES = ['requested', 'approved', 'handed_over', 'returned'];
-
-    public function index(HTTPRequest $request): HTTPResponse
-    {
-        $member = $this->requireAuth();
-        if (!$member) {
-            return $this->errorResponse('Unauthorized', 401);
-        }
-
-        try {
-            $organizationIDs = $member->getOrganizationIDs();
-
-            $canManageAny = false;
-            foreach ($organizationIDs as $orgID) {
-                $orgCheck = Organization::get()->byID($orgID);
-                if ($orgCheck && $orgCheck->exists() && (
-                    $member->hasOrgPermission($orgCheck, OrgPermissions::TEXT_SITEPLANS_EDIT)
-                    || $member->hasOrgPermission($orgCheck, OrgPermissions::TEXT_BOARDS_EDIT)
-                    || $member->hasOrgPermission($orgCheck, OrgPermissions::TEXT_SEATING_EDIT)
-                )) {
-                    $canManageAny = true;
-                    break;
-                }
-            }
-            if (!$canManageAny) {
-                foreach (OrgEvent::get()->filter('OrganizationID', $organizationIDs ?: [0]) as $event) {
-                    if ($this->canManageEventPlans($event, $member)) {
-                        $canManageAny = true;
-                        break;
-                    }
-                }
-            }
-
-            if (empty($organizationIDs)) {
-                return $this->jsonResponse(['maps' => [], 'eventPlans' => [], 'canManageAny' => $canManageAny]);
-            }
-
-            // Lagepläne von Events stehen im Tab "Events" (eventPlansOverview())
-            $maps = Map::get()
-                ->filter(['Active' => true, 'ParentID' => $organizationIDs, 'EventID' => 0])
-                ->sort('Created', 'DESC');
-
-            $activeByBoard = $this->activeBoardMembers($organizationIDs);
-            $mapsData = [];
-            foreach ($maps as $map) {
-                $org = $map->Parent();
-                $mapsData[] = [
-                    'id'                  => $map->ID,
-                    'title'               => $map->Title,
-                    'type'                => $map->apiType(),
-                    'shortText'           => $map->ShortText,
-                    'thumbnailUrl'        => $map->BackgroundImage()->exists()
-                        ? $map->BackgroundImage()->FillMax(400, 300)->getURL()
-                        : null,
-                    'organizationTitle'   => $org->exists() ? $org->Title : null,
-                    'organizationLogoUrl' => $org->exists() ? $org->RenderLogo(80) : null,
-                ] + $this->overviewDetails($map, $activeByBoard);
-            }
-
-            return $this->jsonResponse([
-                'maps'         => $mapsData,
-                'eventPlans'   => $this->eventPlansOverview($organizationIDs),
-                'canManageAny' => $canManageAny,
-            ]);
-        } catch (\Exception $e) {
-            return $this->errorResponse('Fehler beim Laden der Lagepläne: ' . $e->getMessage(), 500);
-        }
-    }
 
     public function view(HTTPRequest $request): HTTPResponse
     {
@@ -149,7 +72,7 @@ class MapsApiController extends ApiController
             $map   = Map::get()->byID($mapID);
 
             if (!$map || !$map->exists()) {
-                return $this->errorResponse('Lageplan nicht gefunden', 404);
+                return $this->errorResponse('Plan nicht gefunden', 404);
             }
 
             if (!$this->canViewMap($map, $member)) {
@@ -162,38 +85,64 @@ class MapsApiController extends ApiController
                 'pageHash' => $page?->Hash,
                 'locked'   => $page ? $page->isLocked() : false,
             ];
-            if (!$map->isSitePlan()) {
-                $data['boardImages'] = BoardImage::urlsForBoard($map);
-                $data['imageStorage'] = $this->imageStorageInfo($map, $member);
-            }
-
-            // Umgebungskarte hinter dem Plan (MapDetail.vue) — nur mit echten Eckkoordinaten,
-            // vorhandenen Kartendaten und wenn der Plan im heruntergeladenen Bereich liegt
-            $data['basemap'] = null;
-            $corners = array_map([Map::class, 'parseCoordinates'], [
-                $map->CoordinatesUpperLeft, $map->CoordinatesUpperRight,
-                $map->CoordinatesLowerLeft, $map->CoordinatesLowerRight,
-            ]);
-            if (!in_array(null, $corners, true)) {
-                $lat = array_sum(array_column($corners, 0)) / 4;
-                $lng = array_sum(array_column($corners, 1)) / 4;
-                $data['basemap'] = MapTilesSettings::current()->clientConfig($lat, $lng);
-            }
-
-            // Lageplan eines Events: dazu das Event und die dafür ausgeliehenen Objekte
-            $event = $map->EventID ? $map->Event() : null;
-            if ($event && $event->exists()) {
-                if (!$event->isInternalFor($member)) {
-                    return $this->errorResponse('Zugriff verweigert', 403);
+            // Bilder aus alten Lageplänen, die noch auf dem ToTeam-Server liegen
+            $data['legacyImageCount'] = BoardImage::get()->filter(['MapID' => $map->ID, 'LegacyFileID:GreaterThan' => 0])->count();
+            $data['boardImages'] = BoardImage::urlsForBoard($map);
+            $data['imageStorage'] = $this->imageStorageInfo($map, $member);
+            if ($map->isBoard()) {
+                // Räume der Organisation — für Raummarker (Auswahl und Anzeige)
+                $data['rooms'] = [];
+                foreach (Room::get()->filter('OrganizationID', (int) $map->ParentID)->sort('Title') as $room) {
+                    if ($room->canView($member)) {
+                        $data['rooms'][] = ['ID' => (int) $room->ID, 'Title' => $room->Title];
+                    }
                 }
+                // Kartendaten (mit heruntergeladenem Bereich `BBox`) für Verorten und
+                // Umgebungskarte — ob der Plan darin liegt, prüft der Client an den Passpunkten
+                $data['tiles'] = MapTilesSettings::current()->areaClientConfig();
+                // Bekannter Ort als Startpunkt der Karte beim Verorten (Event-Adresse)
+                $boardEventRecord = $map->EventID ? $map->Event() : null;
+                $data['geoHint'] = $boardEventRecord && $boardEventRecord->exists() && $boardEventRecord->Latitude
+                    ? ['lat' => (float) $boardEventRecord->Latitude, 'lng' => (float) $boardEventRecord->Longitude]
+                    : null;
+            }
+
+            // Plan eines Events: dazu das Event und die dafür ausgeliehenen Objekte
+            $event = $map->EventID ? $map->Event() : null;
+            if ($event && $event->exists() && !$event->isInternalFor($member)) {
+                return $this->errorResponse('Zugriff verweigert', 403);
+            }
+            if ($map->isBoard()) {
+                // Event-Kontext: alle Events, die das Board benutzen; gewählt per ?event=ID
+                // (0 = Grundplan), ohne Angabe das eigene Event des Boards
+                $linked = $this->boardEvents($map, $member);
+                $data['linkedEvents'] = [];
+                foreach ($linked as $linkedEvent) {
+                    $data['linkedEvents'][] = [
+                        'ID'         => (int) $linkedEvent->ID,
+                        'Title'      => $linkedEvent->Title,
+                        'URLSegment' => $linkedEvent->URLSegment,
+                        'DateStart'  => $linkedEvent->DateStart ?: null,
+                        'DateEnd'    => $linkedEvent->DateEnd ?: null,
+                        'Own'        => (int) $linkedEvent->ID === (int) $map->EventID,
+                        'CanManage'  => $this->canManageEventPlans($linkedEvent, $member, Map::TYPE_BOARD),
+                    ];
+                }
+                usort($data['linkedEvents'], fn ($a, $b) => strcmp((string) $b['DateStart'], (string) $a['DateStart']));
+                $requested = $request->getVar('event');
+                $event = $requested !== null && $requested !== ''
+                    ? ($linked[(int) $requested] ?? null)
+                    : ($linked[(int) $map->EventID] ?? null);
+            }
+            if ($event && $event->exists()) {
                 $data['event'] = [
                     'ID'         => $event->ID,
                     'Title'      => $event->Title,
                     'URLSegment' => $event->URLSegment,
                 ];
                 $data['eventPlans'] = [];
-                foreach ($event->SitePlans()->sort('Title', 'ASC') as $plan) {
-                    if ($plan->isSitePlan() && $this->canViewMap($plan, $member)) {
+                foreach ($this->eventPlanMaps($event) as $plan) {
+                    if ($this->canViewMap($plan, $member)) {
                         $data['eventPlans'][] = ['ID' => $plan->ID, 'Title' => $plan->Title, 'PageHash' => $plan->textPage()?->Hash];
                     }
                 }
@@ -202,149 +151,8 @@ class MapsApiController extends ApiController
 
             return $this->jsonResponse(['map' => $data]);
         } catch (\Exception $e) {
-            return $this->errorResponse('Fehler beim Laden des Lageplans: ' . $e->getMessage(), 500);
+            return $this->errorResponse('Fehler beim Laden des Plans: ' . $e->getMessage(), 500);
         }
-    }
-
-    /**
-     * Lagepläne der Events, die man sehen darf (Events der eigenen Organisationen) —
-     * je Event und Plan ein Eintrag mit den Eckdaten des Events für die Übersicht
-     * (Tab "Events"). Reihenfolge und Aufteilung in kommend/vergangen macht das Frontend.
-     */
-    private function eventPlansOverview(array $organizationIDs): array
-    {
-        $maps = Map::get()->filter([
-            'EventID:GreaterThan'  => 0,
-            'Event.OrganizationID' => $organizationIDs ?: [0],
-        ]);
-        $entries = [];
-        $eventData = [];
-        $activeByBoard = $this->activeBoardMembers($organizationIDs);
-        foreach ($maps as $map) {
-            $event = $map->Event();
-            if (!isset($eventData[$event->ID])) {
-                $org = $event->Organization();
-                $eventData[$event->ID] = array_merge([
-                    'ID'                  => $event->ID,
-                    'Title'               => $event->Title,
-                    'URLSegment'          => $event->URLSegment,
-                    'DateStart'           => $event->DateStart ?: null,
-                    'DateEnd'             => $event->DateEnd ?: null,
-                    'TimeStart'           => $event->AllDay ? null : ($event->TimeStart ?: null),
-                    'TimeEnd'             => $event->AllDay ? null : ($event->TimeEnd ?: null),
-                    'AllDay'              => (bool) $event->AllDay,
-                    'OrganizationTitle'   => $org->exists() ? $org->Title : null,
-                    'OrganizationLogoURL' => $org->exists() ? $org->RenderLogo(80) : null,
-                ], $event->dateRange());
-            }
-            $placed = 0;
-            foreach ($event->ItemPlacements()->filter('MapID', $map->ID) as $placement) {
-                if ($placement->isPlaced()) {
-                    $placed++;
-                }
-            }
-            $entries[] = [
-                'mapId'        => $map->ID,
-                'title'        => $map->Title,
-                'type'         => $map->apiType(),
-                'thumbnailUrl' => $map->BackgroundImage()->exists()
-                    ? $map->BackgroundImage()->FillMax(400, 300)->getURL()
-                    : null,
-                'placedCount'  => $placed,
-                'event'        => $eventData[$event->ID],
-            ] + $this->overviewDetails($map, $activeByBoard);
-        }
-        return $entries;
-    }
-
-    /** Höchstzahl Elemente/Verbindungen in der Vorschau einer Board-Kachel */
-    private const PREVIEW_MAX_ITEMS = 150;
-    private const PREVIEW_MAX_CONNECTIONS = 200;
-
-    /**
-     * Typspezifische Angaben für die Kachel in der Übersicht: Lagepläne zählen
-     * Ebenen und Marker, Boards liefern eine verkleinerte Vorschau (nur die
-     * Geometrie, ohne Text), die Anzahl der Elemente, die letzte Änderung und
-     * wer gerade daran arbeitet.
-     *
-     * @param array<int, array<int, array>> $activeByBoard aus activeBoardMembers()
-     */
-    private function overviewDetails(Map $map, array $activeByBoard): array
-    {
-        if ($map->isSeating()) {
-            return [
-                'seatCount' => SeatingPlanContent::seatCount($map),
-                'showCount' => (int) $map->TicketShows()->count(),
-                'editedAt'  => $map->LastEdited ? date('c', strtotime($map->LastEdited)) : null,
-                'seatingPreview' => SeatingPlanContent::preview($map),
-            ];
-        }
-        if ($map->Type !== 'board') {
-            $layerIDs = $map->MapLayers()->column('ID');
-            return [
-                'layerCount'  => count($layerIDs),
-                'markerCount' => $layerIDs ? MapPOI::get()->filter('ParentID', $layerIDs)->count() : 0,
-            ];
-        }
-
-        $content = $this->decodeBoardContent($map);
-        $keys = ['id', 'type', 'x', 'y', 'width', 'height', 'color', 'radius', 'borderWidth', 'borderStyle', 'borderColor', 'rotation'];
-        $items = [];
-        foreach (array_slice($content['items'], 0, self::PREVIEW_MAX_ITEMS) as $item) {
-            if (is_array($item)) {
-                // Statt des Texts nur, ob es welchen gibt — die Kachel deutet ihn als Zeilen an
-                $items[] = array_intersect_key($item, array_flip($keys))
-                    + ['hasText' => trim((string) ($item['text'] ?? '')) !== ''];
-            }
-        }
-
-        return [
-            'itemCount'     => count($content['items']),
-            'editedAt'      => $map->LastEdited ? date('c', strtotime($map->LastEdited)) : null,
-            'activeMembers' => $activeByBoard[$map->ID] ?? [],
-            'preview'       => [
-                'items'       => $items,
-                'connections' => array_values(array_filter(
-                    array_slice($content['connections'], 0, self::PREVIEW_MAX_CONNECTIONS),
-                    'is_array'
-                )),
-            ],
-        ];
-    }
-
-    /**
-     * Wer gerade an welchem Board der Organisationen ist (BoardPresence, siehe
-     * boardsync) — in einer Abfrage für alle Kacheln der Übersicht.
-     *
-     * @return array<int, array<int, array{memberId: int, name: string, avatarUrl: ?string}>>
-     */
-    private function activeBoardMembers(array $organizationIDs): array
-    {
-        $boardIDs = Map::get()->filter([
-            'Type'     => 'board',
-            'ParentID' => $organizationIDs ?: [0],
-        ])->column('ID');
-        if (!$boardIDs) {
-            return [];
-        }
-
-        $byBoard = [];
-        $active = BoardPresence::get()->filter([
-            'MapID'                => $boardIDs,
-            'LastSeen:GreaterThan' => BoardPresence::thresholdFor(BoardPresence::ACTIVE_SECONDS),
-        ]);
-        foreach ($active as $entry) {
-            $member = $entry->Member();
-            if (!$member || !$member->exists()) {
-                continue;
-            }
-            $byBoard[$entry->MapID][] = [
-                'memberId'  => (int) $member->ID,
-                'name'      => $member->getDisplayName(),
-                'avatarUrl' => $member->hasMethod('RenderProfileImage') ? $member->RenderProfileImage() : null,
-            ];
-        }
-        return $byBoard;
     }
 
     /**
@@ -381,7 +189,7 @@ class MapsApiController extends ApiController
         }
 
         $board = Map::get()->byID((int) $request->param('ID'));
-        if (!$board || !$board->exists() || $board->isSitePlan()) {
+        if (!$board || !$board->exists()) {
             return $this->errorResponse('Board nicht gefunden', 404);
         }
         if (!$this->canManageMap($board, $member)) {
@@ -457,7 +265,7 @@ class MapsApiController extends ApiController
             return $this->errorResponse('Unauthorized', 401);
         }
         $board = Map::get()->byID((int) $request->param('ID'));
-        if (!$board || !$board->exists() || $board->isSitePlan() || !$this->canViewMap($board, $member)) {
+        if (!$board || !$board->exists() || !$this->canViewMap($board, $member)) {
             return $this->errorResponse('Board nicht gefunden', 404);
         }
         $event = $board->EventID ? $board->Event() : null;
@@ -473,7 +281,6 @@ class MapsApiController extends ApiController
 
     /** Bearbeiten-Recht im Text-Totem je Plan-Typ (OrgPermissions::TEXT_GROUPS) */
     private const EDIT_CODES = [
-        Map::TYPE_MAP     => OrgPermissions::TEXT_SITEPLANS_EDIT,
         Map::TYPE_BOARD   => OrgPermissions::TEXT_BOARDS_EDIT,
         Map::TYPE_SEATING => OrgPermissions::TEXT_SEATING_EDIT,
     ];
@@ -509,82 +316,34 @@ class MapsApiController extends ApiController
             if ($access && $access->canEditPage($page)) {
                 return true;
             }
-        } elseif ($member->hasOrgPermission($map->Parent(), self::EDIT_CODES[$map->apiType()] ?? OrgPermissions::TEXT_SITEPLANS_EDIT)) {
+        } elseif ($member->hasOrgPermission($map->Parent(), self::EDIT_CODES[$map->Type] ?? OrgPermissions::TEXT_BOARDS_EDIT)) {
             return true;
         }
         $event = $map->EventID ? $map->Event() : null;
         return $event && $event->exists() && $event->canBeManagedBy($member);
     }
 
-    /** Ebenen und Marker bearbeiten: wie canManageMap() */
-    private function canManageLayers(Map $map, Member $member): bool
-    {
-        return $this->canManageMap($map, $member);
-    }
-
-    /** Lageplan mit Ebenen und Markern im Format des MapRenderers */
+    /** Plan (Board oder Sitzplan) für die Editoren */
     private function formatMap(Map $map): array
     {
-        $layersData = [];
-        foreach ($map->MapLayers() as $layer) {
-            $poisData = [];
-            foreach ($layer->POIs() as $poi) {
-                $poiRoom = $poi->Room();
-                $poisData[] = [
-                    'id'          => $poi->ID,
-                    'title'       => $poi->Title,
-                    'description' => $poi->Description,
-                    'active'      => (bool) $poi->Active,
-                    'position'    => $poi->Coordinates,
-                    'markerColor' => $poi->getMarkerColor(),
-                    'markerText'  => $poi->getMarkerText(),
-                    'type'        => $poi->Type ?: 'marker',
-                    // Fläche: Eckpunkte als "lat,lng" wie position
-                    'shape'       => $poi->Type === 'area'
-                        ? array_map(fn (array $p) => $p[0] . ',' . $p[1], $poi->getShapePoints())
-                        : null,
-                    'roomId'      => ($poiRoom && $poiRoom->exists()) ? $poiRoom->ID : null,
-                    'room'        => ($poiRoom && $poiRoom->exists()) ? [
-                        'id'    => $poiRoom->ID,
-                        'title' => $poiRoom->Title,
-                    ] : null,
-                ];
-            }
-            $layersData[] = [
-                'id'         => $layer->ID,
-                'title'      => $layer->Title,
-                'active'     => (bool) $layer->Active,
-                'imageUrl'   => $layer->Image()->exists() ? $layer->Image()->getAbsoluteURL() : '',
-                'layerColor' => $layer->LayerColor ?: '#999999',
-                'pois'       => $poisData,
-            ];
-        }
-
         $boardContent = $map->isBoard()
             ? $this->decodeBoardContent($map)
-            : ['items' => [], 'connections' => []];
+            : ['items' => [], 'connections' => [], 'layers' => [], 'geo' => null];
         $seating = $map->isSeating() ? SeatingPlanContent::decode($map) : null;
 
         return [
             'id'                    => $map->ID,
-            'type'                  => $map->apiType(),
+            'type'                  => $map->Type,
             'eventId'               => (int) $map->EventID ?: null,
             'seatingItems'          => $seating['items'] ?? [],
             'seatingWalls'          => $seating['walls'] ?? [],
             'seatingSettings'       => $seating['settings'] ?? null,
             'organizationId'        => $map->ParentID,
             'title'                 => $map->Title,
-            'shortText'             => $map->ShortText,
-            'backgroundImage'       => $map->BackgroundImage()->exists()
-                ? $map->BackgroundImage()->getAbsoluteURL()
-                : null,
-            'coordinatesUpperLeft'  => $map->CoordinatesUpperLeft,
-            'coordinatesUpperRight' => $map->CoordinatesUpperRight,
-            'coordinatesLowerLeft'  => $map->CoordinatesLowerLeft,
-            'coordinatesLowerRight' => $map->CoordinatesLowerRight,
-            'layers'                => $layersData,
             'boardItems'            => $boardContent['items'],
             'boardConnections'      => $boardContent['connections'],
+            'boardLayers'           => $boardContent['layers'] ?? [],
+            'boardGeo'              => $boardContent['geo'] ?? null,
             'boardVersion'          => (int) $map->BoardVersion,
         ];
     }
@@ -634,7 +393,13 @@ class MapsApiController extends ApiController
      * Erlaubte Formen und Farben der Board-Elemente — die Gegenstücke stehen in
      * app/client/src/vue/utils/boardItems.js (BOARD_ITEM_TYPES / BOARD_COLORS).
      */
-    private const BOARD_ITEM_TYPES = ['text', 'sticky', 'rect', 'ellipse', 'diamond', 'triangle', 'heart', 'cloud', 'image'];
+    private const BOARD_ITEM_TYPES = ['text', 'sticky', 'rect', 'ellipse', 'diamond', 'triangle', 'heart', 'cloud', 'image', 'marker', 'area'];
+
+    /** Plan-Elemente: dürfen statt einer Farbe die ihrer Ebene tragen ('layer') */
+    private const BOARD_PLAN_TYPES = ['marker', 'area'];
+
+    /** Höchstens so viele Eckpunkte hat eine Raum-Fläche */
+    private const BOARD_MAX_AREA_POINTS = 200;
 
     /** Board-Bilder: höchstens so groß (der Browser verkleinert vorher auf 2560px) */
     private const BOARD_IMAGE_MAX_SIZE = 15 * 1024 * 1024;
@@ -669,25 +434,279 @@ class MapsApiController extends ApiController
     private const BOARD_MAX_BORDER_WIDTH = 12;
     private const BOARD_MAX_CONNECTIONS = 1000;
 
+    /** Ebenen eines Boards (Gegenstück: utils/boardLayers.js) */
+    private const BOARD_MAX_LAYERS = 50;
+    private const BOARD_LAYER_TITLE_MAX = 100;
+
+    /** Verortung eines Boards (Gegenstück: utils/boardGeo.js) */
+    private const BOARD_GEO_MODES = ['similarity', 'affine', 'projective'];
+    private const BOARD_MAX_GEO_POINTS = 20;
+
     /**
      * Board-Inhalt entpacken. Ältere Boards speichern nur eine Liste von
      * Elementen, neuere ein Objekt mit `items` und `connections`.
      *
-     * @return array{items: array<int, mixed>, connections: array<int, mixed>}
+     * Ebenen kamen später dazu: fehlen sie, legt der Client eine Standard-Ebene an.
+     *
+     * @return array{items: array<int, mixed>, connections: array<int, mixed>, layers: array<int, mixed>, geo: ?array}
      */
     private function decodeBoardContent(Map $map): array
     {
         $decoded = json_decode((string) $map->BoardContent, true);
         if (!is_array($decoded)) {
-            return ['items' => [], 'connections' => []];
+            return ['items' => [], 'connections' => [], 'layers' => [], 'geo' => null];
         }
         if (array_is_list($decoded)) {
-            return ['items' => $decoded, 'connections' => []];
+            return ['items' => $decoded, 'connections' => [], 'layers' => [], 'geo' => null];
         }
 
         return [
             'items' => is_array($decoded['items'] ?? null) ? $decoded['items'] : [],
             'connections' => is_array($decoded['connections'] ?? null) ? $decoded['connections'] : [],
+            'layers' => is_array($decoded['layers'] ?? null) ? $decoded['layers'] : [],
+            'geo' => is_array($decoded['geo'] ?? null) ? $decoded['geo'] : null,
+        ];
+    }
+
+    /**
+     * Ebenen säubern: eindeutige IDs, Titel, Farbe als Board-Farbschlüssel,
+     * `hidden` = standardmäßig ausgeblendet, `locked` = Elemente nicht auswählbar.
+     * Die Reihenfolge ist die Stapelfolge (erste = unten).
+     *
+     * `eventId` = Ebene gehört einem Event, das den Plan benutzt (Event-Kontext).
+     *
+     * @return array<int, array{id: string, title: string, color: string, hidden: bool, locked: bool, eventId: ?int}>
+     */
+    private function cleanBoardLayers(array $layers, array $eventIDs = []): array
+    {
+        $clean = [];
+        $seen = [];
+        foreach (array_slice($layers, 0, self::BOARD_MAX_LAYERS) as $layer) {
+            if (!is_array($layer)) {
+                continue;
+            }
+            $id = mb_substr(trim((string) ($layer['id'] ?? '')), 0, 80);
+            if ($id === '' || isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+            $title = trim((string) ($layer['title'] ?? ''));
+            $clean[] = [
+                'id' => $id,
+                'title' => mb_substr($title !== '' ? $title : 'Ebene ' . (count($clean) + 1), 0, self::BOARD_LAYER_TITLE_MAX),
+                'color' => in_array($layer['color'] ?? '', self::BOARD_ITEM_COLORS, true) ? (string) $layer['color'] : 'blue',
+                'hidden' => (bool) ($layer['hidden'] ?? false),
+                'locked' => (bool) ($layer['locked'] ?? false),
+                // Ebene eines Events, das den Plan benutzt — sonst Grundplan (null)
+                'eventId' => in_array((int) ($layer['eventId'] ?? 0), $eventIDs, true) ? (int) $layer['eventId'] : null,
+            ];
+        }
+
+        return $clean;
+    }
+
+    /** IDs aller Events, die das Board benutzen: das eigene (Map.Event) und verknüpfte (OrgEvent.Plans) */
+    private function boardEventIDs(Map $map): array
+    {
+        $ids = array_map('intval', $map->LinkedEvents()->column('ID'));
+        if ($map->EventID) {
+            $ids[] = (int) $map->EventID;
+        }
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * Events, die das Board benutzen und deren internen Teil man sehen darf, nach ID.
+     *
+     * @return array<int, OrgEvent>
+     */
+    private function boardEvents(Map $map, Member $member): array
+    {
+        $events = [];
+        foreach ($this->boardEventIDs($map) as $id) {
+            $event = OrgEvent::get()->byID($id);
+            if ($event && $event->isInternalFor($member)) {
+                $events[$id] = $event;
+            }
+        }
+        return $events;
+    }
+
+    /** Events des Boards, deren Ebenen und Objekte man bearbeiten darf */
+    private function manageableBoardEventIDs(Map $map, Member $member): array
+    {
+        $ids = [];
+        foreach ($this->boardEvents($map, $member) as $id => $event) {
+            if ($this->canManageEventPlans($event, $member, Map::TYPE_BOARD)) {
+                $ids[] = $id;
+            }
+        }
+        return $ids;
+    }
+
+    /**
+     * Speichern mit Rechten nur für Events (`$eventIDs`): Grundplan, Titel und Verortung
+     * müssen gleich bleiben, geändert werden dürfen nur Ebenen dieser Events und Elemente
+     * darauf (samt Verbindungen zwischen ihnen). Liefert die Fehlermeldung oder null.
+     *
+     * Verglichen wird lose über den JSON-Stand: gespeicherte Elemente können Felder
+     * noch nicht haben, die das Säubern heute ergänzt — die zählen nicht als Änderung.
+     */
+    private function eventOnlyChangeError(Map $board, array $new, bool $geoSent, array $eventIDs): ?string
+    {
+        $old = $this->decodeBoardContent($board);
+        $json = fn ($value) => json_decode((string) json_encode($value), true);
+        if ($new['title'] !== $board->Title) {
+            return 'Den Titel des Plans darf nur ändern, wer den Plan bearbeiten darf.';
+        }
+        if ($geoSent && $json($new['geo']) != $json($this->cleanBoardGeo($old['geo']))) {
+            return 'Die Verortung darf nur ändern, wer den Plan bearbeiten darf.';
+        }
+
+        $byID = fn (array $list) => array_column(array_filter($json($list), 'is_array'), null, 'id');
+        $oldLayers = $byID($old['layers']);
+        $newLayers = $byID($new['layers']);
+        $isEventLayer = fn (?array $layer) => $layer !== null && in_array((int) ($layer['eventId'] ?? 0), $eventIDs, true);
+        // Eine Ebene ist "frei", wenn sie vorher und nachher (soweit vorhanden) zu einem dieser Events gehört
+        $free = fn (?string $id) => $id !== null
+            && (!isset($newLayers[$id]) || $isEventLayer($newLayers[$id]))
+            && (!isset($oldLayers[$id]) || $isEventLayer($oldLayers[$id]))
+            && (isset($newLayers[$id]) || isset($oldLayers[$id]));
+        $baseMessage = 'Den Grundplan darf nur ändern, wer den Plan bearbeiten darf — nur die Ebenen des Events.';
+
+        // Ohne gespeicherte Ebenen legt der Client die Standard-Ebene erst an
+        if ($oldLayers) {
+            foreach (array_keys($oldLayers + $newLayers) as $id) {
+                $changed = ($oldLayers[$id] ?? null) != ($newLayers[$id] ?? null);
+                if ($changed && !$free((string) $id)) {
+                    return $baseMessage;
+                }
+            }
+            $baseOrder = fn (array $layers) => array_values(array_filter(array_keys($layers), fn ($id) => !$free((string) $id)));
+            if ($baseOrder($oldLayers) !== $baseOrder($newLayers)) {
+                return $baseMessage;
+            }
+        }
+
+        $fallback = array_key_first($oldLayers) ?? array_key_first($newLayers);
+        $oldItems = $byID($old['items']);
+        foreach ($oldItems as $id => $item) {
+            if (!isset($item['layerId']) || (!isset($oldLayers[$item['layerId']]) && $oldLayers)) {
+                $oldItems[$id]['layerId'] = $fallback;
+            }
+        }
+        $newItems = $byID($new['items']);
+        $layerOf = fn (string $id) => $newItems[$id]['layerId'] ?? $oldItems[$id]['layerId'] ?? null;
+        foreach (array_keys($oldItems + $newItems) as $id) {
+            $before = $oldItems[$id] ?? null;
+            $after = $newItems[$id] ?? null;
+            $changed = $before === null || $after === null;
+            foreach ($before && $after ? array_intersect_key($before, $after) : [] as $key => $value) {
+                if ($value != $after[$key]) {
+                    $changed = true;
+                    break;
+                }
+            }
+            $layersOk = (!$before || $free($before['layerId'] ?? null)) && (!$after || $free($after['layerId'] ?? null));
+            if ($changed && !$layersOk) {
+                return $baseMessage;
+            }
+        }
+        $baseItemOrder = fn (array $items) => array_values(array_filter(
+            array_keys($items),
+            fn ($id) => !$free($items[$id]['layerId'] ?? null)
+        ));
+        if ($baseItemOrder($oldItems) !== $baseItemOrder($newItems)) {
+            return $baseMessage;
+        }
+
+        $oldConnections = $byID($old['connections']);
+        $newConnections = $byID($new['connections']);
+        foreach (array_keys($oldConnections + $newConnections) as $id) {
+            $before = $oldConnections[$id] ?? null;
+            $after = $newConnections[$id] ?? null;
+            $changed = $before === null || $after === null;
+            foreach ($before && $after ? array_intersect_key($before, $after) : [] as $key => $value) {
+                if ($value != $after[$key]) {
+                    $changed = true;
+                    break;
+                }
+            }
+            if (!$changed) {
+                continue;
+            }
+            $connection = $after ?? $before;
+            $from = $layerOf((string) ($connection['fromId'] ?? ''));
+            $to = $layerOf((string) ($connection['toId'] ?? ''));
+            // Mit einem gelöschten Element fällt die Verbindung ohnehin weg
+            if (($from !== null && !$free($from)) || ($to !== null && !$free($to))) {
+                if ($after !== null || ($from !== null && $to !== null && isset($newItems[$connection['fromId']], $newItems[$connection['toId']]))) {
+                    return $baseMessage;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** Eigene und verknüpfte Boards eines Events (ohne Sitzpläne), nach Titel */
+    private function eventPlanMaps(OrgEvent $event): array
+    {
+        $maps = [];
+        foreach ($event->SitePlans() as $map) {
+            $maps[$map->ID] = $map;
+        }
+        foreach ($event->Plans() as $map) {
+            $maps[$map->ID] ??= $map;
+        }
+        $maps = array_filter($maps, fn (Map $map) => $map->isBoard());
+        usort($maps, fn (Map $a, Map $b) => strcasecmp((string) $a->Title, (string) $b->Title));
+        return $maps;
+    }
+
+    /**
+     * Verortung säubern (Gegenstück: utils/boardGeo.js): Art der Abbildung und
+     * Passpunkte Board-Pixel ↔ lat/lng. Unvollständige Punkte fallen weg; null, wenn
+     * es keine Punkte gibt.
+     *
+     * @return array{mode: string, points: array<int, array{id: string, x: float, y: float, lat: float, lng: float}>}|null
+     */
+    private function cleanBoardGeo(mixed $geo): ?array
+    {
+        if (!is_array($geo)) {
+            return null;
+        }
+        $points = [];
+        $seen = [];
+        foreach (array_slice(is_array($geo['points'] ?? null) ? $geo['points'] : [], 0, self::BOARD_MAX_GEO_POINTS) as $point) {
+            if (!is_array($point)) {
+                continue;
+            }
+            $id = mb_substr(trim((string) ($point['id'] ?? '')), 0, 80);
+            $values = [$point['x'] ?? null, $point['y'] ?? null, $point['lat'] ?? null, $point['lng'] ?? null];
+            if ($id === '' || isset($seen[$id]) || in_array(false, array_map('is_numeric', $values), true)) {
+                continue;
+            }
+            [$x, $y, $lat, $lng] = array_map('floatval', $values);
+            if (abs($lat) > 85 || abs($lng) > 180) {
+                continue;
+            }
+            $seen[$id] = true;
+            $points[] = [
+                'id' => $id,
+                'x' => max(-100000, min(100000, round($x, 2))),
+                'y' => max(-100000, min(100000, round($y, 2))),
+                'lat' => round($lat, 7),
+                'lng' => round($lng, 7),
+            ];
+        }
+        if (!$points) {
+            return null;
+        }
+
+        return [
+            'mode' => in_array($geo['mode'] ?? '', self::BOARD_GEO_MODES, true) ? (string) $geo['mode'] : self::BOARD_GEO_MODES[0],
+            'points' => $points,
         ];
     }
 
@@ -708,6 +727,39 @@ class MapsApiController extends ApiController
             'w' => $width,
             'h' => $height,
         ];
+    }
+
+    /**
+     * Zusatzfelder der Plan-Elemente: Marker (Text im Marker ≤ 4 Zeichen, Beschreibung,
+     * optional ein Raum der Organisation) und Raum-Flächen (Beschreibung, Eckpunkte als
+     * Anteile ihres Kastens, mindestens drei — sonst ein Rechteck).
+     */
+    private function cleanPlanItemFields(string $type, array $item, array $roomIDs): array
+    {
+        $description = mb_substr(trim((string) ($item['description'] ?? '')), 0, 2000);
+        if ($type === 'marker') {
+            $roomID = (int) ($item['roomId'] ?? 0);
+            return [
+                'markerText' => mb_substr(trim((string) ($item['markerText'] ?? '')), 0, 4),
+                'description' => $description,
+                'roomId' => in_array($roomID, $roomIDs, true) ? $roomID : null,
+            ];
+        }
+
+        $points = [];
+        foreach (array_slice(is_array($item['points'] ?? null) ? $item['points'] : [], 0, self::BOARD_MAX_AREA_POINTS) as $point) {
+            if (is_array($point) && is_numeric($point[0] ?? null) && is_numeric($point[1] ?? null)) {
+                $points[] = [
+                    round(max(0.0, min(1.0, (float) $point[0])), 5),
+                    round(max(0.0, min(1.0, (float) $point[1])), 5),
+                ];
+            }
+        }
+        if (count($points) < 3) {
+            $points = [[0, 0], [1, 0], [1, 1], [0, 1]];
+        }
+
+        return ['description' => $description, 'points' => $points];
     }
 
     /** POST /api/v1/maps/createboard {title, organizationId? | eventId?} */
@@ -781,8 +833,13 @@ class MapsApiController extends ApiController
         if (!$board || !$board->exists() || $board->Type !== 'board') {
             return $this->errorResponse('Board nicht gefunden', 404);
         }
+        // Wer nur ein Event verwaltet, das den Plan mitbenutzt, darf nur dessen Ebenen ändern
+        $restrictedTo = null;
         if (!$this->canManageMap($board, $member)) {
-            return $this->errorResponse('Keine Berechtigung', 403);
+            $restrictedTo = $board->textPage()?->isLocked() ? [] : $this->manageableBoardEventIDs($board, $member);
+            if (!$restrictedTo) {
+                return $this->errorResponse('Keine Berechtigung', 403);
+            }
         }
 
         $data = $this->getJsonBody();
@@ -795,6 +852,22 @@ class MapsApiController extends ApiController
         if (!$titleIsValid || !$itemsAreValid || !$connectionsAreValid) {
             return $this->errorResponse('Ungültiger Board-Inhalt.', 400);
         }
+
+        // Ohne `layers` im Aufruf bleiben die gespeicherten Ebenen
+        $layers = $this->cleanBoardLayers(
+            is_array($data['layers'] ?? null) ? $data['layers'] : $this->decodeBoardContent($board)['layers'],
+            $this->boardEventIDs($board)
+        );
+        // Ebenso die Verortung: `geo: null` löscht sie, fehlt der Schlüssel, bleibt sie
+        $geo = array_key_exists('geo', $data)
+            ? $this->cleanBoardGeo($data['geo'])
+            : $this->cleanBoardGeo($this->decodeBoardContent($board)['geo']);
+        $layerIDs = array_flip(array_column($layers, 'id'));
+        // Elemente ohne (gültige) Ebene landen auf der untersten
+        $fallbackLayerID = $layers[0]['id'] ?? null;
+
+        // Raummarker dürfen nur auf Räume der Organisation des Boards zeigen
+        $roomIDs = array_map('intval', Room::get()->filter('OrganizationID', (int) $board->ParentID)->column('ID'));
 
         $cleanItems = [];
         $itemIDs = [];
@@ -827,9 +900,11 @@ class MapsApiController extends ApiController
                 $text = '';
             }
             $itemIDs[$id] = true;
+            $isPlanItem = in_array($type, self::BOARD_PLAN_TYPES, true);
             $color = in_array($item['color'] ?? '', self::BOARD_ITEM_COLORS, true)
+                || ($isPlanItem && ($item['color'] ?? '') === 'layer')
                 ? (string) $item['color']
-                : self::BOARD_ITEM_COLORS[0];
+                : ($isPlanItem ? 'layer' : self::BOARD_ITEM_COLORS[0]);
             $borderStyle = in_array($item['borderStyle'] ?? '', self::BOARD_BORDER_STYLES, true)
                 ? (string) $item['borderStyle']
                 : self::BOARD_BORDER_STYLES[0];
@@ -858,7 +933,13 @@ class MapsApiController extends ApiController
                 'borderColor' => in_array($item['borderColor'] ?? '', self::BOARD_BORDER_COLORS, true)
                     ? (string) $item['borderColor']
                     : 'auto',
-            ] + ($imageID !== null ? ['imageId' => $imageID, 'crop' => $this->cleanCrop($item['crop'] ?? null)] : []);
+            ] + ($imageID !== null ? ['imageId' => $imageID, 'crop' => $this->cleanCrop($item['crop'] ?? null)] : [])
+              + ($isPlanItem ? $this->cleanPlanItemFields($type, $item, $roomIDs) : [])
+              + ($fallbackLayerID !== null ? [
+                  'layerId' => isset($layerIDs[(string) ($item['layerId'] ?? '')])
+                      ? (string) $item['layerId']
+                      : $fallbackLayerID,
+              ] : []);
         }
 
         // Verbindungen hängen an zwei Elementen. Fehlt eines (z.B. weil es
@@ -912,7 +993,7 @@ class MapsApiController extends ApiController
         }
 
         $content = json_encode(
-            ['items' => $cleanItems, 'connections' => $cleanConnections],
+            ['items' => $cleanItems, 'connections' => $cleanConnections, 'layers' => $layers, 'geo' => $geo],
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
         );
         if ($content === false || strlen($content) > 1000000) {
@@ -933,8 +1014,22 @@ class MapsApiController extends ApiController
                 'title' => $board->Title,
                 'items' => $current['items'],
                 'connections' => $current['connections'],
+                'layers' => $current['layers'],
+                'geo' => $current['geo'],
                 'images' => BoardImage::urlsForBoard($board),
             ], 409);
+        }
+
+        if ($restrictedTo !== null) {
+            $error = $this->eventOnlyChangeError(
+                $board,
+                ['title' => $title, 'items' => $cleanItems, 'connections' => $cleanConnections, 'layers' => $layers, 'geo' => $geo],
+                array_key_exists('geo', $data),
+                $restrictedTo
+            );
+            if ($error) {
+                return $this->errorResponse($error, 403);
+            }
         }
 
         $board->Title = $title;
@@ -942,6 +1037,7 @@ class MapsApiController extends ApiController
         $board->BoardVersion = (int) $board->BoardVersion + 1;
         $board->write();
         BoardImage::pruneUnused($board, array_values($usedImageIDs));
+        MapPOI::syncBoardAreas($board, $cleanItems);
 
         return $this->successResponse(['version' => (int) $board->BoardVersion], 'Board gespeichert');
     }
@@ -1197,6 +1293,8 @@ class MapsApiController extends ApiController
             $response['title'] = $board->Title;
             $response['items'] = $content['items'];
             $response['connections'] = $content['connections'];
+            $response['layers'] = $content['layers'];
+            $response['geo'] = $content['geo'];
             $response['images'] = BoardImage::urlsForBoard($board);
         }
 
@@ -1219,7 +1317,7 @@ class MapsApiController extends ApiController
             $map   = Map::get()->byID($mapID);
 
             if (!$map || !$map->exists()) {
-                return $this->errorResponse('Lageplan nicht gefunden', 404);
+                return $this->errorResponse('Plan nicht gefunden', 404);
             }
 
             if (!$this->canManageMap($map, $member)) {
@@ -1230,490 +1328,18 @@ class MapsApiController extends ApiController
             if ($page = $map->textPage()) {
                 $page->moveToTrash($member);
                 TextPageActivity::log($page, $member, 'trash');
-                return $this->successResponse([], 'Lageplan in den Papierkorb verschoben');
+                return $this->successResponse([], 'Plan in den Papierkorb verschoben');
             }
             $map->delete();
 
-            return $this->successResponse([], 'Lageplan gelöscht');
+            return $this->successResponse([], 'Plan gelöscht');
         } catch (\Exception $e) {
             return $this->errorResponse('Fehler beim Löschen: ' . $e->getMessage(), 500);
-        }
-    }
-
-    public function createmap(HTTPRequest $request): HTTPResponse
-    {
-        $member = $this->requireAuth();
-        if (!$member) {
-            return $this->errorResponse('Unauthorized', 401);
-        }
-
-        if ($request->httpMethod() !== 'POST') {
-            return $this->errorResponse('Method not allowed', 405);
-        }
-
-        try {
-            $data = $this->getJsonBody();
-
-            if (empty($data['title'])) {
-                return $this->errorResponse('Titel ist erforderlich', 400);
-            }
-
-            $orgID = (int) ($data['organizationId'] ?? 0);
-            $org   = Organization::get()->byID($orgID);
-            if (!$org || !$org->exists()) {
-                return $this->errorResponse('Organisation nicht gefunden', 404);
-            }
-
-            if (!$member->hasOrgPermission($org, OrgPermissions::TEXT_SITEPLANS_EDIT)) {
-                return $this->errorResponse('Keine Berechtigung für diese Organisation', 403);
-            }
-
-            $map                       = Map::create();
-            $map->Title                = $data['title'];
-            $map->ShortText            = $data['shortText'] ?? '';
-            $map->ParentID             = $orgID;
-            $map->AuthorID             = $member->ID;
-            $map->CoordinatesUpperLeft  = $data['coordinatesUpperLeft'] ?? '';
-            $map->CoordinatesUpperRight = $data['coordinatesUpperRight'] ?? '';
-            $map->CoordinatesLowerLeft  = $data['coordinatesLowerLeft'] ?? '';
-            $map->CoordinatesLowerRight = $data['coordinatesLowerRight'] ?? '';
-            $map->Active               = true;
-            $map->write();
-
-            return $this->successResponse(['mapId' => $map->ID], 'Lageplan erstellt');
-        } catch (\Exception $e) {
-            return $this->errorResponse('Fehler beim Erstellen: ' . $e->getMessage(), 500);
-        }
-    }
-
-    /** POST /api/v1/maps/updatemap/$ID {title?, shortText?} — Titel und Beschreibung ändern */
-    public function updatemap(HTTPRequest $request): HTTPResponse
-    {
-        $member = $this->requireAuth();
-        if (!$member) {
-            return $this->errorResponse('Unauthorized', 401);
-        }
-
-        if ($request->httpMethod() !== 'POST') {
-            return $this->errorResponse('Method not allowed', 405);
-        }
-
-        $map = Map::get()->byID((int) $request->param('ID'));
-        if (!$map || !$map->exists()) {
-            return $this->errorResponse('Lageplan nicht gefunden', 404);
-        }
-
-        if (!$this->canManageMap($map, $member)) {
-            return $this->errorResponse('Keine Berechtigung', 403);
-        }
-
-        $data = $this->getJsonBody();
-        if (array_key_exists('title', $data)) {
-            $title = trim((string) $data['title']);
-            if ($title === '') {
-                return $this->errorResponse('Titel ist erforderlich', 400);
-            }
-            if (mb_strlen($title) > 255) {
-                return $this->errorResponse('Der Titel ist zu lang', 400);
-            }
-            $map->Title = $title;
-        }
-        if (array_key_exists('shortText', $data)) {
-            $map->ShortText = trim((string) $data['shortText']);
-        }
-
-        // Eckkoordinaten: alle vier oder keine; vorhandene Marker werden mit umgerechnet
-        $corners = null;
-        if (isset($data['coordinates']) && is_array($data['coordinates'])) {
-            $corners = [];
-            foreach (['UL', 'UR', 'LL', 'LR'] as $key) {
-                $value = trim((string) ($data['coordinates'][$key] ?? ''));
-                if ($value !== '' && !Map::parseCoordinates($value)) {
-                    return $this->errorResponse('Ungültige Koordinaten: "' . $value . '" (Format: Breitengrad, Längengrad)', 400);
-                }
-                $corners[$key] = $value;
-            }
-            $filled = count(array_filter($corners, fn ($v) => $v !== ''));
-            if ($filled !== 0 && $filled !== 4) {
-                return $this->errorResponse('Bitte alle vier Eckkoordinaten angeben oder alle leer lassen', 400);
-            }
-        }
-
-        $map->write();
-        if ($corners !== null) {
-            $map->changeCorners($corners);
-        }
-
-        return $this->successResponse([], 'Lageplan gespeichert');
-    }
-
-    public function uploadbackgroundimage(HTTPRequest $request): HTTPResponse
-    {
-        $member = $this->requireAuth();
-        if (!$member) {
-            return $this->errorResponse('Unauthorized', 401);
-        }
-
-        try {
-            $mapID = $request->param('ID');
-            $map   = Map::get()->byID($mapID);
-
-            if (!$map || !$map->exists()) {
-                return $this->errorResponse('Lageplan nicht gefunden', 404);
-            }
-
-            if (!$this->canManageMap($map, $member)) {
-                return $this->errorResponse('Keine Berechtigung', 403);
-            }
-
-            if (!isset($_FILES['image']) || $_FILES['image']['error'] !== UPLOAD_ERR_OK) {
-                return $this->errorResponse('Keine Datei hochgeladen', 400);
-            }
-
-            $validator = new Upload_Validator();
-            $validator->setAllowedExtensions(['jpg', 'jpeg', 'png', 'webp']);
-            $validator->setAllowedMaxFileSize(10 * 1024 * 1024);
-
-            $upload = new Upload();
-            $upload->setValidator($validator);
-
-            $file   = new Image();
-            $result = $upload->loadIntoFile($_FILES['image'], $file, 'Maps');
-
-            if (!$result) {
-                return $this->errorResponse('Upload-Fehler: ' . implode(', ', $upload->getErrors()), 400);
-            }
-
-            $file->write();
-            $file->publishSingle();
-
-            $map->BackgroundImageID = $file->ID;
-            $map->write();
-
-            return $this->successResponse(['imageUrl' => $file->getAbsoluteURL()], 'Bild hochgeladen');
-        } catch (\Exception $e) {
-            return $this->errorResponse('Fehler: ' . $e->getMessage(), 500);
-        }
-    }
-
-    public function deletelayer(HTTPRequest $request): HTTPResponse
-    {
-        $member = $this->requireAuth();
-        if (!$member) {
-            return $this->errorResponse('Unauthorized', 401);
-        }
-
-        if ($request->httpMethod() !== 'POST') {
-            return $this->errorResponse('Method not allowed', 405);
-        }
-
-        try {
-            $layerID = $request->param('ID');
-            $layer   = MapLayer::get()->byID($layerID);
-
-            if (!$layer || !$layer->exists()) {
-                return $this->errorResponse('Ebene nicht gefunden', 404);
-            }
-
-            $layerMap = $layer->Parent();
-            $layerOrg = ($layerMap && $layerMap->exists()) ? $layerMap->Parent() : null;
-            if (!$layerOrg || !$layerOrg->exists() || !$this->canManageLayers($layerMap, $member)) {
-                return $this->errorResponse('Keine Berechtigung', 403);
-            }
-
-            $layer->delete();
-
-            return $this->successResponse([], 'Ebene gelöscht');
-        } catch (\Exception $e) {
-            return $this->errorResponse('Fehler beim Löschen: ' . $e->getMessage(), 500);
-        }
-    }
-
-    public function savelayer(HTTPRequest $request): HTTPResponse
-    {
-        $member = $this->requireAuth();
-        if (!$member) {
-            return $this->errorResponse('Unauthorized', 401);
-        }
-
-        if ($request->httpMethod() !== 'POST') {
-            return $this->errorResponse('Method not allowed', 405);
-        }
-
-        try {
-            $layerID = $request->param('ID');
-            if (!$layerID) {
-                return $this->errorResponse('Keine Layer-ID angegeben', 400);
-            }
-
-            $layer = MapLayer::get()->byID($layerID);
-            if (!$layer || !$layer->exists()) {
-                return $this->errorResponse('Ebene nicht gefunden', 404);
-            }
-
-            $layerMap = $layer->Parent();
-            $layerOrg = ($layerMap && $layerMap->exists()) ? $layerMap->Parent() : null;
-            if (!$layerOrg || !$layerOrg->exists() || !$this->canManageLayers($layerMap, $member)) {
-                return $this->errorResponse('Keine Berechtigung', 403);
-            }
-
-            $data = $this->getJsonBody();
-            if (!$data) {
-                return $this->errorResponse('Ungültige Daten', 400);
-            }
-
-            if (isset($data['title'])) {
-                $layer->Title = $data['title'];
-            }
-            if (isset($data['description'])) {
-                $layer->Description = $data['description'];
-            }
-            if (isset($data['layerColor'])) {
-                $layer->LayerColor = $data['layerColor'];
-            }
-            if (isset($data['active'])) {
-                $layer->Active = (bool) $data['active'];
-            }
-
-            $sentPoiIds = [];
-
-            if (isset($data['pois']) && is_array($data['pois'])) {
-                foreach ($data['pois'] as $poiData) {
-                    $isNew = !empty($poiData['isNew']);
-
-                    if ($isNew) {
-                        $poi           = MapPOI::create();
-                        $poi->ParentID = $layer->ID;
-                        $poi->Active   = true;
-                    } else {
-                        if (!isset($poiData['id'])) {
-                            continue;
-                        }
-                        $poi = MapPOI::get()->byID((int) $poiData['id']);
-                        if (!$poi || $poi->ParentID != $layer->ID) {
-                            continue;
-                        }
-                    }
-
-                    if (isset($poiData['title'])) {
-                        $poi->Title = $poiData['title'];
-                    }
-                    if (isset($poiData['description'])) {
-                        $poi->Description = $poiData['description'];
-                    }
-                    if (isset($poiData['position'])) {
-                        $poi->Coordinates = $poiData['position'];
-                    }
-                    if (isset($poiData['markerColor'])) {
-                        $poi->MarkerColor = $poiData['markerColor'];
-                    }
-                    if (isset($poiData['markerText'])) {
-                        $poi->MarkerText = $poiData['markerText'];
-                    }
-                    if (isset($poiData['active'])) {
-                        $poi->Active = (bool) $poiData['active'];
-                    }
-
-                    $type = $poiData['type'] ?? 'marker';
-                    if ($type === 'area') {
-                        // Räume als Fläche gibt es nur auf Lageplänen eines Events
-                        if (!$layerMap->EventID) {
-                            return $this->errorResponse('Räume als Fläche gibt es nur auf Lageplänen eines Events', 400);
-                        }
-                        $points = [];
-                        foreach (is_array($poiData['shape'] ?? null) ? $poiData['shape'] : [] as $value) {
-                            $point = Map::parseCoordinates(is_string($value) ? $value : null);
-                            if ($point) {
-                                $points[] = $point;
-                            }
-                        }
-                        if (count($points) < 3 || count($points) > MapPOI::MAX_SHAPE_POINTS) {
-                            return $this->errorResponse(sprintf('Der Raum „%s“ braucht mindestens 3 Eckpunkte', $poiData['title'] ?? ''), 400);
-                        }
-                        $poi->Type = 'area';
-                        $poi->RoomID = 0;
-                        $poi->setShapePoints($points);
-                    } elseif ($type === 'room') {
-                        $roomID = (int) ($poiData['roomId'] ?? 0);
-                        $room   = $roomID ? Room::get()->byID($roomID) : null;
-                        if (!$room || !$room->exists() || (int) $room->OrganizationID !== (int) $layerOrg->ID) {
-                            return $this->errorResponse('Ungültiger oder fremder Raum für Raummarker', 400);
-                        }
-                        $poi->Type   = 'room';
-                        $poi->RoomID = $roomID;
-                    } else {
-                        $poi->Type   = 'marker';
-                        $poi->RoomID = 0;
-                        $poi->Shape  = null;
-                    }
-
-                    $poi->write();
-                    $sentPoiIds[] = $poi->ID; // Track real ID (handles both new and existing)
-                }
-
-                foreach ($layer->POIs() as $existingPOI) {
-                    if (!in_array($existingPOI->ID, $sentPoiIds)) {
-                        $existingPOI->delete();
-                    }
-                }
-            }
-
-            $layer->write();
-
-            return $this->successResponse([], 'Ebene gespeichert');
-        } catch (\Exception $e) {
-            return $this->errorResponse('Fehler beim Speichern: ' . $e->getMessage(), 500);
-        }
-    }
-
-    public function uploadlayerimage(HTTPRequest $request): HTTPResponse
-    {
-        $member = $this->requireAuth();
-        if (!$member) {
-            return $this->errorResponse('Unauthorized', 401);
-        }
-
-        try {
-            $layerID = $request->param('ID');
-            $layer   = MapLayer::get()->byID($layerID);
-
-            if (!$layer || !$layer->exists()) {
-                return $this->errorResponse('Ebene nicht gefunden', 404);
-            }
-
-            $layerMap = $layer->Parent();
-            $layerOrg = ($layerMap && $layerMap->exists()) ? $layerMap->Parent() : null;
-            if (!$layerOrg || !$layerOrg->exists() || !$this->canManageLayers($layerMap, $member)) {
-                return $this->errorResponse('Keine Berechtigung', 403);
-            }
-
-            if (!isset($_FILES['image']) || $_FILES['image']['error'] !== UPLOAD_ERR_OK) {
-                return $this->errorResponse('Keine Datei hochgeladen', 400);
-            }
-
-            $validator = new Upload_Validator();
-            $validator->setAllowedExtensions(['jpg', 'jpeg', 'png', 'webp']);
-            $validator->setAllowedMaxFileSize(10 * 1024 * 1024);
-
-            $upload = new Upload();
-            $upload->setValidator($validator);
-
-            $file   = new Image();
-            $result = $upload->loadIntoFile($_FILES['image'], $file, 'MapLayers');
-
-            if (!$result) {
-                return $this->errorResponse('Upload-Fehler: ' . implode(', ', $upload->getErrors()), 400);
-            }
-
-            $file->write();
-            $file->publishSingle();
-
-            $layer->ImageID = $file->ID;
-            $layer->write();
-
-            return $this->successResponse(['imageUrl' => $file->getAbsoluteURL()], 'Bild hochgeladen');
-        } catch (\Exception $e) {
-            return $this->errorResponse('Fehler: ' . $e->getMessage(), 500);
-        }
-    }
-
-    public function createlayer(HTTPRequest $request): HTTPResponse
-    {
-        $member = $this->requireAuth();
-        if (!$member) {
-            return $this->errorResponse('Unauthorized', 401);
-        }
-
-        if ($request->httpMethod() !== 'POST') {
-            return $this->errorResponse('Method not allowed', 405);
-        }
-
-        try {
-            $mapID = $request->param('ID');
-            $map   = Map::get()->byID($mapID);
-
-            if (!$map || !$map->exists()) {
-                return $this->errorResponse('Lageplan nicht gefunden', 404);
-            }
-
-            if (!$this->canManageLayers($map, $member)) {
-                return $this->errorResponse('Keine Berechtigung', 403);
-            }
-
-            $data = $this->getJsonBody();
-
-            $layer             = MapLayer::create();
-            $layer->Title      = $data['title'] ?? 'Neue Ebene';
-            $layer->Description = $data['description'] ?? '';
-            $layer->LayerColor = $data['layerColor'] ?? '#999999';
-            $layer->ParentID   = $map->ID;
-            $layer->Active     = true;
-            $layer->SortOrder  = $map->MapLayers()->count();
-            $layer->write();
-
-            return $this->successResponse([
-                'layerId' => $layer->ID,
-                'layer'   => [
-                    'id'         => $layer->ID,
-                    'title'      => $layer->Title,
-                    'active'     => true,
-                    'imageUrl'   => '',
-                    'layerColor' => $layer->LayerColor,
-                    'pois'       => [],
-                ],
-            ], 'Ebene erstellt');
-        } catch (\Exception $e) {
-            return $this->errorResponse('Fehler: ' . $e->getMessage(), 500);
-        }
-    }
-
-    /** POST /api/v1/maps/reorderlayers/$ID — body: { layerIds: [id, id, ...] } in the new display order */
-    public function reorderlayers(HTTPRequest $request): HTTPResponse
-    {
-        $member = $this->requireAuth();
-        if (!$member) {
-            return $this->errorResponse('Unauthorized', 401);
-        }
-
-        if ($request->httpMethod() !== 'POST') {
-            return $this->errorResponse('Method not allowed', 405);
-        }
-
-        try {
-            $mapID = $request->param('ID');
-            $map   = Map::get()->byID($mapID);
-
-            if (!$map || !$map->exists()) {
-                return $this->errorResponse('Lageplan nicht gefunden', 404);
-            }
-
-            if (!$this->canManageLayers($map, $member)) {
-                return $this->errorResponse('Keine Berechtigung', 403);
-            }
-
-            $data = $this->getJsonBody();
-            $layerIDs = $data['layerIds'] ?? null;
-            if (!is_array($layerIDs)) {
-                return $this->errorResponse('Ungültige Daten', 400);
-            }
-
-            foreach ($layerIDs as $sortOrder => $layerID) {
-                $layer = MapLayer::get()->byID((int) $layerID);
-                if (!$layer || $layer->ParentID != $map->ID) {
-                    continue; // ignore stray/foreign IDs rather than failing the whole reorder
-                }
-                $layer->SortOrder = $sortOrder;
-                $layer->write();
-            }
-
-            return $this->successResponse([], 'Reihenfolge gespeichert');
-        } catch (\Exception $e) {
-            return $this->errorResponse('Fehler beim Speichern der Reihenfolge: ' . $e->getMessage(), 500);
         }
     }
 
     // ---------------------------------------------------------------------
-    // Lagepläne eines Events (OrgEvent): ausgeliehene Objekte platzieren
+    // Boards eines Events (OrgEvent): ausgeliehene Objekte platzieren
     // ---------------------------------------------------------------------
 
     /** Event per ID oder URL-Segment — nur für Mitglieder der Organisation */
@@ -1729,10 +1355,10 @@ class MapsApiController extends ApiController
      * Pläne eines Events anlegen und Objekte platzieren darf, wer das Event
      * verwalten oder Pläne dieses Typs im Text-Totem bearbeiten darf
      */
-    private function canManageEventPlans(OrgEvent $event, Member $member, string $type = Map::TYPE_MAP): bool
+    private function canManageEventPlans(OrgEvent $event, Member $member, string $type = Map::TYPE_BOARD): bool
     {
         return $event->canBeManagedBy($member)
-            || $member->hasOrgPermission($event->Organization(), self::EDIT_CODES[$type] ?? OrgPermissions::TEXT_SITEPLANS_EDIT);
+            || $member->hasOrgPermission($event->Organization(), self::EDIT_CODES[$type] ?? OrgPermissions::TEXT_BOARDS_EDIT);
     }
 
     /**
@@ -1791,57 +1417,53 @@ class MapsApiController extends ApiController
         ];
     }
 
-    /** Gesamter Stand für die Karten "Lagepläne" und "Inventar" der Event-Seite */
+    /** Gesamter Stand für die Karten "Pläne" und "Inventar" der Event-Seite */
     private function formatEventPlans(OrgEvent $event, Member $member): array
     {
         $items = $this->eventItems($event);
         $placedCounts = array_count_values(array_filter(array_column($items, 'MapID')));
 
         $plans = [];
-        foreach ($event->SitePlans()->sort('Title', 'ASC') as $map) {
-            if (!$map->isSitePlan() || !$this->canViewMap($map, $member)) {
+        foreach ($this->eventPlanMaps($event) as $map) {
+            if (!$this->canViewMap($map, $member)) {
                 continue;
             }
             $plans[] = [
                 'ID'           => $map->ID,
                 'PageHash'     => $map->textPage()?->Hash,
                 'Title'        => $map->Title,
-                'ThumbnailURL' => $map->BackgroundImage()->exists() ? $map->BackgroundImage()->FillMax(400, 300)->getURL() : null,
+                'Type'         => $map->Type,
+                // Mitbenutzt (z.B. Gelände der Organisation) statt eigener Plan des Events
+                'Linked'       => (int) $map->EventID !== (int) $event->ID,
                 'PlacedCount'  => $placedCounts[$map->ID] ?? 0,
             ];
         }
 
-        // Vorlagen zum Kopieren: alle Lagepläne der eigenen Organisationen, auch die
-        // anderer Events (z.B. der Plan vom letzten Jahr)
         $canManage = $this->canManageEventPlans($event, $member);
-        $sources = [];
+
+        // Zum Mitbenutzen: Boards der Organisation des Events (keine eigenen anderer Events)
+        $linkSources = [];
         if ($canManage) {
-            $maps = Map::get()->filter(['ParentID' => $member->getOrganizationIDs() ?: [0], 'Active' => true])
+            $linkedIDs = array_column($plans, 'ID');
+            $boards = Map::get()->filter(['ParentID' => (int) $event->OrganizationID, 'Type' => Map::TYPE_BOARD, 'EventID' => 0])
                 ->sort('Title', 'ASC');
-            foreach ($maps as $map) {
-                if (!$map->isSitePlan() || !$this->canViewMap($map, $member)) {
-                    continue;
+            foreach ($boards as $map) {
+                if (!in_array((int) $map->ID, $linkedIDs, true) && $this->canViewMap($map, $member)) {
+                    $linkSources[] = ['ID' => $map->ID, 'Title' => $map->Title];
                 }
-                $mapEvent = $map->EventID ? $map->Event() : null;
-                $sources[] = [
-                    'ID'                => $map->ID,
-                    'Title'             => $map->Title,
-                    'OrganizationTitle' => $map->Parent()->exists() ? $map->Parent()->Title : null,
-                    'EventTitle'        => $mapEvent && $mapEvent->exists() ? $mapEvent->Title : null,
-                ];
             }
         }
 
         return [
             'plans'            => $plans,
-            'copySources'      => $sources,
+            'linkSources'      => $linkSources,
             'items'            => $items,
             'CanManage'        => $canManage,
             'CanRequestRental' => $member->hasOrgPermission($event->Organization(), OrgPermissions::INVENTORY_REQUEST_RENTAL),
         ];
     }
 
-    /** GET /api/v1/maps/eventPlans/$ID — Lagepläne und ausgeliehene Objekte eines Events */
+    /** GET /api/v1/maps/eventPlans/$ID — Boards und ausgeliehene Objekte eines Events */
     public function eventPlans(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -1856,10 +1478,8 @@ class MapsApiController extends ApiController
     }
 
     /**
-     * POST /api/v1/maps/eventPlanCreate/$ID {Title, SourceMapID?}
-     * Legt einen eigenen Lageplan des Events an — leer oder als Kopie eines Lageplans
-     * der eigenen Organisationen (samt Ebenen und Markern). Antwort: { mapId, ...Stand }.
-     * Das Hintergrundbild eines leeren Plans lädt das Frontend danach hoch.
+     * POST /api/v1/maps/eventPlanCreate/$ID {Title}
+     * Legt ein leeres, eigenes Board des Events an. Antwort: { mapId, ...Stand }.
      */
     public function eventPlanCreate(HTTPRequest $request): HTTPResponse
     {
@@ -1884,31 +1504,87 @@ class MapsApiController extends ApiController
             return $this->errorResponse('Titel ist erforderlich', 400);
         }
 
-        $sourceID = (int) ($body['SourceMapID'] ?? 0);
-        if ($sourceID) {
-            $source = Map::get()->filter(['ID' => $sourceID, 'ParentID' => $member->getOrganizationIDs() ?: [0]])->first();
-            if (!$source || !$source->isSitePlan()) {
-                return $this->errorResponse('Vorlage nicht gefunden', 404);
+        // Ein eigenes Board des Events. Kopien gibt es nicht mehr — einen Plan der
+        // Organisation benutzt das Event mit (eventPlanLink)
+        $map = Map::create([
+            'Title'        => $title,
+            'Type'         => Map::TYPE_BOARD,
+            'BoardContent' => '[]',
+            'ParentID'     => $event->OrganizationID,
+            'EventID'      => $event->ID,
+            'AuthorID'     => $member->ID,
+            'Active'       => true,
+        ]);
+        $map->write();
+
+        return $this->successResponse(['mapId' => $map->ID] + $this->formatEventPlans($event, $member), 'Board angelegt');
+    }
+
+    /**
+     * POST /api/v1/maps/eventPlanLink/$ID {MapID} — ein Board der Organisation für das
+     * Event mitbenutzen (wie eine weitere Vorstellung auf demselben Sitzplan): keine Kopie,
+     * Event-Eigenes kommt auf Ebenen des Events.
+     */
+    public function eventPlanLink(HTTPRequest $request): HTTPResponse
+    {
+        return $this->changeEventPlanLink($request, true);
+    }
+
+    /**
+     * POST /api/v1/maps/eventPlanUnlink/$ID {MapID} — Board nicht mehr mitbenutzen. Die
+     * Ebenen des Events bleiben im Board (unsichtbar, kommen beim erneuten Verknüpfen
+     * wieder), Objekte darauf gelten als nicht platziert (Notizen bleiben).
+     */
+    public function eventPlanUnlink(HTTPRequest $request): HTTPResponse
+    {
+        return $this->changeEventPlanLink($request, false);
+    }
+
+    private function changeEventPlanLink(HTTPRequest $request, bool $link): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        $event = $this->findEventFor((string) $request->param('ID'), $member);
+        if (!$event) {
+            return $this->errorResponse('Event nicht gefunden', 404);
+        }
+        if (!$this->canManageEventPlans($event, $member, Map::TYPE_BOARD)) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+        $map = Map::get()->byID((int) ($this->getJsonBody()['MapID'] ?? 0));
+        if (!$map || !$map->isBoard() || (int) $map->EventID === (int) $event->ID) {
+            return $this->errorResponse('Plan nicht gefunden', 404);
+        }
+        if ($link) {
+            $sameOrg = (int) $map->ParentID === (int) $event->OrganizationID;
+            if (!$sameOrg || $map->EventID || !$this->canViewMap($map, $member)) {
+                return $this->errorResponse('Dieser Plan kann nicht verknüpft werden', 400);
             }
-            $map = $source->copyForEvent($event, $title, $member->ID);
+            $event->Plans()->add($map);
         } else {
-            $map = Map::create([
-                'Title'    => $title,
-                'ParentID' => $event->OrganizationID,
-                'EventID'  => $event->ID,
-                'AuthorID' => $member->ID,
-                'Active'   => true,
-            ]);
-            $map->write();
+            $event->Plans()->remove($map);
+            foreach ($event->ItemPlacements()->filter('MapID', $map->ID) as $placement) {
+                $placement->MapID = 0;
+                $placement->Coordinates = null;
+                $this->writeOrDropPlacement($placement);
+            }
         }
 
-        return $this->successResponse(['mapId' => $map->ID] + $this->formatEventPlans($event, $member), 'Lageplan angelegt');
+        return $this->successResponse(
+            ['mapId' => (int) $map->ID] + $this->formatEventPlans($event, $member),
+            $link ? 'Plan verknüpft' : 'Plan gelöst'
+        );
     }
 
     /**
      * POST /api/v1/maps/eventPlacementSave/$ID {ItemID, MapID?, Position?, Note?, MarkerText?}
-     * Platziert ein Objekt des Events (MapID + Position "lat,lng"), nimmt es vom
-     * Lageplan (MapID null/0) und/oder ändert die Notiz. Nur übergebene Schlüssel
+     * Platziert ein Objekt des Events (MapID + Position "x,y" in Board-Pixeln), nimmt es vom
+     * Board (MapID null/0) und/oder ändert die Notiz. Nur übergebene Schlüssel
      * werden geändert. Antwort: die aktualisierte Objektliste.
      */
     public function eventPlacementSave(HTTPRequest $request): HTTPResponse
@@ -1940,11 +1616,12 @@ class MapsApiController extends ApiController
         if (array_key_exists('MapID', $body)) {
             $mapID = (int) $body['MapID'];
             if ($mapID) {
-                $map = $event->SitePlans()->byID($mapID);
-                if (!$map || !$map->isSitePlan()) {
-                    return $this->errorResponse('Lageplan gehört nicht zu diesem Event', 400);
+                $map = $this->eventPlanMaps($event);
+                $map = current(array_filter($map, fn (Map $candidate) => (int) $candidate->ID === $mapID)) ?: null;
+                if (!$map) {
+                    return $this->errorResponse('Der Plan gehört nicht zu diesem Event', 400);
                 }
-                $position = $this->normalizePosition((string) ($body['Position'] ?? ''));
+                $position = $this->normalizeBoardPosition((string) ($body['Position'] ?? ''));
                 if (!$position) {
                     return $this->errorResponse('Ungültige Position', 400);
                 }
@@ -1974,22 +1651,15 @@ class MapsApiController extends ApiController
         return $this->successResponse(['items' => $this->eventItems($event)], 'Gespeichert');
     }
 
-    /**
-     * "lat,lng" wie bei MapPOI — auf 8 Nachkommastellen, da JavaScript kleine Werte
-     * (Lagepläne ohne echte Koordinaten liegen um 0) auch als "1e-7" schreibt
-     */
-    private function normalizePosition(string $value): ?string
+    /** Position auf einem Board: "x,y" in Board-Pixeln, auf eine Nachkommastelle */
+    private function normalizeBoardPosition(string $value): ?string
     {
         $parts = array_map('trim', explode(',', $value));
         if (count($parts) !== 2 || !is_numeric($parts[0]) || !is_numeric($parts[1])) {
             return null;
         }
-        [$lat, $lng] = array_map('floatval', $parts);
-        if (abs($lat) > 90 || abs($lng) > 180) {
-            return null;
-        }
-        $format = fn (float $n) => rtrim(rtrim(sprintf('%.8F', $n), '0'), '.') ?: '0';
-        return $format($lat) . ',' . $format($lng);
+        [$x, $y] = array_map(fn ($n) => round(max(-100000, min(100000, (float) $n)), 1), $parts);
+        return $x . ',' . $y;
     }
 
     /** Ein Eintrag ohne Platz, Notiz und Marker-Text hat keinen Inhalt mehr */

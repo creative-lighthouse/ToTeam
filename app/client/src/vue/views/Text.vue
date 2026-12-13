@@ -258,7 +258,7 @@ function toggleSection(name) {
 }
 
 // Titel neuer Seiten je Typ
-const NEW_TITLES = { notebook: 'Neues Notizbuch', siteplan: 'Neuer Lageplan', board: 'Neues Board', seating: 'Neuer Sitzplan' }
+const NEW_TITLES = { notebook: 'Neues Notizbuch', board: 'Neues Board', seating: 'Neuer Sitzplan' }
 
 async function createOfType(type, parentId) {
   const response = await store.createPage({ Type: type, ParentID: parentId || 0, Title: NEW_TITLES[type] || 'Neue Seite' })

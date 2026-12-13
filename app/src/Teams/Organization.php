@@ -255,7 +255,6 @@ class Organization extends DataObject implements PermissionProvider
             OrgPermissions::FOOD_MANAGE_MEALS,
             OrgPermissions::LINKS_MANAGE,
             ...OrgPermissions::textViewCodes(),
-            OrgPermissions::TEXT_SITEPLANS_EDIT,
             OrgPermissions::TEXT_BOARDS_EDIT,
             OrgPermissions::TEXT_SEATING_EDIT,
             OrgPermissions::ROOMS_CREATE,

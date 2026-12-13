@@ -1,0 +1,251 @@
+@use "../../base/variables" as *;
+
+// Werkzeug "Verorten" (BoardGeoPanel.vue): schwebt oben rechts über der Zeichenfläche
+.board-geo-panel {
+    position: absolute;
+    z-index: 6;
+    top: 76px;
+    right: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    width: min(22rem, calc(100vw - 32px));
+    max-height: calc(100% - 200px);
+    overflow-y: auto;
+    padding: 0.75rem;
+    border-radius: var(--BorderRadiusLarge);
+    background: var(--ColorWhite);
+    box-shadow: var(--BoxShadowMenu);
+    box-sizing: border-box;
+    font-size: 0.9rem;
+}
+
+// Eingebettet: unter den schwebenden Anwesenden oben rechts
+.area_content .section.section--BoardView.is-embedded .board-geo-panel {
+    top: 60px;
+}
+
+.board-geo-panel_head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+
+    h2 {
+        flex: 1;
+        margin: 0;
+        font-size: 0.95rem;
+    }
+}
+
+.board-geo-panel_close {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ColorGray);
+    cursor: pointer;
+
+    @include hover {
+        background: var(--ColorVeryLightGray);
+    }
+}
+
+.board-geo-panel_hint,
+.board-geo-panel_note {
+    margin: 0;
+    color: var(--ColorDarkGray);
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+.board-geo-panel_map {
+    flex-shrink: 0;
+    height: 220px;
+    border-radius: var(--BorderRadiusSmall);
+    overflow: hidden;
+    outline: 1px solid var(--ColorVeryLightGray);
+
+    &.is-picking {
+        outline: 2px solid var(--ColorPrimary);
+    }
+}
+
+// Passpunkte auf der kleinen Karte (MapLibre-Marker)
+.board-geo-panel_marker {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #444;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    color: #fff;
+    font: 700 11px/1 sans-serif;
+    cursor: move;
+
+    &.is-active {
+        background: var(--ColorPrimary);
+    }
+
+    &.is-guess {
+        border-style: dashed;
+        background: rgba(0, 0, 0, 0.25);
+        cursor: default;
+        pointer-events: none;
+    }
+}
+
+.board-geo-panel_points {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 3px 4px;
+        border-radius: var(--BorderRadiusSmall);
+        cursor: pointer;
+
+        &.is-active {
+            background: color-mix(in srgb, var(--ColorPrimary) 10%, transparent);
+        }
+
+        &.is-off .board-geo-panel_residual {
+            color: var(--ColorStatusBad);
+            font-weight: 600;
+        }
+
+        &.is-draft .board-geo-panel_number {
+            background: var(--ColorStatusWarning);
+        }
+    }
+}
+
+.board-geo-panel_number {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--ColorDarkGray);
+    color: var(--ColorWhite);
+    font-size: 11px;
+    font-weight: 700;
+
+    .is-active & {
+        background: var(--ColorPrimary);
+    }
+}
+
+.board-geo-panel_coords {
+    flex: 1;
+    min-width: 0;
+    padding: 3px 6px;
+    border: 1px solid transparent;
+    border-radius: var(--BorderRadiusSmall);
+    background: transparent;
+    color: var(--ColorBlack);
+    font: inherit;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+
+    &:hover,
+    &:focus {
+        border-color: var(--ColorLightGray);
+        background: var(--ColorWhite);
+        outline: none;
+    }
+}
+
+.board-geo-panel_residual {
+    flex-shrink: 0;
+    min-width: 3.2rem;
+    color: var(--ColorGray);
+    font-size: 0.78rem;
+    text-align: right;
+}
+
+.board-geo-panel_remove {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ColorGray);
+    cursor: pointer;
+
+    @include hover {
+        background: var(--ColorVeryLightGray);
+        color: var(--ColorStatusBad);
+    }
+}
+
+.board-geo-panel_field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    color: var(--ColorDarkGray);
+    font-size: 0.8rem;
+
+    select {
+        padding: 5px 6px;
+        border: 1px solid var(--ColorLightGray);
+        border-radius: var(--BorderRadiusSmall);
+        background: var(--ColorWhite);
+        color: var(--ColorBlack);
+        font: inherit;
+        font-size: 0.85rem;
+    }
+}
+
+.board-geo-panel_warnings {
+    margin: 0;
+    padding: 0.5rem 0.6rem 0.5rem 1.6rem;
+    border-radius: var(--BorderRadiusSmall);
+    background: color-mix(in srgb, var(--ColorStatusWarning) 14%, transparent);
+    color: var(--ColorBlack);
+    font-size: 0.8rem;
+    line-height: 1.35;
+}
+
+.board-geo-panel_actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+
+    button {
+        padding: 5px 14px;
+        border: 1px solid var(--ColorLightGray);
+        border-radius: 999px;
+        background: var(--ColorWhite);
+        color: var(--ColorBlack);
+        font: inherit;
+        font-size: 0.85rem;
+        cursor: pointer;
+    }
+}
+
+.board-geo-panel_clear {
+    color: var(--ColorStatusBad) !important;
+}
+
+.board-geo-panel_done {
+    margin-left: auto;
+    border-color: var(--ColorPrimary) !important;
+    background: var(--ColorPrimary) !important;
+    color: var(--ColorWhite) !important;
+}
