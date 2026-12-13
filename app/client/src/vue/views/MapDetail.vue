@@ -1,5 +1,5 @@
 <template>
-  <div class="section section--MapView">
+  <div class="section section--MapView" :class="{ 'is-embedded': embedded }">
     <div class="section_content">
       <div v-if="loading" class="section_infobox">
         <p>Lade Lageplan...</p>
@@ -7,7 +7,7 @@
 
       <div v-else-if="error" class="section_infobox error">
         <p>Fehler beim Laden: {{ error }}</p>
-        <AppButton to="/map" variant="primary">← Zurück zur Übersicht</AppButton>
+        <AppButton v-if="!embedded" to="/text" variant="primary">← Zurück zur Übersicht</AppButton>
       </div>
 
       <div v-else-if="map" class="map-container">
@@ -18,8 +18,9 @@
 
           <div class="map-controls_header">
             <h3>{{ map.title }}</h3>
+            <!-- Eingebettet schaltet der Modus der Text-Seite das Bearbeiten -->
             <button
-              v-if="map.canEdit"
+              v-if="map.canEdit && !embedded"
               class="map-edit-toggle"
               :class="{ 'is-active': isEditMode }"
               :title="isEditMode ? 'Bearbeitung beenden' : 'Lageplan bearbeiten'"
@@ -284,7 +285,7 @@
                 :to="{ name: 'EventDetail', params: { segment: map.event.URLSegment } }"
                 variant="primary"
               >← Zum Event</AppButton>
-              <AppButton v-else to="/map" variant="primary">← Alle Lagepläne</AppButton>
+              <AppButton v-else-if="!embedded" to="/text" variant="primary">← Alle Lagepläne</AppButton>
               <span class="map-controls_view-buttons">
                 <AppIconButton
                   v-if="userPosition"
@@ -301,12 +302,12 @@
               </span>
             </template>
             <template v-else>
-              <AppButton variant="danger" :disabled="saving" title="Lageplan löschen" @click="deleteMap">
+              <AppButton v-if="!embedded" variant="danger" :disabled="saving" title="Lageplan löschen" @click="deleteMap">
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" style="display:block">
                   <path d="M11 1.75V3h2.25a.75.75 0 010 1.5H2.75a.75.75 0 010-1.5H5V1.75C5 .784 5.784 0 6.75 0h2.5C10.216 0 11 .784 11 1.75zM6.5 1.75v1.25h3V1.75a.25.25 0 00-.25-.25h-2.5a.25.25 0 00-.25.25zM4.997 6.5a.75.75 0 00-1.498.076l.492 7.5a.75.75 0 001.498-.076L4.997 6.5zm6.006.076a.75.75 0 10-1.498-.076l-.492 7.5a.75.75 0 001.498.076l.492-7.5z"/>
                 </svg>
               </AppButton>
-              <AppButton variant="secondary" :disabled="saving" @click="cancelEdit">Abbrechen</AppButton>
+              <AppButton variant="secondary" :disabled="saving" @click="cancelEdit(); embedded && emit('done')">Abbrechen</AppButton>
               <AppButton variant="primary" :disabled="saving" @click="saveAll">
                 {{ saving ? 'Wird gespeichert…' : 'Speichern' }}
               </AppButton>
@@ -374,9 +375,20 @@ import OrgEventItemEditModal from '@components/events/OrgEventItemEditModal.vue'
 import { useOrgEventsStore } from '@stores/orgEvents'
 import { itemColor, itemMarkerText } from '@utils/eventItems'
 
+const props = defineProps({
+  // Eingebettet in eine Seite des Text-Totems (TextSitePlanPage): Plan-ID statt Route;
+  // der Bearbeiten-Modus folgt dem Modus der Seite
+  mapId: { type: [Number, String], default: null },
+  embedded: { type: Boolean, default: false },
+  editable: { type: Boolean, default: true },
+})
+// done: Bearbeiten über die eigenen Knöpfe beendet (Speichern/Abbrechen) — die Seite
+// wechselt dann zurück in die Ansicht; saved: Titel o.ä. geändert
+const emit = defineEmits(['done', 'saved'])
+
 const route = useRoute()
 const router = useRouter()
-usePageHeaderStore().setHeader('Lageplan', '')
+if (!props.embedded) usePageHeaderStore().setHeader('Lageplan', '')
 
 const roomsStore = useRoomsStore()
 const orgEventsStore = useOrgEventsStore()
@@ -548,8 +560,10 @@ function placeItem(item) {
 
 async function loadMap() {
   try {
-    const data = await apiGet(`/maps/view/${route.params.id}`, false)
-    if (data.map?.type === 'board') {
+    const data = await apiGet(`/maps/view/${props.mapId ?? route.params.id}`, false)
+    if (!data?.map) throw new Error(data?.error || 'Lageplan nicht gefunden.')
+    data.map.canEdit = !!data.map.canEdit && props.editable
+    if (data.map?.type === 'board' && !props.embedded) {
       await router.replace({ name: 'Board', params: { id: data.map.id } })
       return
     }
@@ -568,7 +582,7 @@ async function loadMap() {
     }
     map.value = data.map
     if (data.map.event) itemLayer().pois = itemPOIs()
-    usePageHeaderStore().setHeader(data.map.title, data.map.event?.Title ?? '')
+    if (!props.embedded) usePageHeaderStore().setHeader(data.map.title, data.map.event?.Title ?? '')
     loading.value = false
     await nextTick()
     initRenderer()
@@ -992,6 +1006,8 @@ async function saveAll() {
     editLayers.value = []
     pendingImages.value = {}
     await loadMap()
+    emit('saved')
+    emit('done')
   } catch (e) {
     alert('Fehler beim Speichern: ' + e.message)
   } finally {
@@ -1000,8 +1016,23 @@ async function saveAll() {
 }
 
 // Neu angelegter Lageplan (z.B. von der Event-Seite): direkt im Bearbeiten-Modus öffnen
+// Eingebettet: Bearbeiten-Modus der Seite = Bearbeiten-Modus des Plans
+watch(() => props.editable, async editable => {
+  if (!props.embedded) return
+  if (editable && !isEditMode.value) {
+    await loadMap()
+    if (map.value?.canEdit) enterEditMode()
+  } else if (!editable && isEditMode.value) {
+    cancelEdit()
+  }
+})
+
 onMounted(async () => {
   await loadMap()
+  if (props.embedded) {
+    if (props.editable && map.value?.canEdit) enterEditMode()
+    return
+  }
   if (route.query.edit && map.value?.canEdit) {
     enterEditMode()
     const { edit: _edit, ...query } = route.query

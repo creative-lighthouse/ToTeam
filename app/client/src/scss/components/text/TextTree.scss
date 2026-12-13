@@ -171,3 +171,14 @@
         opacity: 0.5;
     }
 }
+
+// Platzhalter: Seitentyp ohne Leserecht, aber mit sichtbaren Unterseiten
+.text-tree-node--hidden > .text-tree-node_row {
+    cursor: default;
+
+    .text-tree-node_icon,
+    .text-tree-node_title {
+        opacity: 0.45;
+        font-style: italic;
+    }
+}

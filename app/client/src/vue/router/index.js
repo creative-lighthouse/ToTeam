@@ -12,15 +12,12 @@ import AnnouncementDetail from '@views/AnnouncementDetail.vue'
 import Profile from '@views/Profile.vue'
 import PublicProfile from '@views/PublicProfile.vue'
 import MealDetail from '@views/MealDetail.vue'
-import Map from '@views/Map.vue'
-import MapDetail from '@views/MapDetail.vue'
-import Board from '@views/Board.vue'
-import SeatingPlan from '@views/SeatingPlan.vue'
 import TicketBooking from '@views/TicketBooking.vue'
 import TicketPublic from '@views/TicketPublic.vue'
 import TicketAdmin from '@views/TicketAdmin.vue'
 import TicketCheckIn from '@views/TicketCheckIn.vue'
 import MapLayerEdit from '@views/MapLayerEdit.vue'
+import PlanRedirect from '@views/PlanRedirect.vue'
 import Links from '@views/Links.vue'
 import Organizations from '@views/Organizations.vue'
 import OrganizationDetail from '@views/OrganizationDetail.vue'
@@ -152,44 +149,19 @@ const routes = [
     component: PublicProfile,
     meta: { requiresAuth: true }
   },
-  {
-    path: '/map',
-    name: 'Map',
-    component: Map,
-    meta: { requiresAuth: true, totem: 'map' }
-  },
-  {
-    // Früher eigene Seite, jetzt ein Modal in der Übersicht — alte Links/Lesezeichen
-    // nicht als Lageplan mit der ID "new" öffnen
-    path: '/map/new',
-    redirect: '/map'
-  },
+  // Lagepläne, Boards und Sitzpläne sind Seiten im Text-Totem: die alten Adressen
+  // leiten auf die Seite des Plans um (Namen bleiben, damit Links per Name weiter gehen)
+  { path: '/map', name: 'Map', redirect: '/text' },
+  { path: '/map/new', redirect: '/text' },
   {
     path: '/map/:mapId/layer/:layerId/edit',
     name: 'MapLayerEdit',
     component: MapLayerEdit,
-    meta: { requiresAuth: true, totem: 'map' }
+    meta: { requiresAuth: true }
   },
-  {
-    path: '/map/:id',
-    name: 'MapDetail',
-    component: MapDetail,
-    meta: { requiresAuth: true, totem: 'map' }
-  },
-  {
-    path: '/board/:id',
-    name: 'Board',
-    component: Board,
-    meta: { requiresAuth: true, totem: 'map' }
-  },
-  {
-    path: '/seating/:id',
-    name: 'SeatingPlan',
-    component: SeatingPlan,
-    // Nach "Kopieren" geht es auf derselben Route zur Kopie — neu aufbauen statt
-    // den Editor mit dem Zustand des alten Plans weiterzuverwenden
-    meta: { requiresAuth: true, totem: 'map', remountOnParams: true }
-  },
+  { path: '/map/:id', name: 'MapDetail', component: PlanRedirect, meta: { requiresAuth: true, remountOnParams: true } },
+  { path: '/board/:id', name: 'Board', component: PlanRedirect, meta: { requiresAuth: true, remountOnParams: true } },
+  { path: '/seating/:id', name: 'SeatingPlan', component: PlanRedirect, meta: { requiresAuth: true, remountOnParams: true } },
   {
     // Räume sind ins Inventar-Totem umgezogen
     path: '/rooms',

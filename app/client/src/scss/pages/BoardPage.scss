@@ -94,6 +94,28 @@
         user-select: none;
     }
 
+    // Werkzeug "Auswählen": normaler Zeiger auf freier Fläche (Ziehen = Auswahlkasten);
+    // "Verschieben", gedrückte Leertaste oder ohne Bearbeitungsrecht: Hand, auch über Elementen
+    .board-viewport.is-editable:not(.is-pan-tool) {
+        cursor: default;
+    }
+
+    .board-viewport.is-pan-tool .board-item.is-editable {
+        cursor: grab;
+    }
+
+    .board-viewport.is-panning .board-item.is-editable {
+        cursor: grabbing;
+    }
+
+    .board-marquee {
+        position: absolute;
+        z-index: 2;
+        border: 1px solid var(--ColorPrimary);
+        background: color-mix(in srgb, var(--ColorPrimary) 10%, transparent);
+        pointer-events: none;
+    }
+
     .board-viewport.is-panning {
         cursor: grabbing;
     }
@@ -183,5 +205,32 @@
             gap: 8px;
             padding: 8px;
         }
+    }
+}
+
+// Eingebettet in eine Seite des Text-Totems (TextPlanPage): Titel und Aktionen stehen in
+// der Kopfzeile der Seite, also keine eigene Leiste — Anwesende und "+ Karte" (schmale
+// Geräte) schweben oben rechts über der Zeichenfläche, die bis ganz nach oben reicht
+.area_content .section.section--BoardView.is-embedded {
+    .board-view_toolbar {
+        inset: 12px 12px auto auto;
+        min-height: 0;
+        padding: 0;
+        background: none;
+        box-shadow: none;
+        pointer-events: none;
+
+        > * {
+            pointer-events: auto;
+        }
+    }
+
+    .board-viewport,
+    .board-view_message {
+        inset: 0;
+    }
+
+    .board-sidebar {
+        top: 12px;
     }
 }

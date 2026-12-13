@@ -114,14 +114,6 @@
                     </router-link>
                 </li>
 
-                <li v-if="authStore.hasTotem('map')">
-                    <router-link data-secondary-item to="/map" class="nav_link" :class="{ 'nav_link--active': ['Map', 'MapDetail', 'Board', 'MapLayerEdit'].includes($route.name) }" @click="closeAllMenus">
-                        <div class="nav_icon">
-                            <img :src="kartenTotem" alt="" class="nav_image">
-                        </div>
-                        <p class="nav_title">Pläne &amp; Boards <span class="nav_alpha">Alpha</span></p>
-                    </router-link>
-                </li>
 
                 <li v-if="authStore.hasTotem('tasks')">
                     <router-link data-secondary-item to="/tasks" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Tasks' }" @click="closeAllMenus">
@@ -268,7 +260,6 @@ import marketingTotem from '../../../../icons/totems/marketing_totem.png'
 import inventarTotem from '../../../../icons/totems/inventar_totem.png'
 import kummerkastenTotem from '../../../../icons/totems/kummerkasten_totem.png'
 import geldTotem from '../../../../icons/totems/geld_totem.png'
-import kartenTotem from '../../../../icons/totems/karten_totem.png'
 // TODO: eigenes Logo für das Foto-Totem
 import fotosTotem from '../../../../icons/totems/marketing_totem.png'
 import organizationsTotem from '../../../../icons/totems/organizations_totem.png'

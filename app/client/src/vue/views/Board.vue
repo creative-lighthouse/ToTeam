@@ -1,8 +1,9 @@
 <template>
-  <div class="section section--BoardView">
+  <div class="section section--BoardView" :class="{ 'is-embedded': embedded }">
     <!-- Kein eigener Zurück-Knopf: dafür gibt es den app-weiten in der Kopfzeile -->
     <div class="board-view_toolbar">
-      <label class="board-view_title">
+      <!-- Eingebettet (Text-Totem): Titel steht in der Seite -->
+      <label v-if="!embedded" class="board-view_title">
         <span class="sr-only">Board-Titel</span>
         <input v-if="board?.canEdit" v-model="title" maxlength="255" @input="onTitleInput" />
         <strong v-else>{{ title }}</strong>
@@ -25,10 +26,10 @@
     <div v-if="loading" class="board-view_message">Lade Board…</div>
     <div v-else-if="error" class="board-view_message board-view_message--error">
       <p>{{ error }}</p>
-      <AppButton to="/map" variant="primary">Zur Übersicht</AppButton>
+      <AppButton v-if="!embedded" to="/text" variant="primary">Zur Übersicht</AppButton>
     </div>
     <template v-else>
-      <BoardSidebar v-if="board?.canEdit" @create="createFromSidebar" @image="requestImage" />
+      <BoardSidebar v-if="board?.canEdit" :tool="tool" @create="createFromSidebar" @image="requestImage" @tool="setTool" />
       <input
         ref="fileInput"
         type="file"
@@ -44,12 +45,13 @@
         class="board-viewport"
         :class="{
           'is-editable': board?.canEdit,
+          'is-pan-tool': tool === 'pan' || spaceHeld || !board?.canEdit,
           'is-panning': panning,
           'is-connecting': Boolean(connectDraft),
           'is-file-over': fileOver,
         }"
         :style="gridStyle"
-        aria-label="Whiteboard. Mit Ziehen oder gedrückter Mitteltaste verschieben, mit dem Mausrad zoomen."
+        aria-label="Whiteboard. Ziehen auf freier Fläche wählt aus (Werkzeug Verschieben, Leertaste oder Mitteltaste: Ansicht verschieben), mit dem Mausrad zoomen."
         @pointerdown.capture="onPointerDownCapture"
         @mousedown.capture="onMouseDownCapture"
         @pointerdown="startPan"
@@ -75,6 +77,7 @@
             :key="item.id"
             :item="item"
             :selected="item.id === selectedItem?.id"
+            :grouped="groupIds.has(item.id)"
             :editing="item.id === editingId"
             :can-edit="Boolean(board?.canEdit)"
             :zoom="zoom"
@@ -82,7 +85,7 @@
             :image-url="item.type === 'image' ? imageUrlFor(item) : null"
             :uploading="uploadingIds.has(item.id)"
             :cropping="item.id === croppingId"
-            @select="selectItem(item.id)"
+            @select="onItemSelect(item.id, $event)"
             @drag="startMove(item, $event)"
             @resize="startResize(item, $event)"
             @rotate="startRotate(item, $event)"
@@ -96,6 +99,8 @@
             @crop-resize="startCropResize(item, $event)"
           />
         </div>
+        <!-- Auswahlkasten (Werkzeug "Auswählen", Ziehen auf freier Fläche) -->
+        <div v-if="marquee" class="board-marquee" :style="marqueeStyle" aria-hidden="true" />
         <svg v-if="connectDraft" class="board-connect-preview" aria-hidden="true">
           <path :d="connectPreviewPath" />
         </svg>
@@ -103,6 +108,7 @@
         <BoardViewControls
           :state="saveState"
           :error-message="saveError"
+          :show-save="!embedded"
           :zoom="zoom"
           :can-edit="Boolean(board?.canEdit)"
           @zoom="changeZoom"
@@ -133,7 +139,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import { apiGet, apiPost, apiPostForm } from '@utils/api'
@@ -203,8 +209,20 @@ const SYNC_IDLE_MS = 2500
 const IMAGE_REFRESH_MS = 60000
 const NOTICE_MS = 6000
 
+const props = defineProps({
+  // Eingebettet in eine Seite des Text-Totems (TextBoardPage): Plan-ID statt Route,
+  // bearbeiten nur im Bearbeiten-Modus der Seite
+  mapId: { type: [Number, String], default: null },
+  embedded: { type: Boolean, default: false },
+  editable: { type: Boolean, default: true },
+})
+
 const route = useRoute()
-usePageHeaderStore().setHeader('Whiteboard', '')
+if (!props.embedded) usePageHeaderStore().setHeader('Whiteboard', '')
+// Recht laut Server; eingebettet zusätzlich nur im Bearbeiten-Modus
+let serverCanEdit = false
+// Eingebettet: Speicherstand an die Seite melden (TextSaveStatus)
+const emit = defineEmits(['save-state'])
 
 const viewport = ref(null)
 const board = ref(null)
@@ -213,6 +231,14 @@ const items = ref([])
 const connections = ref([])
 // { kind: 'item' | 'connection', id } — Elemente und Verbindungen teilen sich die Auswahl
 const selection = ref(null)
+// Mehrfachauswahl (ab zwei Elementen; ein einzelnes steht in `selection`)
+const groupIds = ref(new Set())
+// 'select': Linksziehen auf freier Fläche zieht einen Auswahlkasten, 'pan': verschiebt
+// die Ansicht. Mitteltaste und gedrückte Leertaste verschieben immer (wie im Sitzplan).
+const tool = ref('select')
+const spaceHeld = ref(false)
+// Auswahlkasten in Weltkoordinaten { x1, y1, x2, y2 }
+const marquee = ref(null)
 const editingId = ref(null)
 // Bild, dessen Ausschnitt gerade bearbeitet wird
 const croppingId = ref(null)
@@ -264,6 +290,17 @@ let imagesRefreshedAt = 0
 let pointerAction = null
 let saveTimer = null
 let saveQueued = false
+
+const marqueeStyle = computed(() => {
+  const box = marquee.value
+  if (!box) return null
+  return {
+    left: `${Math.min(box.x1, box.x2) * zoom.value + offset.value.x}px`,
+    top: `${Math.min(box.y1, box.y2) * zoom.value + offset.value.y}px`,
+    width: `${Math.abs(box.x2 - box.x1) * zoom.value}px`,
+    height: `${Math.abs(box.y2 - box.y1) * zoom.value}px`,
+  }
+})
 
 const stageStyle = computed(() => ({
   transform: `translate(${offset.value.x}px, ${offset.value.y}px) scale(${zoom.value})`,
@@ -539,6 +576,15 @@ function startPan(event) {
   if (event.button !== 0) return
   stopEditing()
   stopCropping()
+  // Auswahlkasten nur mit Bearbeitungsrecht, Werkzeug "Auswählen" und Maus/Stift —
+  // ein Finger verschiebt auf Touch-Geräten immer die Ansicht
+  if (board.value?.canEdit && tool.value === 'select' && !spaceHeld.value && event.pointerType !== 'touch') {
+    const world = screenToWorld(event.clientX, event.clientY)
+    const additive = event.shiftKey || event.ctrlKey || event.metaKey
+    marquee.value = { x1: world.x, y1: world.y, x2: world.x, y2: world.y }
+    beginPointerAction({ kind: 'marquee', base: additive ? new Set(selectedIds()) : new Set() })
+    return
+  }
   panning.value = true
   beginPointerAction({ kind: 'pan', x: event.clientX, y: event.clientY, moved: false })
 }
@@ -549,11 +595,14 @@ function startPan(event) {
  * Ereignis für sich nehmen. Auswahl, Schreiben und Zuschneiden bleiben dabei.
  */
 function onPointerDownCapture(event) {
-  if (event.button !== 1 || pointerAction) return
+  // Mitteltaste immer; links mit Werkzeug "Verschieben" oder gedrückter Leertaste
+  // auch über Elementen (die sonst das Ereignis für sich nähmen)
+  const leftPans = event.button === 0 && board.value?.canEdit && (tool.value === 'pan' || spaceHeld.value)
+  if ((event.button !== 1 && !leftPans) || pointerAction) return
   event.preventDefault()
   event.stopPropagation()
   panning.value = true
-  beginPointerAction({ kind: 'pan', x: event.clientX, y: event.clientY, moved: false, middle: true })
+  beginPointerAction({ kind: 'pan', x: event.clientX, y: event.clientY, moved: false, middle: event.button === 1 })
 }
 
 // Ohne das startet Windows beim Mittelklick den Autoscroll-Modus
@@ -563,6 +612,19 @@ function onMouseDownCapture(event) {
 
 function startMove(item, event) {
   if (!board.value?.canEdit) return
+  // Element einer Mehrfachauswahl: alle zusammen verschieben
+  if (groupIds.value.has(item.id)) {
+    const group = items.value.filter(entry => groupIds.value.has(entry.id))
+    beginPointerAction({
+      kind: 'move-group',
+      item,
+      clickedId: item.id,
+      moved: false,
+      starts: new Map(group.map(entry => [entry.id, { x: entry.x, y: entry.y }])),
+      startWorld: screenToWorld(event.clientX, event.clientY),
+    })
+    return
+  }
   beginPointerAction({
     kind: 'move',
     item,
@@ -668,6 +730,27 @@ function onPointerMove(event) {
     return
   }
 
+  if (pointerAction.kind === 'marquee') {
+    marquee.value = { ...marquee.value, x2: world.x, y2: world.y }
+    return
+  }
+  if (pointerAction.kind === 'move-group') {
+    // Das angefasste Element rastet ein, die anderen gehen um denselben Betrag mit
+    const action = pointerAction
+    const anchor = action.starts.get(action.item.id)
+    const rawX = anchor.x + (world.x - action.startWorld.x)
+    const rawY = anchor.y + (world.y - action.startWorld.y)
+    const dx = (event.altKey ? rawX : snapToGrid(rawX)) - anchor.x
+    const dy = (event.altKey ? rawY : snapToGrid(rawY)) - anchor.y
+    if (dx || dy) action.moved = true
+    items.value.forEach(entry => {
+      const start = action.starts.get(entry.id)
+      if (!start) return
+      entry.x = start.x + dx
+      entry.y = start.y + dy
+    })
+    return
+  }
   if (pointerAction.kind === 'move') {
     // Wie beim Größenändern aufs Punktraster einrasten, Alt setzt frei
     const nextX = pointerAction.start.x + (world.x - pointerAction.startWorld.x)
@@ -769,6 +852,7 @@ function placeResized(item, start, signX, signY, width, height) {
 function startCropping(item) {
   if (!board.value?.canEdit || item.type !== 'image' || !item.imageId) return
   stopEditing()
+  groupIds.value = new Set()
   selection.value = { kind: 'item', id: item.id }
   croppingId.value = item.id
 }
@@ -869,7 +953,13 @@ function endPointerAction(event) {
   } else if (pointerAction?.kind === 'pan') {
     // Klick ins Leere hebt die Auswahl auf — ein Schwenk nicht, und Schwenken
     // ändert nichts, was gespeichert werden müsste
-    if (!pointerAction.moved && !pointerAction.middle) selection.value = null
+    if (!pointerAction.moved && !pointerAction.middle) clearSelection()
+  } else if (pointerAction?.kind === 'marquee') {
+    finishMarquee(pointerAction.base)
+  } else if (pointerAction?.kind === 'move-group') {
+    if (pointerAction.moved) pointerAction.starts.forEach((_, id) => scheduleSave(id))
+    // Klick ohne Ziehen auf ein Element der Mehrfachauswahl: nur noch dieses
+    else setSelectedIds([pointerAction.clickedId])
   } else if (pointerAction) {
     scheduleSave(pointerAction.item?.id ?? pointerAction.connection?.id)
   }
@@ -895,6 +985,7 @@ function finishConnect(event) {
     lastConnectionStyle.value
   )
   connections.value = [...connections.value, connection]
+  groupIds.value = new Set()
   selection.value = { kind: 'connection', id: connection.id }
   scheduleSave(connection.id)
 }
@@ -903,12 +994,83 @@ function finishConnect(event) {
 
 function selectItem(id) {
   if (croppingId.value && croppingId.value !== id) stopCropping()
+  groupIds.value = new Set()
   selection.value = { kind: 'item', id }
+}
+
+/** IDs aller ausgewählten Elemente (einzeln oder mehrfach) */
+function selectedIds() {
+  if (groupIds.value.size) return [...groupIds.value]
+  return selection.value?.kind === 'item' ? [selection.value.id] : []
+}
+
+/** Auswahl setzen: keins, eins (mit Griffen und Werkzeugleiste) oder mehrere */
+function setSelectedIds(ids) {
+  const list = [...new Set(ids)]
+  stopEditing()
+  if (list.length >= 2) {
+    stopCropping()
+    selection.value = null
+    groupIds.value = new Set(list)
+  } else if (list.length === 1) {
+    selectItem(list[0])
+  } else {
+    clearSelection()
+  }
+}
+
+function clearSelection() {
+  selection.value = null
+  groupIds.value = new Set()
+}
+
+/** Klick auf ein Element; mit Umschalt/Strg zur Auswahl hinzu bzw. wieder heraus */
+function onItemSelect(id, event) {
+  if (event && (event.shiftKey || event.ctrlKey || event.metaKey)) {
+    const current = new Set(selectedIds())
+    if (current.has(id)) current.delete(id)
+    else current.add(id)
+    setSelectedIds([...current])
+    return
+  }
+  // In einer Mehrfachauswahl bleibt sie zum gemeinsamen Verschieben bestehen
+  if (groupIds.value.has(id)) return
+  selectItem(id)
+}
+
+function finishMarquee(base) {
+  const box = marquee.value
+  marquee.value = null
+  if (!box) return
+  const minX = Math.min(box.x1, box.x2)
+  const maxX = Math.max(box.x1, box.x2)
+  const minY = Math.min(box.y1, box.y2)
+  const maxY = Math.max(box.y1, box.y2)
+  // Nur geklickt: wie bisher die Auswahl aufheben (bzw. bei Umschalt behalten)
+  if ((maxX - minX) * zoom.value < 3 && (maxY - minY) * zoom.value < 3) {
+    setSelectedIds([...base])
+    return
+  }
+  const next = new Set(base)
+  items.value.forEach(item => {
+    const b = itemBounds(item)
+    if (b.x <= maxX && b.x + b.width >= minX && b.y <= maxY && b.y + b.height >= minY) next.add(item.id)
+  })
+  setSelectedIds([...next])
+}
+
+function selectAll() {
+  setSelectedIds(items.value.map(item => item.id))
+}
+
+function setTool(next) {
+  tool.value = next
 }
 
 function selectConnection(id) {
   stopEditing()
   stopCropping()
+  groupIds.value = new Set()
   selection.value = { kind: 'connection', id }
 }
 
@@ -954,6 +1116,7 @@ function removeItem(id) {
   connections.value = connections.value.filter(entry => entry.fromId !== id && entry.toId !== id)
   markDeleted(id)
   if (selection.value?.kind === 'item' && selection.value.id === id) selection.value = null
+  if (groupIds.value.has(id)) groupIds.value = new Set([...groupIds.value].filter(entry => entry !== id))
   if (editingId.value === id) editingId.value = null
   if (croppingId.value === id) stopCropping()
   scheduleSave()
@@ -967,7 +1130,8 @@ function removeConnection(id) {
 }
 
 function removeSelection() {
-  if (selectedItem.value) removeItem(selectedItem.value.id)
+  if (groupIds.value.size) [...groupIds.value].forEach(removeItem)
+  else if (selectedItem.value) removeItem(selectedItem.value.id)
   else if (selectedConnection.value) removeConnection(selectedConnection.value.id)
 }
 
@@ -991,6 +1155,15 @@ function stopEditing() {
   editingId.value = null
 }
 
+// Fenster verloren, während die Leertaste gedrückt war: keyup kommt dann nie an
+function onWindowBlur() {
+  spaceHeld.value = false
+}
+
+function onKeyup(event) {
+  if (event.key === ' ') spaceHeld.value = false
+}
+
 function onKeydown(event) {
   if (!board.value?.canEdit) return
   if (editingId.value) {
@@ -999,12 +1172,32 @@ function onKeydown(event) {
   }
   const tag = document.activeElement?.tagName
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+  if (document.querySelector('dialog[open]')) return
+  const mod = event.ctrlKey || event.metaKey
+  const key = event.key.toLowerCase()
+  if (event.key === ' ' && !croppingId.value) {
+    event.preventDefault()
+    spaceHeld.value = true
+    return
+  }
   // Beim Zuschneiden beenden Esc und Enter nur das Zuschneiden
   if (croppingId.value) {
     if (event.key === 'Escape' || event.key === 'Enter') {
       event.preventDefault()
       stopCropping()
     }
+    return
+  }
+  if (!mod && key === 'h') { setTool('pan'); return }
+  if (!mod && key === 'v') { setTool('select'); return }
+  if (mod && key === 'a') { event.preventDefault(); selectAll(); return }
+  if (event.key === 'Escape' && tool.value === 'pan') { setTool('select'); return }
+
+  if (groupIds.value.size) {
+    if (event.key === 'Escape') clearSelection()
+    else if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); removeSelection() }
+    else if (mod && key === 'd') { event.preventDefault(); duplicateGroup() }
+    else if (zOrderShortcut(event)) { event.preventDefault(); arrangeSelection(zOrderShortcut(event)) }
     return
   }
   if (!selection.value) return
@@ -1032,12 +1225,23 @@ function onKeydown(event) {
  * Array ist die Zeichenreihenfolge, das letzte liegt oben).
  */
 function arrangeSelection(action) {
-  if (!selectedItem.value) return
-  const next = reorderItems(items.value, new Set([selectedItem.value.id]), action)
+  const ids = selectedIds()
+  if (!ids.length) return
+  const next = reorderItems(items.value, new Set(ids), action)
   if (!next) return
   items.value = next
   orderVersion += 1
-  scheduleSave(selectedItem.value.id)
+  ids.forEach(id => scheduleSave(id))
+}
+
+/** Mehrfachauswahl duplizieren (Verbindungen zwischen den Kopien werden nicht mitkopiert) */
+function duplicateGroup() {
+  const copies = items.value
+    .filter(item => groupIds.value.has(item.id))
+    .map(item => ({ ...item, id: newItemId(), x: item.x + GRID, y: item.y + GRID }))
+  items.value = [...items.value, ...copies]
+  copies.forEach(copy => scheduleSave(copy.id))
+  setSelectedIds(copies.map(copy => copy.id))
 }
 
 // ── Bilder ─────────────────────────────────────────────────────────────────
@@ -1354,9 +1558,10 @@ async function loadBoard() {
   loading.value = true
   error.value = null
   try {
-    const result = await apiGet(`/maps/view/${route.params.id}`, false)
+    const result = await apiGet(`/maps/view/${props.mapId ?? route.params.id}`, false)
     if (result.map?.type !== 'board') throw new Error('Das angeforderte Element ist kein Board.')
-    board.value = result.map
+    serverCanEdit = !!result.map.canEdit
+    board.value = { ...result.map, canEdit: serverCanEdit && props.editable }
     title.value = result.map.title || ''
     boardVersion.value = Number(result.map.boardVersion ?? 0)
     boardImages.value = result.map.boardImages || {}
@@ -1374,10 +1579,27 @@ async function loadBoard() {
   }
 }
 
+watch([saveState, saveError], ([state, message]) => emit('save-state', { state, error: message }), { immediate: true })
+
+watch(() => props.editable, editable => {
+  if (!board.value) return
+  if (!editable) {
+    // Beim Verlassen des Bearbeiten-Modus nichts halb Begonnenes stehen lassen
+    if (saveTimer !== null) saveBoard()
+    clearSelection()
+    editingId.value = null
+    croppingId.value = null
+    marquee.value = null
+  }
+  board.value.canEdit = serverCanEdit && editable
+})
+
 onMounted(async () => {
   lastConnectionStyle.value = readConnectionStyle()
   showCursors.value = readShowCursors()
   document.addEventListener('keydown', onKeydown)
+  document.addEventListener('keyup', onKeyup)
+  window.addEventListener('blur', onWindowBlur)
   document.addEventListener('paste', onPaste)
   document.addEventListener('visibilitychange', onVisibilityChange)
   await loadBoard()
@@ -1390,6 +1612,8 @@ onUnmounted(() => {
   // Abmelden, damit der eigene Zeiger bei den anderen sofort verschwindet
   if (board.value) apiPost(`/maps/boardsync/${board.value.id}`, { leave: true }).catch(() => {})
   document.removeEventListener('keydown', onKeydown)
+  document.removeEventListener('keyup', onKeyup)
+  window.removeEventListener('blur', onWindowBlur)
   document.removeEventListener('paste', onPaste)
   document.removeEventListener('visibilitychange', onVisibilityChange)
   clearTimeout(noticeTimer)

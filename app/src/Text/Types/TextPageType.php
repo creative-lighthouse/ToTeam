@@ -18,6 +18,15 @@ abstract class TextPageType
 
     abstract public function label(): string;
 
+    /**
+     * Rechte-Gruppe des Typs ({@see \App\Teams\OrgPermissions::TEXT_GROUPS}): wer
+     * Seiten dieses Typs sehen bzw. anlegen und bearbeiten darf.
+     */
+    public function permissionGroup(): string
+    {
+        return 'documents';
+    }
+
     /** Standard-Icon neuer Seiten dieses Typs (Lucide-Name, siehe utils/textIcons.js) */
     public function defaultIcon(): string
     {
@@ -79,6 +88,11 @@ abstract class TextPageType
     public function applyBody(TextPage $page, array $body, TextAccess $access): ?string
     {
         return null;
+    }
+
+    /** Nach dem Anlegen einer neuen Seite über die API (z.B. den Inhalt anderswo anlegen) */
+    public function afterCreate(TextPage $page, \SilverStripe\Security\Member $member): void
+    {
     }
 
     /** Aufräumen, bevor die Seite endgültig gelöscht wird */

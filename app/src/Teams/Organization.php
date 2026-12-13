@@ -3,6 +3,7 @@
 namespace App\Teams;
 
 use App\Teams\OrganizationMembership;
+use SilverStripe\ORM\DB;
 use SilverStripe\Assets\Image;
 use SilverStripe\ORM\DataObject;
 use SilverStripe\Core\Validation\ValidationResult;
@@ -65,6 +66,8 @@ class Organization extends DataObject implements PermissionProvider
         "Username"    => "Varchar(100)",
         // Akzentfarbe aus dem Logo (#rrggbb), "none" = nicht ermittelbar; null = noch nicht berechnet
         "LogoColor"   => "Varchar(7)",
+        // Rechte je Text-Seitentyp schon eingerichtet ({@see \App\Text\TextPermissionMigration})
+        "TextPermissionsMigrated" => "Boolean",
 
         "EnableAnnouncements" => "Boolean(1)",
         "EnableCalendar"      => "Boolean(1)",
@@ -251,8 +254,10 @@ class Organization extends DataObject implements PermissionProvider
             OrgPermissions::CALENDAR_DELETE,
             OrgPermissions::FOOD_MANAGE_MEALS,
             OrgPermissions::LINKS_MANAGE,
-            OrgPermissions::MAPS_MANAGE_MAPS,
-            OrgPermissions::MAPS_MANAGE_LAYERS,
+            ...OrgPermissions::textViewCodes(),
+            OrgPermissions::TEXT_SITEPLANS_EDIT,
+            OrgPermissions::TEXT_BOARDS_EDIT,
+            OrgPermissions::TEXT_SEATING_EDIT,
             OrgPermissions::ROOMS_CREATE,
             OrgPermissions::ROOMS_EDIT,
             OrgPermissions::ROOMS_VIEW,
@@ -285,8 +290,13 @@ class Organization extends DataObject implements PermissionProvider
             OrgPermissions::TASKS_DELETE,
             OrgPermissions::INVENTORY_REQUEST_RENTAL,
             OrgPermissions::PHOTOS_UPLOAD,
+            ...OrgPermissions::textViewCodes(),
         ]);
         $member->write();
+
+        // Neue Organisationen haben die Text-Rechte schon im neuen Schema
+        DB::prepared_query('UPDATE "Organization" SET "TextPermissionsMigrated" = 1 WHERE "ID" = ?', [$this->ID]);
+        $this->TextPermissionsMigrated = true;
     }
 
     /**

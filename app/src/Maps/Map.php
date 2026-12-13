@@ -12,6 +12,9 @@ use SilverStripe\Security\Permission;
 use SilverStripe\Security\PermissionProvider;
 use App\Notifications\PushNotificationService;
 use App\Tickets\TicketShow;
+use App\Text\TextPage;
+use App\Text\TextPlanPages;
+use SilverStripe\Security\Security;
 
 /**
  * Class \App\Maps\Map
@@ -159,7 +162,8 @@ class Map extends DataObject implements PermissionProvider
 
     public function getLink()
     {
-        return '/maps/view/' . $this->ID;
+        $page = $this->textPage();
+        return $page ? '/app/text/' . $page->Hash : '/maps/view/' . $this->ID;
     }
 
     /**
@@ -176,6 +180,15 @@ class Map extends DataObject implements PermissionProvider
         // Lagepläne eines Events sind interne Planung — kein Hinweis an alle Mitglieder
         if ($isNew && !$this->EventID && $this->isSitePlan()) {
             PushNotificationService::notifyNewMap($this);
+        }
+
+        // Jeder Plan ist eine Seite im Text-Totem (TextPlanPages)
+        if (!TextPlanPages::$suspended) {
+            if ($isNew) {
+                TextPlanPages::ensure($this, Security::getCurrentUser());
+            } elseif (isset($changedFields['Title'])) {
+                TextPlanPages::syncTitleFromMap($this);
+            }
         }
     }
 
@@ -295,9 +308,28 @@ class Map extends DataObject implements PermissionProvider
      * Objekte eines Events, die auf diesem Plan standen, gelten danach als nicht
      * platziert — ihre Notizen (z.B. DMX-Adressen) bleiben erhalten
      */
+    /** Die Seite im Text-Totem, über die der Plan erreichbar ist */
+    public function textPage(): ?TextPage
+    {
+        return TextPlanPages::pageFor($this);
+    }
+
     protected function onBeforeDelete()
     {
         parent::onBeforeDelete();
+        // Direkt gelöscht (nicht über den Papierkorb des Text-Totems): Seite mitnehmen
+        if (!TextPlanPages::$suspended && ($page = $this->textPage())) {
+            TextPlanPages::$suspended = true;
+            try {
+                foreach (TextPage::get()->filter('ParentID', $page->ID) as $child) {
+                    $child->ParentID = $page->ParentID;
+                    $child->write();
+                }
+                $page->delete();
+            } finally {
+                TextPlanPages::$suspended = false;
+            }
+        }
         // Vorstellungen auf einem gelöschten Sitzplan bleiben samt Buchungen erhalten,
         // sind aber nicht mehr buchbar, bis ihnen ein anderer Sitzplan zugewiesen wird
         foreach ($this->TicketShows() as $show) {

@@ -44,6 +44,8 @@ class TextPageActivity extends DataObject
         'trash'            => 'hat die Seite in den Papierkorb verschoben',
         'untrash'          => 'hat die Seite aus dem Papierkorb geholt',
         'restore_version'  => 'hat eine Version wiederhergestellt',
+        'close'            => 'hat das Notizbuch geschlossen',
+        'reopen'           => 'hat das Notizbuch wieder geöffnet',
     ];
 
     /** Diese Aktionen werden innerhalb von MERGE_SECONDS zusammengefasst (Details angehängt) */

@@ -16,6 +16,7 @@
       {
         'is-cropping': cropping,
         'is-selected': selected,
+        'is-grouped': grouped,
         'is-editing': editing,
         'is-editable': canEdit,
         'is-connect-target': connectTarget,
@@ -152,6 +153,8 @@ const SIDE_LABELS = { n: 'oben', e: 'rechts', s: 'unten', w: 'links' }
 const props = defineProps({
   item: { type: Object, required: true },
   selected: { type: Boolean, default: false },
+  // Teil einer Mehrfachauswahl (Rahmen statt Griffe)
+  grouped: { type: Boolean, default: false },
   editing: { type: Boolean, default: false },
   canEdit: { type: Boolean, default: false },
   zoom: { type: Number, default: 1 },
@@ -251,8 +254,9 @@ function onPointerDown(event) {
     if (event.button === 0) emit('crop-pan', event)
     return
   }
-  emit('select')
-  if (props.canEdit && event.button === 0) emit('drag', event)
+  emit('select', event)
+  // Umschalt/Strg-Klick ändert nur die Auswahl
+  if (props.canEdit && event.button === 0 && !event.shiftKey && !event.ctrlKey && !event.metaKey) emit('drag', event)
 }
 
 // Auswählen und Schreiben sind getrennt: einmal klicken wählt aus,

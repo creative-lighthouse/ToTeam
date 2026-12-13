@@ -11,6 +11,10 @@ use App\Text\Types\DocumentType;
 use App\Text\Types\ScriptType;
 use App\Text\Types\SheetType;
 use App\Text\Types\NotebookType;
+use App\Text\Types\SitePlanType;
+use App\Text\Types\BoardType;
+use App\Text\Types\SeatingType;
+use App\Maps\Map;
 use App\Text\Types\TextPageType;
 use SilverStripe\ORM\DataObject;
 use SilverStripe\ORM\DataList;
@@ -53,6 +57,11 @@ use SilverStripe\Security\Member;
  * @property ?string $LockEnd
  * @property int $LockedByID
  * @property int $AppointmentID
+ * @property int $MapID
+ * @property ?string $ClosedAt
+ * @property int $ClosedByID
+ * @method Map Map()
+ * @method Member ClosedBy()
  * @method Appointment Appointment()
  * @method DataList|TextProtocolAttendee[] ProtocolAttendees()
  * @method Organization Organization()
@@ -84,6 +93,10 @@ class TextPage extends DataObject
         'script'   => ScriptType::class,
         'sheet'    => SheetType::class,
         'notebook' => NotebookType::class,
+        // Pläne: Inhalt in einer Map (TextPlanPages)
+        'siteplan' => SitePlanType::class,
+        'board'    => BoardType::class,
+        'seating'  => SeatingType::class,
     ];
 
     private static $table_name = 'TextPage';
@@ -109,6 +122,8 @@ class TextPage extends DataObject
         // entsperrt). Ohne LockStart keine Sperre. Siehe isLocked()/lockApi().
         'LockStart'        => 'Datetime',
         'LockEnd'          => 'Datetime',
+        // Notizbuch geschlossen (Archiv): nicht mehr im Baum, nur im Archiv
+        'ClosedAt'         => 'Datetime',
     ];
 
     private static $has_one = [
@@ -122,6 +137,9 @@ class TextPage extends DataObject
         'TrashRoot'    => TextPage::class,
         // Protokoll: der Termin, zu dem es gehört (ein Termin kann mehrere Protokolle haben)
         'Appointment'  => Appointment::class,
+        // Plan-Seiten (Lageplan, Board, Sitzplan): der Plan selbst (TextPlanPages)
+        'Map'          => Map::class,
+        'ClosedBy'     => Member::class,
     ];
 
     private static $has_many = [
@@ -180,6 +198,14 @@ class TextPage extends DataObject
             $types[$key] = new $class();
         }
         return $types;
+    }
+
+    /** Rechte-Gruppe eines Seitentyps (unbekannte Typen zählen als Dokument) */
+    public static function groupForType(?string $key): string
+    {
+        static $groups = [];
+        $key = (string) $key;
+        return $groups[$key] ??= (self::typeFor($key)?->permissionGroup() ?? 'documents');
     }
 
     public static function typeFor(string $key): ?TextPageType
@@ -360,6 +386,15 @@ class TextPage extends DataObject
         }
     }
 
+    protected function onAfterWrite()
+    {
+        parent::onAfterWrite();
+        // Plan-Seiten: der Titel gehört Seite und Plan gemeinsam
+        if ($this->MapID && $this->isChanged('Title')) {
+            TextPlanPages::syncTitleToMap($this);
+        }
+    }
+
     /**
      * Stand nach dem Speichern als Version festhalten. Innerhalb von
      * VERSION_INTERVAL überschreibt derselbe Autor seine letzte Version, statt
@@ -394,6 +429,19 @@ class TextPage extends DataObject
                 $stats['permissions']
             ), 'created');
         }
+        $perm = TextPermissionMigration::run();
+        if ($perm['roles']) {
+            DB::alteration_message(sprintf('Text-Totem: %d Rollen auf Rechte je Seitentyp umgestellt', $perm['roles']), 'created');
+        }
+        if ($plans = TextPlanPages::migrateAll()) {
+            DB::alteration_message(sprintf('Text-Totem: %d Pläne als Seiten übernommen', $plans), 'created');
+        }
+    }
+
+    /** Ist das Notizbuch geschlossen (im Archiv)? */
+    public function isClosed(): bool
+    {
+        return (bool) $this->ClosedAt;
     }
 
     // ── Papierkorb ──────────────────────────────────────────────────────

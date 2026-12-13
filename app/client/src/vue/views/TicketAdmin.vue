@@ -15,7 +15,7 @@
             :key="plan.ID"
             variant="secondary"
             size="small"
-            :to="{ name: 'SeatingPlan', params: { id: plan.ID } }"
+            :to="plan.PageHash ? `/text/${plan.PageHash}` : { name: 'SeatingPlan', params: { id: plan.ID } }"
           >Sitzplan „{{ plan.Title }}“ bearbeiten</AppButton>
           <AppButton v-if="overview.plans.length && overview.CanManagePlans" variant="secondary" size="small" @click="seatingCreateModal?.open()">+ Sitzplan</AppButton>
           <AppButton v-if="overview.plans.length" variant="primary" size="small" @click="showForm?.open()">+ Vorstellung</AppButton>

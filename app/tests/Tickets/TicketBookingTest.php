@@ -106,7 +106,7 @@ class TicketBookingTest extends SapphireTest
         $noTarget = $this->maps($this->admin, 'POST', 'createseating', ['title' => 'Saal']);
         $this->assertSame(400, $noTarget['_status']);
         $templateDenied = $this->maps($this->member, 'POST', 'createseating', ['title' => 'Saal', 'organizationId' => $this->org->ID]);
-        $this->assertSame(403, $templateDenied['_status'], 'Vorlagen der Organisation brauchen MAPS_MANAGE_MAPS');
+        $this->assertSame(403, $templateDenied['_status'], 'Vorlagen der Organisation brauchen TEXT_SEATING_EDIT');
     }
 
     public function testTemplateCanBeCopiedIntoEvent(): void

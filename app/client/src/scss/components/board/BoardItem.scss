@@ -49,6 +49,16 @@
     z-index: 2;
 }
 
+// Teil einer Mehrfachauswahl: keine Griffe, sondern ein feiner Rahmen um das Element
+.board-item.is-grouped::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border: 1.5px solid var(--ColorPrimary);
+    border-radius: 4px;
+    pointer-events: none;
+}
+
 // ── Form ───────────────────────────────────────────────────────────────────
 // Fläche und Rahmen liegen im SVG (Geometrie: utils/boardItems.js), damit
 // Strichstärke und Strichmuster frei einstellbar sind und die Raute ohne

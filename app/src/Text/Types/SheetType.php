@@ -16,6 +16,11 @@ class SheetType extends TextPageType
         return 'sheet';
     }
 
+    public function permissionGroup(): string
+    {
+        return 'sheets';
+    }
+
     public function label(): string
     {
         return 'Tabelle';

@@ -8,6 +8,7 @@ use App\Maps\Map;
 use App\Maps\SeatingPlanContent;
 use App\Teams\OrgEvent;
 use App\Teams\OrgPermissions;
+use App\Text\TextPlanPages;
 use App\Tickets\SeatsTakenException;
 use App\Tickets\TicketBooking;
 use App\Tickets\TicketCheckIn;
@@ -287,9 +288,14 @@ class TicketsApiController extends ApiController
 
         $plans = [];
         foreach ($event->SitePlans()->filter('Type', Map::TYPE_SEATING)->sort('Title', 'ASC') as $plan) {
+            if (TextPlanPages::isTrashed($plan)) {
+                continue;
+            }
             $plans[] = [
                 'ID' => (int) $plan->ID,
                 'Title' => $plan->Title,
+                // Seite im Text-Totem, in der der Plan bearbeitet wird
+                'PageHash' => $plan->textPage()?->Hash,
                 'SeatCount' => SeatingPlanContent::seatCount($plan),
                 'Preview' => SeatingPlanContent::preview($plan),
             ];
@@ -300,7 +306,7 @@ class TicketsApiController extends ApiController
         }
 
         $canManagePlans = $event->canBeManagedBy($member)
-            || $member->hasOrgPermission($event->Organization(), OrgPermissions::MAPS_MANAGE_LAYERS);
+            || $member->hasOrgPermission($event->Organization(), OrgPermissions::TEXT_SEATING_EDIT);
 
         return $this->jsonResponse([
             'plans' => $plans,

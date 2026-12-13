@@ -1,7 +1,8 @@
 <template>
-  <div class="section section--SeatingPlanView">
+  <div class="section section--SeatingPlanView" :class="{ 'is-embedded': embedded }">
     <div class="seating-view_toolbar">
-      <label class="seating-view_title">
+      <!-- Eingebettet (Text-Totem): Titel steht in der Seite -->
+      <label v-if="!embedded" class="seating-view_title">
         <span class="sr-only">Titel des Sitzplans</span>
         <input v-if="plan?.canEdit" v-model="title" maxlength="255" @input="onTitleInput" />
         <strong v-else>{{ title }}</strong>
@@ -30,7 +31,7 @@
     <div v-if="loading" class="seating-view_message">Lade Sitzplan…</div>
     <div v-else-if="error" class="seating-view_message seating-view_message--error">
       <p>{{ error }}</p>
-      <AppButton to="/map?tab=events" variant="primary">Zur Übersicht</AppButton>
+      <AppButton v-if="!embedded" to="/text" variant="primary">Zur Übersicht</AppButton>
     </div>
     <template v-else>
       <SeatingSidebar
@@ -188,6 +189,7 @@
         <BoardViewControls
           :state="saveState"
           :error-message="saveError"
+          :show-save="!embedded"
           :zoom="zoom"
           :can-edit="Boolean(plan?.canEdit)"
           @zoom="changeZoom"
@@ -223,7 +225,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArmchairIcon } from '@lucide/vue'
 import { usePageHeaderStore } from '@stores/pageHeader'
@@ -277,9 +279,21 @@ const HISTORY_LIMIT = 60
 const NOTICE_MS = 7000
 const IMAGE_REFRESH_MS = 60000
 
+const props = defineProps({
+  // Eingebettet in eine Seite des Text-Totems (TextSeatingPage): Plan-ID statt Route,
+  // bearbeiten nur im Bearbeiten-Modus der Seite
+  mapId: { type: [Number, String], default: null },
+  embedded: { type: Boolean, default: false },
+  editable: { type: Boolean, default: true },
+})
+
 const route = useRoute()
 const router = useRouter()
-usePageHeaderStore().setHeader('Sitzplan', '')
+if (!props.embedded) usePageHeaderStore().setHeader('Sitzplan', '')
+// Recht laut Server; eingebettet zusätzlich nur im Bearbeiten-Modus
+let serverCanEdit = false
+// Eingebettet: Speicherstand an die Seite melden (TextSaveStatus)
+const emit = defineEmits(['save-state'])
 
 const viewport = ref(null)
 const plan = ref(null)
@@ -1355,10 +1369,11 @@ async function loadPlan() {
   loading.value = true
   error.value = null
   try {
-    const result = await apiGet(`/maps/view/${route.params.id}`, false)
+    const result = await apiGet(`/maps/view/${props.mapId ?? route.params.id}`, false)
     if (!result?.map) throw new Error(result?.error || 'Sitzplan nicht gefunden.')
     if (result.map.type !== 'seating') throw new Error('Das angeforderte Element ist kein Sitzplan.')
-    plan.value = result.map
+    serverCanEdit = !!result.map.canEdit
+    plan.value = { ...result.map, canEdit: serverCanEdit && props.editable }
     title.value = result.map.title || ''
     version = Number(result.map.boardVersion ?? 0)
     items.value = (result.map.seatingItems || []).map(normalizeItem)
@@ -1366,7 +1381,7 @@ async function loadPlan() {
     settings.value = { lockImages: false, ...(result.map.seatingSettings || {}) }
     boardImages.value = result.map.boardImages || {}
     imageStorage.value = result.map.imageStorage || null
-    usePageHeaderStore().setHeader('Sitzplan', result.map.event?.Title ?? 'Vorlage')
+    if (!props.embedded) usePageHeaderStore().setHeader('Sitzplan', result.map.event?.Title ?? 'Vorlage')
     // Frisch kopiert, aber Grundriss-Bilder fehlen (kein Bunny-Speicher im Ziel)
     const dropped = Number(route.query.droppedImages ?? 0)
     if (dropped) {
@@ -1382,6 +1397,18 @@ async function loadPlan() {
     requestAnimationFrame(fitToContent)
   }
 }
+
+watch([saveState, saveError], ([state, message]) => emit('save-state', { state, error: message }), { immediate: true })
+
+watch(() => props.editable, editable => {
+  if (!plan.value) return
+  if (!editable) {
+    if (saveTimer !== null) savePlan()
+    selection.value = new Set()
+    tool.value = 'select'
+  }
+  plan.value.canEdit = serverCanEdit && editable
+})
 
 onMounted(() => {
   document.addEventListener('keydown', onKeydown)

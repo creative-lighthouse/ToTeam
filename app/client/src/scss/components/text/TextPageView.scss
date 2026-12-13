@@ -178,44 +178,6 @@ button.text-page_badge {
     }
 }
 
-.text-page_save {
-    white-space: nowrap;
-    opacity: 0.6;
-
-    // Echtzeit verbunden
-    &--live {
-        color: var(--ColorStatusGood);
-        opacity: 1;
-
-        &::before {
-            content: "";
-            display: inline-block;
-            width: 7px;
-            height: 7px;
-            margin-right: 0.35rem;
-            border-radius: 50%;
-            background: currentColor;
-            vertical-align: 1px;
-        }
-    }
-
-    &--offline {
-        color: var(--ColorStatusWarning);
-        opacity: 1;
-    }
-
-    &--error,
-    &--conflict {
-        color: var(--ColorStatusBad);
-        opacity: 1;
-        font-weight: 600;
-    }
-
-    @include media(max-medium) {
-        display: none;
-    }
-}
-
 .text-page_conflict,
 .text-page_error,
 .text-page_version-banner,
@@ -318,6 +280,69 @@ button.text-page_badge {
         outline: none;
         width: 100%;
     }
+}
+
+// Icon und Titel der aktuellen Seite in der Kopfzeile: anklickbar zum Ändern
+.text-page_crumb-btn {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    padding: 0.1rem 0.2rem;
+    border: none;
+    border-radius: 0.3rem;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover,
+    &[aria-expanded="true"] {
+        background: var(--ColorVeryLightGray);
+    }
+}
+
+// Gleicher Platz ohne Bearbeitungsrecht und beim Laden (views/Text.vue), nur nicht klickbar
+.text-page_crumb-btn.is-static {
+    // ist ein <span>: die Kürzungsregel für Pfad-Elemente (.text-page_crumb span) nicht anwenden
+    max-width: none;
+    overflow: visible;
+    cursor: default;
+
+    &:hover {
+        background: none;
+    }
+}
+
+.text-page_crumb-title span {
+    max-width: 18rem;
+}
+
+.text-page_crumb-input {
+    min-width: 6rem;
+    max-width: 22rem;
+    padding: 0.1rem 0.3rem;
+    border: 1px solid var(--ColorPrimary);
+    border-radius: 0.3rem;
+    background: var(--ColorWhite);
+    color: var(--ColorBlack);
+    font: inherit;
+    outline: none;
+}
+
+// In der Kopfzeile: schwebt unter dem Titel über dem Inhalt
+.text-page_bar .text-page_icon-picker--bar {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    left: 1rem;
+    z-index: 2;
+    width: min(26rem, calc(100% - 2rem));
+    margin-top: 0;
+    background: var(--ColorWhite);
+}
+
+// Ohne große Überschrift (Tabellen, Pläne): etwas Luft unter der Kopfzeile
+.text-page--no-head > .text-sheet-page {
+    padding-top: 1.25rem;
 }
 
 .text-page_icon-picker {
@@ -515,4 +540,42 @@ button.text-page_badge {
     &.is-added { background: var(--DiffInsert); }
     &.is-changed { background: var(--DiffChange); }
     &.is-removed { background: var(--DiffDelete); }
+}
+
+// Seite in einem geschlossenen Notizbuch (Archiv)
+.text-page_archived {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    max-width: var(--TextColumn);
+    margin: 0.75rem auto 0;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: var(--BorderRadiusSmall);
+    background: var(--ColorVeryLightGray);
+    font-size: 0.9rem;
+
+    span {
+        flex: 1;
+        min-width: 12rem;
+    }
+}
+
+// Während eine Seite lädt (views/Text.vue): nur Kopfzeile und ein leiser Hinweis
+.text-page--loading .text-page_bar {
+    min-height: var(--TextBarHeight, 3rem);
+}
+
+.text-page_loading {
+    max-width: var(--TextColumn);
+    margin: 0 auto;
+    padding: 2.5rem clamp(1rem, 4vw, 3rem) 0;
+    opacity: 0.5;
+    // Erst bei längerem Laden zeigen, sonst blitzt der Text nur kurz auf
+    animation: text-page-loading-in 0.2s ease 0.4s both;
+}
+
+@keyframes text-page-loading-in {
+    from { opacity: 0; }
 }

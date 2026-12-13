@@ -75,6 +75,10 @@ class TextImporter
 
     private function createPage(string $title, string $type, int $parentID, ?string $icon = null): TextPage
     {
+        if (!$this->access->canEditType($type)) {
+            $label = TextPage::typeFor($type)?->label() ?? $type;
+            throw new \InvalidArgumentException("Du darfst keine Seiten vom Typ „{$label}“ anlegen.");
+        }
         $page = TextPage::create([
             'OrganizationID' => $this->access->org->ID,
             'ParentID'       => $parentID,

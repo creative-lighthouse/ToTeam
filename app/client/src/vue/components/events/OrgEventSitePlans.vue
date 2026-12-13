@@ -6,7 +6,7 @@
     <ul class="org-event-site-plans_list">
       <li v-for="plan in state.plans" :key="plan.ID" class="org-event-site-plans_plan">
         <router-link
-          :to="{ name: 'MapDetail', params: { id: plan.ID } }"
+          :to="plan.PageHash ? `/text/${plan.PageHash}` : { name: 'MapDetail', params: { id: plan.ID } }"
           class="org-event-site-plans_link"
         >
           <img v-if="plan.ThumbnailURL" :src="plan.ThumbnailURL" alt="" class="org-event-site-plans_thumb" loading="lazy">

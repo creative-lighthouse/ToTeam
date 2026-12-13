@@ -4,7 +4,7 @@ import {
   SpeakerIcon, MicIcon, MusicIcon, ClapperboardIcon, CameraIcon, PaletteIcon, SparklesIcon, GhostIcon, SkullIcon,
   TicketIcon, CalendarIcon, CircleCheckIcon, PinIcon, FolderIcon, CompassIcon, MapIcon, MapPinIcon, HouseIcon,
   TreesIcon, TruckIcon, PackageIcon, UtensilsIcon, UsersIcon, EuroIcon, MegaphoneIcon, PresentationIcon,
-  GraduationCapIcon, ScaleIcon, ShieldIcon, KeyIcon, SettingsIcon, StarIcon, HeartIcon, FlagIcon,
+  GraduationCapIcon, ArmchairIcon, ScaleIcon, ShieldIcon, KeyIcon, SettingsIcon, StarIcon, HeartIcon, FlagIcon,
 } from '@lucide/vue'
 
 /**
@@ -56,6 +56,7 @@ export const PAGE_ICONS = {
   'euro': EuroIcon,
   'megaphone': MegaphoneIcon,
   'presentation': PresentationIcon,
+  'armchair': ArmchairIcon,
   'graduation-cap': GraduationCapIcon,
   'scale': ScaleIcon,
   'shield': ShieldIcon,
@@ -73,6 +74,10 @@ export const PAGE_TYPES = [
   { key: 'sheet', label: 'Tabelle', icon: 'sheet' },
   // Nur auf oberster Ebene (enthält Seiten, steht in eigenem Abschnitt)
   { key: 'notebook', label: 'Notizbuch', icon: 'book-open' },
+  // Pläne (Inhalt in einer Map, eingebetteter Editor)
+  { key: 'siteplan', label: 'Lageplan', icon: 'map' },
+  { key: 'board', label: 'Board', icon: 'presentation' },
+  { key: 'seating', label: 'Sitzplan', icon: 'armchair' },
 ]
 
 const TYPE_DEFAULTS = Object.fromEntries(PAGE_TYPES.map(t => [t.key, t.icon]))

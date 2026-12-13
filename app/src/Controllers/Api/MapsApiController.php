@@ -18,6 +18,10 @@ use App\Teams\OrgEvent;
 use App\Teams\OrgEventItemPlacement;
 use App\Teams\Organization;
 use App\Teams\OrgPermissions;
+use App\Text\TextAccess;
+use App\Text\TextPage;
+use App\Text\TextPageActivity;
+use App\Text\TextPlanPages;
 use App\Controllers\ApiController;
 use SilverStripe\Assets\Image;
 use SilverStripe\Assets\Upload;
@@ -80,8 +84,9 @@ class MapsApiController extends ApiController
             foreach ($organizationIDs as $orgID) {
                 $orgCheck = Organization::get()->byID($orgID);
                 if ($orgCheck && $orgCheck->exists() && (
-                    $member->hasOrgPermission($orgCheck, OrgPermissions::MAPS_MANAGE_MAPS)
-                    || $member->hasOrgPermission($orgCheck, OrgPermissions::MAPS_MANAGE_LAYERS)
+                    $member->hasOrgPermission($orgCheck, OrgPermissions::TEXT_SITEPLANS_EDIT)
+                    || $member->hasOrgPermission($orgCheck, OrgPermissions::TEXT_BOARDS_EDIT)
+                    || $member->hasOrgPermission($orgCheck, OrgPermissions::TEXT_SEATING_EDIT)
                 )) {
                     $canManageAny = true;
                     break;
@@ -147,12 +152,16 @@ class MapsApiController extends ApiController
                 return $this->errorResponse('Lageplan nicht gefunden', 404);
             }
 
-            $organizationIDs = $member->getOrganizationIDs();
-            if (!in_array($map->ParentID, $organizationIDs)) {
+            if (!$this->canViewMap($map, $member)) {
                 return $this->errorResponse('Zugriff verweigert', 403);
             }
 
-            $data = $this->formatMap($map) + ['canEdit' => $this->canManageMap($map, $member)];
+            $page = $map->textPage();
+            $data = $this->formatMap($map) + [
+                'canEdit'  => $this->canManageMap($map, $member),
+                'pageHash' => $page?->Hash,
+                'locked'   => $page ? $page->isLocked() : false,
+            ];
             if (!$map->isSitePlan()) {
                 $data['boardImages'] = BoardImage::urlsForBoard($map);
                 $data['imageStorage'] = $this->imageStorageInfo($map, $member);
@@ -184,8 +193,8 @@ class MapsApiController extends ApiController
                 ];
                 $data['eventPlans'] = [];
                 foreach ($event->SitePlans()->sort('Title', 'ASC') as $plan) {
-                    if ($plan->isSitePlan()) {
-                        $data['eventPlans'][] = ['ID' => $plan->ID, 'Title' => $plan->Title];
+                    if ($plan->isSitePlan() && $this->canViewMap($plan, $member)) {
+                        $data['eventPlans'][] = ['ID' => $plan->ID, 'Title' => $plan->Title, 'PageHash' => $plan->textPage()?->Hash];
                     }
                 }
                 $data['items'] = $this->eventItems($event);
@@ -448,8 +457,7 @@ class MapsApiController extends ApiController
             return $this->errorResponse('Unauthorized', 401);
         }
         $board = Map::get()->byID((int) $request->param('ID'));
-        if (!$board || !$board->exists() || $board->isSitePlan()
-            || !in_array($board->ParentID, $member->getOrganizationIDs())) {
+        if (!$board || !$board->exists() || $board->isSitePlan() || !$this->canViewMap($board, $member)) {
             return $this->errorResponse('Board nicht gefunden', 404);
         }
         $event = $board->EventID ? $board->Event() : null;
@@ -463,27 +471,55 @@ class MapsApiController extends ApiController
         ]);
     }
 
+    /** Bearbeiten-Recht im Text-Totem je Plan-Typ (OrgPermissions::TEXT_GROUPS) */
+    private const EDIT_CODES = [
+        Map::TYPE_MAP     => OrgPermissions::TEXT_SITEPLANS_EDIT,
+        Map::TYPE_BOARD   => OrgPermissions::TEXT_BOARDS_EDIT,
+        Map::TYPE_SEATING => OrgPermissions::TEXT_SEATING_EDIT,
+    ];
+
     /**
-     * Lageplan bearbeiten/löschen und Hintergrund ändern: MAPS_MANAGE_MAPS in der
-     * Organisation — bei Lageplänen eines Events auch, wer das Event verwalten darf
+     * Plan ansehen: wie seine Seite im Text-Totem (Rechte je Seitentyp,
+     * Sichtbarkeit nach Rollen, nicht im Papierkorb). Pläne ohne Seite (gibt es
+     * nach dev/build eigentlich nicht mehr): Mitglieder der Organisation.
+     */
+    private function canViewMap(Map $map, Member $member): bool
+    {
+        $page = $map->textPage();
+        if (!$page) {
+            return in_array((int) $map->ParentID, array_map('intval', $member->getOrganizationIDs()), true);
+        }
+        $access = TextAccess::for($member, (int) $page->OrganizationID);
+        return $access && $access->canView($page) && !$page->isTrashed();
+    }
+
+    /**
+     * Plan bearbeiten (Inhalt, Ebenen, Marker, Hintergrund): wer die Seite im
+     * Text-Totem bearbeiten darf — eine gesperrte Seite niemand. Pläne eines
+     * Events zusätzlich, wer das Event verwalten darf.
      */
     private function canManageMap(Map $map, Member $member): bool
     {
-        if ($member->hasOrgPermission($map->Parent(), OrgPermissions::MAPS_MANAGE_MAPS)) {
+        $page = $map->textPage();
+        if ($page) {
+            if ($page->isTrashed() || $page->isLocked()) {
+                return false;
+            }
+            $access = TextAccess::for($member, (int) $page->OrganizationID);
+            if ($access && $access->canEditPage($page)) {
+                return true;
+            }
+        } elseif ($member->hasOrgPermission($map->Parent(), self::EDIT_CODES[$map->apiType()] ?? OrgPermissions::TEXT_SITEPLANS_EDIT)) {
             return true;
         }
         $event = $map->EventID ? $map->Event() : null;
-        return $event && $event->exists() && $this->canManageEventPlans($event, $member);
+        return $event && $event->exists() && $event->canBeManagedBy($member);
     }
 
-    /** Ebenen und Marker bearbeiten: MAPS_MANAGE_LAYERS, bei Event-Lageplänen wie canManageMap() */
+    /** Ebenen und Marker bearbeiten: wie canManageMap() */
     private function canManageLayers(Map $map, Member $member): bool
     {
-        if ($member->hasOrgPermission($map->Parent(), OrgPermissions::MAPS_MANAGE_LAYERS)) {
-            return true;
-        }
-        $event = $map->EventID ? $map->Event() : null;
-        return $event && $event->exists() && $this->canManageEventPlans($event, $member);
+        return $this->canManageMap($map, $member);
     }
 
     /** Lageplan mit Ebenen und Markern im Format des MapRenderers */
@@ -564,7 +600,7 @@ class MapsApiController extends ApiController
             $managedOrgIDs = [];
             foreach ($member->getOrganizationIDs() as $orgID) {
                 $orgCheck = Organization::get()->byID($orgID);
-                if ($orgCheck && $orgCheck->exists() && $member->hasOrgPermission($orgCheck, OrgPermissions::MAPS_MANAGE_MAPS)) {
+                if ($orgCheck && $orgCheck->exists() && $member->hasOrgPermission($orgCheck, OrgPermissions::TEXT_SEATING_EDIT)) {
                     $managedOrgIDs[] = $orgID;
                 }
             }
@@ -577,7 +613,7 @@ class MapsApiController extends ApiController
 
             $events = [];
             foreach (OrgEvent::get()->filter('OrganizationID', $member->getOrganizationIDs() ?: [0])->sort('Title', 'ASC') as $event) {
-                if (!$this->canManageEventPlans($event, $member)) {
+                if (!$this->canManageEventPlans($event, $member, Map::TYPE_SEATING)) {
                     continue;
                 }
                 $org = $event->Organization();
@@ -702,7 +738,7 @@ class MapsApiController extends ApiController
             if (!$event || !$event->isInternalFor($member)) {
                 return $this->errorResponse('Event nicht gefunden', 404);
             }
-            if (!$this->canManageEventPlans($event, $member)) {
+            if (!$this->canManageEventPlans($event, $member, Map::TYPE_BOARD)) {
                 return $this->errorResponse('Keine Berechtigung', 403);
             }
             $orgID = (int) $event->OrganizationID;
@@ -711,7 +747,7 @@ class MapsApiController extends ApiController
             if (!$org || !in_array($orgID, array_map('intval', $member->getOrganizationIDs()), true)) {
                 return $this->errorResponse('Organisation nicht gefunden', 404);
             }
-            if (!$member->hasOrgPermission($org, OrgPermissions::MAPS_MANAGE_MAPS)) {
+            if (!$member->hasOrgPermission($org, OrgPermissions::TEXT_BOARDS_EDIT)) {
                 return $this->errorResponse('Keine Berechtigung', 403);
             }
         }
@@ -945,7 +981,7 @@ class MapsApiController extends ApiController
             if (!$event || !$event->isInternalFor($member)) {
                 return $this->errorResponse('Event nicht gefunden', 404);
             }
-            if (!$this->canManageEventPlans($event, $member)) {
+            if (!$this->canManageEventPlans($event, $member, Map::TYPE_SEATING)) {
                 return $this->errorResponse('Keine Berechtigung', 403);
             }
             $orgID = (int) $event->OrganizationID;
@@ -954,7 +990,7 @@ class MapsApiController extends ApiController
             if (!$org || !in_array($orgID, array_map('intval', $member->getOrganizationIDs()), true)) {
                 return $this->errorResponse('Organisation nicht gefunden', 404);
             }
-            if (!$member->hasOrgPermission($org, OrgPermissions::MAPS_MANAGE_MAPS)) {
+            if (!$member->hasOrgPermission($org, OrgPermissions::TEXT_SEATING_EDIT)) {
                 return $this->errorResponse('Keine Berechtigung', 403);
             }
         }
@@ -1104,7 +1140,7 @@ class MapsApiController extends ApiController
         if (!$board || !$board->exists() || $board->Type !== 'board') {
             return $this->errorResponse('Board nicht gefunden', 404);
         }
-        if (!in_array((int) $board->ParentID, array_map('intval', $member->getOrganizationIDs()), true)) {
+        if (!$this->canViewMap($board, $member)) {
             return $this->errorResponse('Zugriff verweigert', 403);
         }
 
@@ -1190,6 +1226,12 @@ class MapsApiController extends ApiController
                 return $this->errorResponse('Keine Berechtigung', 403);
             }
 
+            // Pläne sind Seiten im Text-Totem: in deren Papierkorb statt endgültig löschen
+            if ($page = $map->textPage()) {
+                $page->moveToTrash($member);
+                TextPageActivity::log($page, $member, 'trash');
+                return $this->successResponse([], 'Lageplan in den Papierkorb verschoben');
+            }
             $map->delete();
 
             return $this->successResponse([], 'Lageplan gelöscht');
@@ -1222,7 +1264,7 @@ class MapsApiController extends ApiController
                 return $this->errorResponse('Organisation nicht gefunden', 404);
             }
 
-            if (!$member->hasOrgPermission($org, OrgPermissions::MAPS_MANAGE_MAPS)) {
+            if (!$member->hasOrgPermission($org, OrgPermissions::TEXT_SITEPLANS_EDIT)) {
                 return $this->errorResponse('Keine Berechtigung für diese Organisation', 403);
             }
 
@@ -1683,11 +1725,14 @@ class MapsApiController extends ApiController
         return $event && $event->isInternalFor($member) ? $event : null;
     }
 
-    /** Lagepläne zuordnen und Objekte platzieren darf, wer das Event verwalten oder Lagepläne bearbeiten darf */
-    private function canManageEventPlans(OrgEvent $event, Member $member): bool
+    /**
+     * Pläne eines Events anlegen und Objekte platzieren darf, wer das Event
+     * verwalten oder Pläne dieses Typs im Text-Totem bearbeiten darf
+     */
+    private function canManageEventPlans(OrgEvent $event, Member $member, string $type = Map::TYPE_MAP): bool
     {
         return $event->canBeManagedBy($member)
-            || $member->hasOrgPermission($event->Organization(), OrgPermissions::MAPS_MANAGE_LAYERS);
+            || $member->hasOrgPermission($event->Organization(), self::EDIT_CODES[$type] ?? OrgPermissions::TEXT_SITEPLANS_EDIT);
     }
 
     /**
@@ -1754,11 +1799,12 @@ class MapsApiController extends ApiController
 
         $plans = [];
         foreach ($event->SitePlans()->sort('Title', 'ASC') as $map) {
-            if (!$map->isSitePlan()) {
+            if (!$map->isSitePlan() || !$this->canViewMap($map, $member)) {
                 continue;
             }
             $plans[] = [
                 'ID'           => $map->ID,
+                'PageHash'     => $map->textPage()?->Hash,
                 'Title'        => $map->Title,
                 'ThumbnailURL' => $map->BackgroundImage()->exists() ? $map->BackgroundImage()->FillMax(400, 300)->getURL() : null,
                 'PlacedCount'  => $placedCounts[$map->ID] ?? 0,
@@ -1773,7 +1819,7 @@ class MapsApiController extends ApiController
             $maps = Map::get()->filter(['ParentID' => $member->getOrganizationIDs() ?: [0], 'Active' => true])
                 ->sort('Title', 'ASC');
             foreach ($maps as $map) {
-                if (!$map->isSitePlan()) {
+                if (!$map->isSitePlan() || !$this->canViewMap($map, $member)) {
                     continue;
                 }
                 $mapEvent = $map->EventID ? $map->Event() : null;

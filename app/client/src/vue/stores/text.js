@@ -89,7 +89,8 @@ export const useTextStore = defineStore('text', () => {
     currentPage.value = response.page
     // Baum neu laden bei anderer Organisation — oder wenn die Seite (bzw. ihre
     // Eltern) noch fehlen, z.B. ein Protokoll, das gerade im Kalender angelegt wurde
-    const missing = [response.page.ID, ...(response.page.Breadcrumbs || []).map(c => c.ID)].some(id => !byId.value.has(id))
+    // (Seiten in geschlossenen Notizbüchern stehen nie im Baum)
+    const missing = !response.page.InArchive && [response.page.ID, ...(response.page.Breadcrumbs || []).map(c => c.ID)].some(id => !byId.value.has(id))
     if (response.page.Organization?.ID !== organizationId.value || missing) {
       await fetchIndex(response.page.Organization.ID)
     }
@@ -177,6 +178,28 @@ export const useTextStore = defineStore('text', () => {
       toast.success('In den Papierkorb verschoben')
     }
     return response
+  }
+
+  // ── Archiv (geschlossene Notizbücher) ───────────────────────────────
+
+  function fetchArchive() {
+    return apiGet(`/text/archive/${organizationId.value}`, false)
+  }
+
+  /** Notizbuch schließen (close = true) oder wieder öffnen */
+  async function setNotebookClosed(id, close) {
+    const response = await apiPost(`/text/${close ? 'close' : 'reopen'}/${id}`, {})
+    if (response.success) {
+      toast.success(close ? 'Notizbuch geschlossen' : 'Notizbuch wieder geöffnet', close ? { text: 'Es steht jetzt im Archiv.' } : {})
+      if (currentPage.value?.ID === id) Object.assign(currentPage.value, response.data.page)
+      await fetchIndex(organizationId.value)
+    }
+    return response
+  }
+
+  /** Seite eines Plans (Map-ID) — für alte Links auf /map, /board, /seating */
+  function pageForMap(mapId) {
+    return apiGet(`/text/pageForMap/${mapId}`, false)
   }
 
   function fetchTrash() {
@@ -367,6 +390,9 @@ export const useTextStore = defineStore('text', () => {
     lockPage,
     unlockPage,
     refreshPageMeta,
+    fetchArchive,
+    setNotebookClosed,
+    pageForMap,
     fetchComments,
     createComment,
     updateComment,

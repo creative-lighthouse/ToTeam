@@ -1,5 +1,5 @@
 <template>
-  <article class="text-page" :class="[`text-page--${page.Type}`, { 'text-page--with-panel': commentCtx.visible || versions.open }]">
+  <article class="text-page" :class="[`text-page--${page.Type}`, { 'text-page--plan': isPlan, 'text-page--no-head': !showHead, 'text-page--with-panel': commentCtx.visible || versions.open }]">
     <!-- Kopfzeile: bleibt beim Scrollen oben stehen -->
     <header class="text-page_bar no-print">
       <nav class="text-page_breadcrumbs" aria-label="Pfad">
@@ -7,9 +7,39 @@
           <TextPageIcon :icon="crumb.Icon" :size="13" />
           <span>{{ crumb.Title }}</span>
         </router-link>
-        <span class="text-page_crumb text-page_crumb--current">
-          <TextPageIcon :icon="page.Icon" :type="page.Type" :size="13" />
-          <span>{{ page.Title }}</span>
+        <!-- Aktuelle Seite: Icon und Titel lassen sich hier direkt ändern (alle Seitentypen) -->
+        <span class="text-page_crumb text-page_crumb--current" :title="editedText || undefined">
+          <button
+            v-if="canRename"
+            type="button"
+            class="text-page_crumb-btn"
+            title="Icon ändern"
+            aria-label="Icon ändern"
+            :aria-expanded="iconPicker === 'bar'"
+            @click="toggleIconPicker('bar')"
+          ><TextPageIcon :icon="page.Icon" :type="page.Type" :size="13" /></button>
+          <span v-else class="text-page_crumb-btn is-static"><TextPageIcon :icon="page.Icon" :type="page.Type" :size="13" /></span>
+          <input
+            v-if="renaming === 'bar'"
+            ref="barTitleInput"
+            v-model="title"
+            class="text-page_crumb-input"
+            aria-label="Titel"
+            maxlength="255"
+            :size="Math.max(8, title.length + 1)"
+            @input="onTitleInput"
+            @blur="renaming = null"
+            @keydown.enter.prevent="$event.target.blur()"
+            @keydown.esc.prevent="$event.target.blur()"
+          />
+          <button
+            v-else-if="canRename"
+            type="button"
+            class="text-page_crumb-btn text-page_crumb-title"
+            title="Klicken zum Umbenennen"
+            @click="startRename('bar')"
+          ><span>{{ title }}</span></button>
+          <span v-else class="text-page_crumb-btn text-page_crumb-title is-static"><span>{{ title }}</span></span>
         </span>
         <!-- Persönlicher Favorit (Abschnitt "Favoriten" in der Seitenleiste) -->
         <button
@@ -42,7 +72,6 @@
           <ClockIcon v-else :size="12" />
           {{ page.Lock.Active ? 'Gesperrt' : `Sperre ab ${formatShort(page.Lock.Start)}` }}
         </button>
-        <span v-if="page.CanEdit && saveLabel" class="text-page_save" :class="`text-page_save--${saveState}`">{{ saveLabel }}</span>
         <TextPresence :users="collab.users.value" />
         <button
           v-if="page.CanComment"
@@ -58,8 +87,9 @@
           <span v-if="commentCount" class="text-page_comments-count">{{ commentCount }}</span>
         </button>
         <TextModeToggle :model-value="mode" :modes="modes" @update:model-value="selectMode" />
+        <!-- Auf dem Handy stehen Export und Import im Drei-Punkte-Menü -->
         <button
-          v-if="page.ExportFormats?.length"
+          v-if="page.ExportFormats?.length && !isPhone"
           type="button"
           class="text-page_bar-btn"
           title="Exportieren"
@@ -67,7 +97,7 @@
           @click="openExport($event.currentTarget)"
         ><DownloadIcon :size="17" /></button>
         <button
-          v-if="page.CanEditUnlocked"
+          v-if="page.CanEditUnlocked && !isPhone"
           type="button"
           class="text-page_bar-btn"
           title="Importieren (als Unterseiten)"
@@ -76,6 +106,26 @@
         ><UploadIcon :size="17" /></button>
         <AppModalMenu label="Seitenaktionen" :items="menuItems" />
         <ContextMenu ref="exportMenu" />
+      </div>
+
+      <div
+        v-if="iconPicker === 'bar'"
+        ref="barIconPicker"
+        class="text-page_icon-picker text-page_icon-picker--bar"
+        role="listbox"
+        aria-label="Icon auswählen"
+      >
+        <button
+          v-for="(component, key) in PAGE_ICONS"
+          :key="key"
+          type="button"
+          role="option"
+          class="text-page_icon-option"
+          :class="{ 'text-page_icon-option--active': key === page.Icon }"
+          :aria-selected="key === page.Icon"
+          :title="key"
+          @click="setIcon(key)"
+        ><component :is="component" :size="18" /></button>
       </div>
     </header>
 
@@ -86,45 +136,57 @@
         <AppButton size="small" variant="danger" @click="autosave.overwrite()">Meine Fassung speichern</AppButton>
       </div>
     </div>
+    <!-- Geschlossenes Notizbuch (Archiv): lesbar, aber nicht im Seitenbaum -->
+    <div v-if="page.InArchive" class="text-page_archived no-print" role="status">
+      <ArchiveIcon :size="16" />
+      <span v-if="page.Closed">
+        Dieses Notizbuch ist geschlossen{{ page.Closed.By ? ` (von ${page.Closed.By.Name}, ${formatLong(page.Closed.At.replace(' ', 'T'))})` : '' }}
+        und steht im Archiv.
+      </span>
+      <span v-else>Diese Seite liegt in einem geschlossenen Notizbuch (Archiv).</span>
+      <AppButton v-if="page.Closed && page.CanClose" size="small" variant="secondary" @click="setClosed(false)">Wieder öffnen</AppButton>
+    </div>
+
     <p v-if="autosave.state.value === 'error'" class="text-page_error no-print" role="alert">
       Speichern fehlgeschlagen: {{ autosave.error.value }}
       <button type="button" class="text-page_retry" @click="autosave.flush()">Erneut versuchen</button>
     </p>
 
-    <div class="text-page_head">
+    <!-- Große Überschrift nur bei Fließtext (Dokument, Skript, Notizbuch); sonst steht der Titel nur oben -->
+    <div v-if="showHead" class="text-page_head">
       <div class="text-page_title-row">
         <button
-          v-if="page.CanEdit"
+          v-if="canRename"
           type="button"
           class="text-page_icon"
           title="Icon ändern"
-          :aria-expanded="iconPickerOpen"
-          @click="iconPickerOpen = !iconPickerOpen"
+          :aria-expanded="iconPicker === 'head'"
+          @click="toggleIconPicker('head')"
         ><TextPageIcon :icon="page.Icon" :type="page.Type" :size="30" /></button>
         <span v-else class="text-page_icon"><TextPageIcon :icon="page.Icon" :type="page.Type" :size="30" /></span>
 
         <input
-          v-if="renaming"
+          v-if="renaming === 'head'"
           ref="titleInput"
           v-model="title"
           class="text-page_title text-page_title--input"
           aria-label="Titel"
           maxlength="255"
           @input="onTitleInput"
-          @blur="renaming = false"
+          @blur="renaming = null"
           @keydown.enter.prevent="$event.target.blur()"
           @keydown.esc.prevent="$event.target.blur()"
         />
         <h1
           v-else
           class="text-page_title"
-          :class="{ 'text-page_title--editable': page.CanEdit }"
-          :title="page.CanEdit ? 'Klicken zum Umbenennen' : undefined"
-          @click="startRename"
+          :class="{ 'text-page_title--editable': canRename }"
+          :title="canRename ? 'Klicken zum Umbenennen' : undefined"
+          @click="startRename('head')"
         >{{ title }}</h1>
       </div>
 
-      <div v-if="iconPickerOpen" class="text-page_icon-picker no-print" role="listbox" aria-label="Icon auswählen">
+      <div v-if="iconPicker === 'head'" class="text-page_icon-picker no-print" role="listbox" aria-label="Icon auswählen">
         <button
           v-for="(component, key) in PAGE_ICONS"
           :key="key"
@@ -184,9 +246,12 @@
       :mode="mode"
       :collab="collabContext"
       @change="onContentChange"
+      @exit-edit="mode = 'view'"
+      @save-state="value => (planSave = value)"
+      @refresh="store.refreshPageMeta(page.Hash).then(() => (title = page.Title))"
     />
 
-    <section v-if="page.Children?.length" class="text-page_children no-print">
+    <section v-if="page.Children?.length && !isPlan" class="text-page_children no-print">
       <h2 class="text-page_children-title">{{ page.Type === 'notebook' ? 'Seiten in diesem Notizbuch' : 'Unterseiten' }}</h2>
       <ul class="text-page_children-list">
         <li v-for="child in page.Children" :key="child.ID">
@@ -218,6 +283,8 @@
       />
     </Transition>
 
+    <TextSaveStatus v-if="saveStatus" :state="saveStatus.state" :title="saveStatus.title" />
+
     <TextVisibilityModal ref="visibilityModal" />
     <TextLockModal ref="lockModal" />
   </article>
@@ -226,7 +293,7 @@
 <script setup>
 import { ref, reactive, computed, provide, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
-import { StarIcon, HistoryIcon, LockIcon, ClockIcon, EyeOffIcon, MessageSquareIcon, MessageSquarePlusIcon, EyeIcon, PencilIcon, CrosshairIcon, GraduationCapIcon, UsersIcon, DownloadIcon, UploadIcon, FileTextIcon, FileDownIcon, FileJsonIcon, SheetIcon, FileCodeIcon } from '@lucide/vue'
+import { ArchiveIcon, StarIcon, HistoryIcon, LockIcon, ClockIcon, EyeOffIcon, MessageSquareIcon, MessageSquarePlusIcon, EyeIcon, PencilIcon, CrosshairIcon, GraduationCapIcon, UsersIcon, DownloadIcon, UploadIcon, FileTextIcon, FileDownIcon, FileJsonIcon, SheetIcon, FileCodeIcon } from '@lucide/vue'
 import { apiDownload } from '@utils/api'
 import ContextMenu from '@components/ui/ContextMenu.vue'
 import { useTextStore } from '@stores/text'
@@ -243,6 +310,7 @@ import TextVisibilityModal from '@components/text/TextVisibilityModal.vue'
 import TextLockModal from '@components/text/TextLockModal.vue'
 import TextCommentsPanel from '@components/text/TextCommentsPanel.vue'
 import { rememberTextMode } from '@utils/textEditor/textMode'
+import { useMediaQuery } from '@utils/useMediaQuery'
 import { toast } from '@utils/toast'
 import TextVersionsPanel from '@components/text/TextVersionsPanel.vue'
 import TextVersionPreview from '@components/text/TextVersionPreview.vue'
@@ -250,6 +318,8 @@ import TextDocumentPage from '@components/text/types/TextDocumentPage.vue'
 import TextScriptPage from '@components/text/types/TextScriptPage.vue'
 import TextSheetPage from '@components/text/types/TextSheetPage.vue'
 import TextNotebookPage from '@components/text/types/TextNotebookPage.vue'
+import TextPlanPage from '@components/text/types/TextPlanPage.vue'
+import TextSaveStatus from '@components/text/TextSaveStatus.vue'
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -264,17 +334,26 @@ const TYPE_COMPONENTS = {
   script: TextScriptPage,
   sheet: TextSheetPage,
   notebook: TextNotebookPage,
+  // Pläne: der eingebettete Editor des Plans (Inhalt in einer Map)
+  siteplan: TextPlanPage,
+  board: TextPlanPage,
+  seating: TextPlanPage,
 }
+const PLAN_TYPES = ['siteplan', 'board', 'seating']
 
 const store = useTextStore()
 const pageHeaderStore = usePageHeaderStore()
+// Wie der Breakpoint max-medium (700px)
+const isPhone = useMediaQuery('(max-width: 700px)')
 const router = useRouter()
 const body = ref(null)
 const visibilityModal = ref(null)
 const lockModal = ref(null)
 const titleInput = ref(null)
-const iconPickerOpen = ref(false)
-const renaming = ref(false)
+const barTitleInput = ref(null)
+// Wo Icon-Auswahl bzw. Umbenennen offen ist: 'bar' (Kopfzeile), 'head' (Überschrift) oder null
+const iconPicker = ref(null)
+const renaming = ref(null)
 const title = ref(props.page.Title)
 // Gemerkter Modus nur, wenn die Seite ihn erlaubt (gesperrt/ohne Recht: Ansicht)
 const mode = ref(
@@ -331,12 +410,12 @@ async function openVersions() {
     const response = await store.fetchVersions(props.page.ID)
     versions.list = response.versions || []
     versions.activities = response.activities || []
-    versions.canRestore = !!response.CanRestore
+    versions.canRestore = !!response.CanRestore && !isPlan.value
   } finally {
     versions.loading = false
   }
   // Gleich die neueste zeigen: was hat sich zuletzt geändert?
-  if (versions.open && versions.list.length) selectVersion(versions.list[0].ID)
+  if (versions.open && versions.list.length && !isPlan.value) selectVersion(versions.list[0].ID)
 }
 
 async function loadVersion(id) {
@@ -351,6 +430,8 @@ async function loadVersion(id) {
 async function selectVersion(id) {
   versions.selectedId = id
   versions.counts = null
+  // Pläne: der Inhalt liegt nicht in der Seite — Versionen halten nur den Titel fest
+  if (isPlan.value) return
   const index = versions.list.findIndex(v => v.ID === id)
   const olderId = versions.list[index + 1]?.ID
   const [current, older] = await Promise.all([loadVersion(id), olderId ? loadVersion(olderId) : null])
@@ -390,6 +471,9 @@ async function restoreSelectedVersion() {
 }
 
 const typeComponent = computed(() => TYPE_COMPONENTS[props.page.Type] ?? TextDocumentPage)
+const isPlan = computed(() => PLAN_TYPES.includes(props.page.Type))
+// Fließtext-Seiten behalten die große Überschrift über dem Inhalt
+const showHead = computed(() => ['document', 'script', 'notebook'].includes(props.page.Type))
 
 // Alle Seitentypen: Ansicht/Bearbeiten (gesperrt: ausgegraut), Kommentieren;
 // Skripte zusätzlich Fokus, Lernen, Rollen
@@ -561,13 +645,44 @@ function onContentChange(doc) {
   autosave.queue({ Content: doc })
 }
 
-async function startRename() {
-  if (!props.page.CanEdit || props.page.Trashed) return
-  renaming.value = true
+const canRename = computed(() => !!props.page.CanEdit && !props.page.Trashed)
+
+async function startRename(where) {
+  if (!canRename.value) return
+  iconPicker.value = null
+  renaming.value = where
   await nextTick()
-  titleInput.value?.focus()
-  titleInput.value?.select()
+  const input = where === 'bar' ? barTitleInput.value : titleInput.value
+  input?.focus()
+  input?.select()
 }
+
+function toggleIconPicker(where) {
+  iconPicker.value = iconPicker.value === where ? null : where
+}
+
+// Auswahl in der Kopfzeile: Klick daneben oder Esc schließt sie
+const barIconPicker = ref(null)
+function onOutsidePointer(event) {
+  if (barIconPicker.value?.contains(event.target) || event.target.closest?.('.text-page_crumb--current')) return
+  iconPicker.value = null
+}
+function onPickerKey(event) {
+  if (event.key === 'Escape') iconPicker.value = null
+}
+watch(iconPicker, (value, previous) => {
+  if (value === 'bar') {
+    document.addEventListener('pointerdown', onOutsidePointer)
+    document.addEventListener('keydown', onPickerKey)
+  } else if (previous === 'bar') {
+    document.removeEventListener('pointerdown', onOutsidePointer)
+    document.removeEventListener('keydown', onPickerKey)
+  }
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onOutsidePointer)
+  document.removeEventListener('keydown', onPickerKey)
+})
 
 function onTitleInput() {
   const value = title.value.trim()
@@ -582,7 +697,7 @@ function setIcon(key) {
   props.page.Icon = key
   const entry = store.byId.get(props.page.ID)
   if (entry) entry.Icon = key
-  iconPickerOpen.value = false
+  iconPicker.value = null
   autosave.queue({ Icon: key })
 }
 
@@ -615,17 +730,30 @@ const saveState = computed(() => {
   return { connected: collab.synced.value ? 'live' : 'connecting', connecting: 'connecting', disconnected: 'offline', denied: 'error' }[collab.status.value] || 'connecting'
 })
 
-const saveLabel = computed(() => ({
-  idle: '',
-  pending: 'Ungespeichert…',
-  saving: 'Speichert…',
-  saved: 'Gespeichert',
-  error: collab.status.value === 'denied' ? 'Kein Zugriff' : 'Nicht gespeichert',
-  conflict: 'Konflikt',
-  live: 'Live',
-  connecting: 'Verbinde…',
-  offline: 'Offline – wird nachgeholt',
-}[saveState.value]))
+// Speicherstand eingebetteter Pläne (Board, Sitzplan): { state: idle|pending|saving|error, error }
+const planSave = ref(null)
+
+/**
+ * Einheitliche Speicher-Pille unten links (TextSaveStatus): "Live", wenn der Inhalt
+ * synchron mit anderen läuft, sonst "Automatisch gespeichert" — dazwischen die
+ * Zwischenstände. Nur wo man gerade bearbeitet (oder live verbunden ist).
+ */
+const saveStatus = computed(() => {
+  if (!props.page.CanEdit || props.page.Trashed || versions.preview) return null
+  if (isPlan.value) {
+    // Lagepläne speichern über ihren eigenen Knopf — dort keine Pille
+    if (mode.value !== 'edit' || !planSave.value) return null
+    const state = planSave.value.state === 'idle' ? 'auto' : planSave.value.state
+    return { state, title: planSave.value.error || '' }
+  }
+  if (!collab.live.value && mode.value !== 'edit') return null
+  const state = {
+    idle: 'auto',
+    saved: 'auto',
+    error: collab.status.value === 'denied' ? 'denied' : 'error',
+  }[saveState.value] ?? saveState.value
+  return { state, title: saveState.value === 'error' ? autosave.error.value || '' : '' }
+})
 
 const visibilityTitle = computed(() => {
   const names = store.roles.filter(r => props.page.VisibleForRoleIDs?.includes(r.ID)).map(r => r.Title)
@@ -636,16 +764,28 @@ const menuButtonAnchor = () => document.querySelector('.text-page_bar .app-modal
 
 const menuItems = computed(() => [
   props.page.CanEditUnlocked && { label: 'Unterseite anlegen', onClick: () => emit('create-child', menuButtonAnchor()) },
+  // Handy: statt eigener Knöpfe in der Kopfzeile
+  isPhone.value && props.page.ExportFormats?.length && { label: 'Exportieren…', onClick: () => setTimeout(() => openExport(menuButtonAnchor())) },
+  isPhone.value && props.page.CanEditUnlocked && { label: 'Importieren…', onClick: () => emit('import', props.page.ID) },
   props.page.CanLock && { label: 'Sperren…', onClick: () => lockModal.value?.open(props.page) },
   props.page.Lock?.CanManage && { label: 'Sperre ändern…', onClick: () => lockModal.value?.open(props.page) },
   props.page.CanEditUnlocked && { label: 'Sichtbarkeit…', onClick: () => visibilityModal.value?.open(props.page) },
   props.page.CanEdit && props.page.Type === 'document' && { label: 'In Skript umwandeln', onClick: () => convert('script') },
   props.page.CanEdit && props.page.Type === 'document' && !props.page.ParentID && { label: 'In Notizbuch umwandeln', onClick: () => convert('notebook') },
   props.page.CanEdit && ['script', 'notebook'].includes(props.page.Type) && { label: 'In Dokument umwandeln', onClick: () => convert('document') },
-  { label: 'Versionen', onClick: () => (versions.open ? closeVersions() : openVersions()) },
-  { label: 'Drucken', onClick: () => window.print() },
+  props.page.CanClose && !props.page.Closed && { label: 'Notizbuch schließen', onClick: () => setClosed(true) },
+  props.page.CanClose && props.page.Closed && { label: 'Notizbuch wieder öffnen', onClick: () => setClosed(false) },
+  { label: isPlan.value ? 'Verlauf' : 'Versionen', onClick: () => (versions.open ? closeVersions() : openVersions()) },
+  !isPlan.value && { label: 'Drucken', onClick: () => window.print() },
   props.page.CanDelete && { label: 'In den Papierkorb', onClick: trash, danger: true },
 ])
+
+async function setClosed(close) {
+  if (close && !confirm(`„${props.page.Title}“ schließen?\n\nDas Notizbuch verschwindet samt seinen Seiten aus der Seitenleiste und steht dann im Archiv, wo es sich wieder öffnen lässt. Links darauf funktionieren weiter.`)) return
+  await autosave.flush()
+  const response = await store.setNotebookClosed(props.page.ID, close)
+  if (!response.success) toast.error('Fehler', { text: response.error })
+}
 
 // Was beim Umwandeln verloren geht (Hinweis in der Rückfrage)
 function convertLoss(type) {

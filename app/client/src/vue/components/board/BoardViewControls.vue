@@ -5,7 +5,7 @@
     Board sonst durchläuft.
   -->
   <div class="board-controls" @pointerdown.stop @wheel.stop>
-    <p v-if="canEdit" class="board-controls_save" :class="`board-controls_save--${state}`" role="status">
+    <p v-if="canEdit && showSave" class="board-controls_save" :class="`board-controls_save--${state}`" role="status">
       <span class="board-controls_dot" aria-hidden="true" />
       {{ saveLabel }}
     </p>
@@ -40,6 +40,8 @@ const props = defineProps({
   errorMessage: { type: String, default: '' },
   zoom: { type: Number, default: 1 },
   canEdit: { type: Boolean, default: false },
+  // Eingebettet im Text-Totem zeigt die Seite den Speicherstand (TextSaveStatus)
+  showSave: { type: Boolean, default: true },
 })
 
 defineEmits(['zoom', 'fit'])

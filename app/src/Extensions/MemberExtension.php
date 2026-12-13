@@ -2,6 +2,7 @@
 
 namespace App\Extensions;
 
+use App\Text\TextAccess;
 use App\Tasks\Task;
 use App\Teams\Department;
 use SilverStripe\Assets\Image;
@@ -333,6 +334,10 @@ class MemberExtension extends Extension
         $enabled = [];
         foreach (Organization::get()->filter('ID', $organizationIDs) as $organization) {
             foreach ($organization->getEnabledTotems() as $totemKey => $isEnabled) {
+                // Text-Totem: nur mit mindestens einem Recht für einen Seitentyp
+                if ($totemKey === 'text' && $isEnabled) {
+                    $isEnabled = TextAccess::groupsOf($this->owner, $organization)[0] !== [];
+                }
                 $enabled[$totemKey] = ($enabled[$totemKey] ?? false) || $isEnabled;
             }
         }

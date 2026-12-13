@@ -19,7 +19,7 @@ use SilverStripe\Security\Member;
  *
  * Ausgangslage: ein Verein mit
  *  - $admin:   Administrator (sieht alles)
- *  - $editor:  Rolle "Redaktion" (TEXT_EDIT)
+ *  - $editor:  Rolle "Redaktion" (Dokumente, Skripte, Tabellen bearbeiten)
  *  - $reader:  Rolle "Mitglied" (nur lesen)
  *  - $outsider: Mitglied eines anderen Vereins
  */
@@ -48,7 +48,11 @@ abstract class TextApiTestCase extends SapphireTest
         $this->adminRole = OrgRole::get()->filter(['OrganizationID' => $this->org->ID, 'Title' => 'Administrator'])->first();
         $this->memberRole = OrgRole::get()->filter(['OrganizationID' => $this->org->ID, 'Title' => 'Mitglied'])->first();
         $this->editorRole = OrgRole::create(['Title' => 'Redaktion', 'OrganizationID' => $this->org->ID]);
-        $this->editorRole->setPermissionCodes([OrgPermissions::TEXT_EDIT]);
+        $this->editorRole->setPermissionCodes([
+            OrgPermissions::TEXT_DOCUMENTS_EDIT,
+            OrgPermissions::TEXT_SCRIPTS_EDIT,
+            OrgPermissions::TEXT_SHEETS_EDIT,
+        ]);
         $this->editorRole->write();
 
         $this->admin = $this->createOrgMember('Ada', 'Admin', $this->org, $this->adminRole);

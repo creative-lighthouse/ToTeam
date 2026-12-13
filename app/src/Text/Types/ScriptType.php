@@ -20,6 +20,11 @@ class ScriptType extends TextPageType
         return 'script';
     }
 
+    public function permissionGroup(): string
+    {
+        return 'scripts';
+    }
+
     public function label(): string
     {
         return 'Skript';

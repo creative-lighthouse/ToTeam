@@ -290,3 +290,48 @@
         }
     }
 }
+
+// Eingebettet in eine Seite des Text-Totems (TextPlanPage): keine eigene Leiste —
+// Platzanzahl und Aktionen schweben als Pillen oben rechts über der Zeichenfläche
+.area_content .section.section--SeatingPlanView.is-embedded {
+    .seating-view_toolbar {
+        inset: 12px 12px auto auto;
+        min-height: 0;
+        gap: 6px;
+        padding: 0;
+        background: none;
+        box-shadow: none;
+        pointer-events: none;
+
+        > * {
+            pointer-events: auto;
+        }
+    }
+
+    .seating-view_count,
+    .seating-view_actions .app-button {
+        min-height: 32px;
+        padding: 0 12px;
+        border-radius: 999px;
+        background: var(--ColorWhite);
+        box-shadow: var(--BoxShadowLight);
+        font-size: 13px;
+    }
+
+    .seating-view_count {
+        color: var(--ColorBlack);
+    }
+
+    .seating-view_actions .app-button--primary {
+        background: var(--ColorPrimary);
+    }
+
+    .seating-viewport,
+    .seating-view_message {
+        inset: 0;
+    }
+
+    .board-sidebar {
+        top: 12px;
+    }
+}

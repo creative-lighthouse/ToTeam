@@ -41,12 +41,12 @@
       <!-- Nur dieser Teil scrollt: Notizbücher, Seiten, Papierkorb -->
       <div class="text-sidebar_scroll">
         <!-- Notizbücher: Seiten der obersten Ebene, die weitere Seiten enthalten -->
-        <div v-if="store.notebooks.length || store.organization?.CanEdit" class="text-sidebar_section">
+        <div v-if="store.notebooks.length || canCreate('notebook')" class="text-sidebar_section">
           <button type="button" class="text-sidebar_section-toggle" :aria-expanded="!collapsed.notebooks" @click="toggleSection('notebooks')">
             <ChevronRightIcon :size="12" class="text-sidebar_section-chevron" />
             <span class="text-sidebar_section-title">Notizbücher</span>
           </button>
-          <span v-if="store.organization?.CanEdit" class="text-sidebar_section-actions">
+          <span v-if="canCreate('notebook')" class="text-sidebar_section-actions">
             <button
               type="button"
               class="text-sidebar_section-add"
@@ -95,9 +95,22 @@
           @navigate="sidebarOpen = false"
         />
 
-        <button v-if="store.organization?.CanEdit" type="button" class="text-sidebar_link" @click="trashModal?.open()">
-          <Trash2Icon :size="14" /> Papierkorb
-        </button>
+        <!-- Archiv und Papierkorb: eigener Block unter dem Seitenbaum -->
+        <div class="text-sidebar_links">
+          <!-- Geschlossene Notizbücher: Liste im Hauptbereich -->
+          <router-link
+            v-if="store.organization"
+            :to="{ path: '/text', query: { view: 'archive' } }"
+            class="text-sidebar_link"
+            :class="{ 'is-active': showArchive }"
+            @click="sidebarOpen = false"
+          >
+            <ArchiveIcon :size="14" /> Archiv
+          </router-link>
+          <button v-if="store.organization?.CanEdit" type="button" class="text-sidebar_link" @click="trashModal?.open()">
+            <Trash2Icon :size="14" /> Papierkorb
+          </button>
+        </div>
       </div>
     </aside>
 
@@ -106,7 +119,25 @@
     </button>
 
     <main class="text-main">
-      <div v-if="pageLoading" class="text-main_info"><p>Lade Seite…</p></div>
+      <!-- Beim Laden bleibt die Kopfzeile stehen: Pfad und Titel kommen schon aus dem Baum -->
+      <article v-if="pageLoading" class="text-page text-page--loading" aria-busy="true">
+        <header class="text-page_bar no-print">
+          <nav class="text-page_breadcrumbs" aria-label="Pfad">
+            <span v-for="crumb in loadingCrumbs.slice(0, -1)" :key="crumb.ID" class="text-page_crumb">
+              <TextPageIcon :icon="crumb.Icon" :type="crumb.Type" :size="13" />
+              <span>{{ crumb.Title }}</span>
+            </span>
+            <!-- Gleicher Aufbau wie in TextPageView (Icon/Titel als Schaltflächen), damit nichts springt -->
+            <span v-if="loadingCrumbs.length" class="text-page_crumb text-page_crumb--current">
+              <span class="text-page_crumb-btn is-static">
+                <TextPageIcon :icon="loadingCrumbs.at(-1).Icon" :type="loadingCrumbs.at(-1).Type" :size="13" />
+              </span>
+              <span class="text-page_crumb-btn text-page_crumb-title is-static"><span>{{ loadingCrumbs.at(-1).Title }}</span></span>
+            </span>
+          </nav>
+        </header>
+        <p class="text-page_loading">Lade Seite…</p>
+      </article>
       <div v-else-if="pageError" class="text-main_info"><p>{{ pageError }}</p></div>
       <TextPageView
         v-else-if="store.currentPage"
@@ -119,6 +150,7 @@
       <div v-else-if="!store.loading && !store.organizations.length" class="text-main_info">
         <p>Keine deiner Organisationen nutzt das Text-Totem.</p>
       </div>
+      <TextArchive v-else-if="showArchive" />
       <TextHome v-else @create="anchor => createPage(anchor, 0)" />
     </main>
 
@@ -130,12 +162,13 @@
 </template>
 
 <script setup>
-import { ref, watch, provide, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, provide, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { PlusIcon, Trash2Icon, PanelLeftIcon, SearchIcon, UploadIcon, HouseIcon, ChevronRightIcon } from '@lucide/vue'
+import { ArchiveIcon, PlusIcon, Trash2Icon, PanelLeftIcon, SearchIcon, UploadIcon, HouseIcon, ChevronRightIcon } from '@lucide/vue'
 import { useTextStore } from '@stores/text'
 import { usePageHeaderStore } from '@stores/pageHeader'
-import { PAGE_TYPES, pageIcon } from '@utils/textIcons'
+import { pageIcon } from '@utils/textIcons'
+import { toast } from '@utils/toast'
 import AppButton from '@components/ui/AppButton.vue'
 import ContextMenu from '@components/ui/ContextMenu.vue'
 import TextTree from '@components/text/TextTree.vue'
@@ -146,6 +179,7 @@ import TextTrashModal from '@components/text/TextTrashModal.vue'
 import TextImportModal from '@components/text/TextImportModal.vue'
 import TextSearchModal from '@components/text/TextSearchModal.vue'
 import TextHome from '@components/text/TextHome.vue'
+import TextArchive from '@components/text/TextArchive.vue'
 import { storedTextMode } from '@utils/textEditor/textMode'
 
 const route = useRoute()
@@ -165,6 +199,18 @@ const pageError = ref(null)
 const newPageId = ref(null)
 
 const ORG_KEY = 'toteam_text_organization'
+// Pfad der Seite, die gerade lädt — aus dem Baum, damit die Kopfzeile sofort steht
+const loadingCrumbs = computed(() => {
+  const entry = store.pages.find(p => p.Hash === route.params.hash)
+  if (!entry) return []
+  return [...store.ancestorIds(entry.ID).map(id => store.byId.get(id)).filter(Boolean), entry]
+})
+const showArchive = computed(() => !route.params.hash && route.query.view === 'archive')
+
+/** Darf man Seiten dieses Typs in der gewählten Organisation anlegen? */
+function canCreate(type) {
+  return !!store.types.find(t => t.Key === type)?.CanCreate
+}
 
 async function loadPage(hash) {
   pageError.value = null
@@ -211,8 +257,11 @@ function toggleSection(name) {
   localStorage.setItem(SECTIONS_KEY, JSON.stringify(collapsed.value))
 }
 
+// Titel neuer Seiten je Typ
+const NEW_TITLES = { notebook: 'Neues Notizbuch', siteplan: 'Neuer Lageplan', board: 'Neues Board', seating: 'Neuer Sitzplan' }
+
 async function createOfType(type, parentId) {
-  const response = await store.createPage({ Type: type, ParentID: parentId || 0, Title: type === 'notebook' ? 'Neues Notizbuch' : 'Neue Seite' })
+  const response = await store.createPage({ Type: type, ParentID: parentId || 0, Title: NEW_TITLES[type] || 'Neue Seite' })
   if (!response.success) {
     alert('Fehler: ' + (response.error || 'Seite konnte nicht angelegt werden.'))
     return
@@ -227,13 +276,19 @@ function createNotebook() {
 }
 
 function createPage(anchor, parentId = 0) {
-  // Notizbücher gibt es nur auf der obersten Ebene
-  const types = PAGE_TYPES.filter(type => !parentId || type.key !== 'notebook')
-  typeMenu.value?.open({ anchor }, types.map(type => ({
-    label: type.label,
-    icon: pageIcon(type.icon),
-    onClick: () => createOfType(type.key, parentId),
-  })))
+  // Nur Typen, die man anlegen darf; Notizbücher nur auf der obersten Ebene
+  const items = store.types
+    .filter(type => type.CanCreate && (!parentId || type.Key !== 'notebook'))
+    .map(type => ({
+      label: type.Label,
+      icon: pageIcon(type.Icon, type.Key),
+      onClick: () => createOfType(type.Key, parentId),
+    }))
+  if (!items.length) {
+    toast.info('Keine Berechtigung', { text: 'Du darfst hier keine Seiten anlegen.' })
+    return
+  }
+  typeMenu.value?.open({ anchor }, items)
 }
 provide('textCreatePage', createPage)
 

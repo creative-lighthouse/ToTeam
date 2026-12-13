@@ -58,7 +58,7 @@ class TextLockCommentTest extends TextApiTestCase
         // Mit TEXT_LOCK darf man es auch ohne Bearbeitungsrecht
         $this->apiOk($other, 'POST', 'lock/' . $page['ID']);
         $lockRole = OrgRole::create(['Title' => 'Regie', 'OrganizationID' => $this->org->ID]);
-        $lockRole->setPermissionCodes([OrgPermissions::TEXT_LOCK]);
+        $lockRole->setPermissionCodes([OrgPermissions::TEXT_LOCK, OrgPermissions::TEXT_DOCUMENTS_VIEW]);
         $lockRole->write();
         $director = $this->createOrgMember('Dora', 'Regie', $this->org, $lockRole);
         $this->apiOk($director, 'POST', 'unlock/' . $page['ID']);

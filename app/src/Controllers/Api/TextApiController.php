@@ -20,6 +20,9 @@ use App\Text\TextComment;
 use App\Text\TextPageActivity;
 use App\Text\TextCommentLike;
 use App\Text\Types\NotebookType;
+use App\Text\Types\PlanType;
+use App\Text\TextPlanPages;
+use App\Maps\Map;
 use App\Teams\OrgEvent;
 use App\Text\Export\TextExporter;
 use App\Text\Import\TextImporter;
@@ -34,7 +37,7 @@ use SilverStripe\Security\Member;
  * API des Text-Totems (`api/v1/text`): Seitenbaum pro Organisation, Seiten
  * lesen/anlegen/bearbeiten/verschieben, Sichtbarkeit, Papierkorb, Versionen,
  * Suche und Bilder. Rechte: {@see TextAccess} (Mitglied + Totem aktiv +
- * Sichtbarkeit; bearbeiten mit TEXT_EDIT).
+ * Sichtbarkeit; ansehen/bearbeiten je Seitentyp, siehe OrgPermissions::TEXT_GROUPS).
  */
 class TextApiController extends ApiController
 {
@@ -81,6 +84,10 @@ class TextApiController extends ApiController
         'protocolAttendee',
         'appointmentProtocols',
         'appointmentProtocol',
+        'close',
+        'reopen',
+        'archive',
+        'pageForMap',
     ];
 
     protected function getDefaultAction()
@@ -111,6 +118,8 @@ class TextApiController extends ApiController
             'Title'          => $access->org->Title,
             'LogoURL'        => $access->org->RenderLogo(40),
             'CanEdit'        => $access->canEdit,
+            // Seitentypen, die man hier anlegen darf
+            'CreatableTypes' => array_values(array_filter(array_keys(TextPage::pageTypes()), fn ($t) => $access->canEditType($t))),
             'CanManageRoles' => $access->canManageRoles,
             'IsAdmin'        => $access->isAdmin,
             // Bunny-Speicher für Bilder (PhotoStorageConfig) einrichten
@@ -187,10 +196,36 @@ class TextApiController extends ApiController
     private function treeFor(TextAccess $access): array
     {
         $pages = [];
+        $placeholders = [];
+        $parents = [];
         foreach (TextPage::live()->filter('OrganizationID', $access->org->ID) as $page) {
+            // Geschlossene Notizbücher samt Inhalt stehen nur im Archiv
+            if ($access->isArchived((int) $page->ID)) {
+                continue;
+            }
+            $parents[(int) $page->ID] = (int) $page->ParentID;
             if ($access->canView($page)) {
                 $pages[] = $page->toTreeApi($access);
+            } elseif ($access->isPlaceholder($page)) {
+                // Typ nicht sichtbar: nur als Platzhalter, wenn darunter Sichtbares liegt
+                $placeholders[(int) $page->ID] = ['Hidden' => true] + $page->toTreeApi($access);
             }
+        }
+        if ($placeholders) {
+            $needed = [];
+            foreach ($pages as $entry) {
+                $seen = [];
+                for ($id = $entry['ParentID']; $id && !isset($seen[$id]); $id = $parents[$id] ?? 0) {
+                    $seen[$id] = true;
+                    if (isset($placeholders[$id])) {
+                        $needed[$id] = true;
+                    }
+                }
+            }
+            foreach (array_keys($needed) as $id) {
+                $pages[] = $placeholders[$id];
+            }
+            usort($pages, fn ($a, $b) => [$a['SortOrder'], $a['ID']] <=> [$b['SortOrder'], $b['ID']]);
         }
         // Seiten, deren Eltern unsichtbar/gelöscht sind, gibt es nicht im Baum:
         // ihre Eltern sind entweder ebenfalls unsichtbar (Vererbung) oder im Papierkorb
@@ -276,6 +311,13 @@ class TextApiController extends ApiController
             'CanComment'           => !$page->isTrashed() && in_array($page->Type, self::COMMENT_TYPES, true),
             'CommentCount'         => (int) $page->Comments()->filter('ParentID', 0)->count(),
             'TypeData'             => (object) $page->pageType()->apiData($page, $access),
+            // Notizbuch-Archiv: geschlossen (selbst) bzw. liegt in einem geschlossenen Notizbuch
+            'Closed'               => $page->ClosedAt ? [
+                'At' => $page->ClosedAt,
+                'By' => $this->formatMember($page->ClosedBy()),
+            ] : null,
+            'InArchive'            => $access->isArchived((int) $page->ID),
+            'CanClose'             => $page->Type === 'notebook' && !$page->isTrashed() && $access->canEditPage($page, true),
         ];
     }
 
@@ -307,7 +349,13 @@ class TextApiController extends ApiController
 
         $types = [];
         foreach (TextPage::pageTypes() as $key => $type) {
-            $types[] = ['Key' => $key, 'Label' => $type->label(), 'Icon' => $type->defaultIcon()];
+            $types[] = [
+                'Key'       => $key,
+                'Label'     => $type->label(),
+                'Icon'      => $type->defaultIcon(),
+                'Plan'      => $type instanceof PlanType,
+                'CanCreate' => $current && $current->canEditType($key),
+            ];
         }
 
         $roles = [];
@@ -392,6 +440,9 @@ class TextApiController extends ApiController
         if (!TextPage::typeFor($type)) {
             return $this->errorResponse('Unbekannter Seitentyp', 400);
         }
+        if (!$access->canEditType($type)) {
+            return $this->errorResponse('Keine Berechtigung für diesen Seitentyp', 403);
+        }
 
         $page = TextPage::create([
             'OrganizationID' => $access->org->ID,
@@ -414,6 +465,7 @@ class TextApiController extends ApiController
             $page->refreshPlainText();
         }
         $page->write();
+        $page->pageType()->afterCreate($page, $member);
         $page->snapshot($member, true);
 
         return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Seite angelegt');
@@ -610,6 +662,9 @@ class TextApiController extends ApiController
         if (!in_array($type, $convertible, true) || !in_array($page->Type, $convertible, true)) {
             return $this->errorResponse('Diese Seite lässt sich nicht umwandeln', 400);
         }
+        if (!$access->canEditType($type)) {
+            return $this->errorResponse('Keine Berechtigung für diesen Seitentyp', 403);
+        }
         if ($type === 'notebook' && $page->ParentID) {
             return $this->errorResponse('Nur Seiten auf der obersten Ebene können Notizbücher werden', 400);
         }
@@ -725,7 +780,7 @@ class TextApiController extends ApiController
 
         $recent = [];
         foreach (TextPage::live()->filter('OrganizationID', $access->org->ID)->sort('LastEdited', 'DESC')->limit(60) as $page) {
-            if ($access->canView($page)) {
+            if ($access->canView($page) && !$access->isArchived((int) $page->ID)) {
                 $recent[] = $card($page);
             }
             if (count($recent) >= 12) {
@@ -734,7 +789,7 @@ class TextApiController extends ApiController
         }
 
         $notebooks = [];
-        foreach (TextPage::live()->filter(['OrganizationID' => $access->org->ID, 'Type' => 'notebook']) as $page) {
+        foreach (TextPage::live()->filter(['OrganizationID' => $access->org->ID, 'Type' => 'notebook', 'ClosedAt' => null]) as $page) {
             if ($access->canView($page)) {
                 $notebooks[] = $card($page) + (new NotebookType())->apiData($page, $access);
             }
@@ -940,6 +995,103 @@ class TextApiController extends ApiController
         $access = TextAccess::for($member, (int) $page->OrganizationID);
 
         return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Sichtbarkeit gespeichert');
+    }
+
+    // ── Archiv (geschlossene Notizbücher) ───────────────────────────────
+
+    /** POST /api/v1/text/close/$ID — Notizbuch schließen (ins Archiv) */
+    public function close(HTTPRequest $request): HTTPResponse
+    {
+        return $this->setClosed($request, true);
+    }
+
+    /** POST /api/v1/text/reopen/$ID — geschlossenes Notizbuch wieder öffnen */
+    public function reopen(HTTPRequest $request): HTTPResponse
+    {
+        return $this->setClosed($request, false);
+    }
+
+    private function setClosed(HTTPRequest $request, bool $close): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member);
+        if ($error) {
+            return $error;
+        }
+        if ($page->Type !== 'notebook') {
+            return $this->errorResponse('Nur Notizbücher lassen sich schließen', 400);
+        }
+        if (!$access->canEditPage($page, true)) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+        if ($close !== (bool) $page->ClosedAt) {
+            // Ohne writePage(): Schließen ist keine inhaltliche Änderung (LastEdited bleibt)
+            DB::prepared_query(
+                'UPDATE "TextPage" SET "ClosedAt" = ?, "ClosedByID" = ? WHERE "ID" = ?',
+                [$close ? date('Y-m-d H:i:s') : null, $close ? $member->ID : 0, $page->ID]
+            );
+            TextPageActivity::log($page, $member, $close ? 'close' : 'reopen');
+            TextAccess::reset();
+            $page = TextPage::get()->byID($page->ID);
+            $access = TextAccess::for($member, (int) $page->OrganizationID);
+        }
+        return $this->successResponse(
+            ['page' => $this->formatPage($page, $access)],
+            $close ? 'Notizbuch geschlossen' : 'Notizbuch wieder geöffnet'
+        );
+    }
+
+    /** GET /api/v1/text/archive/$ID — geschlossene Notizbücher der Organisation (ID) */
+    public function archive(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        $access = TextAccess::for($member, (int) $request->param('ID'));
+        if (!$access || !$access->isMember) {
+            return $this->errorResponse('Keine Berechtigung', 403);
+        }
+        $entries = [];
+        $notebooks = TextPage::live()
+            ->filter(['OrganizationID' => $access->org->ID, 'Type' => 'notebook', 'ClosedAt:not' => null])
+            ->sort('ClosedAt', 'DESC');
+        foreach ($notebooks as $page) {
+            if (!$access->canView($page)) {
+                continue;
+            }
+            $entries[] = $page->toTreeApi($access) + (new NotebookType())->apiData($page, $access) + [
+                'ClosedAt'  => $page->ClosedAt,
+                'ClosedBy'  => $this->formatMember($page->ClosedBy()),
+                'CanReopen' => $access->canEditPage($page, true),
+            ];
+        }
+        return $this->jsonResponse(['pages' => $entries]);
+    }
+
+    /**
+     * GET /api/v1/text/pageForMap/$ID — Seite eines Plans (Map-ID), für alte Links
+     * auf /map/…, /board/…, /seating/… Antwort: { Hash }.
+     */
+    public function pageForMap(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        $map = Map::get()->byID((int) $request->param('ID'));
+        $page = $map ? TextPlanPages::pageFor($map) : null;
+        $access = $page ? TextAccess::for($member, (int) $page->OrganizationID) : null;
+        if (!$page || !$access || !$access->canView($page)) {
+            return $this->errorResponse('Plan nicht gefunden', 404);
+        }
+        return $this->jsonResponse(['Hash' => $page->Hash, 'Trashed' => $page->isTrashed()]);
     }
 
     // ── Papierkorb ──────────────────────────────────────────────────────
@@ -1615,7 +1767,7 @@ class TextApiController extends ApiController
                     ];
                 }
             }
-            if ($access->canEdit) {
+            if ($access->canEditType('document')) {
                 $creatable[] = ['ID' => (int) $org->ID, 'Title' => $org->Title];
             }
         }

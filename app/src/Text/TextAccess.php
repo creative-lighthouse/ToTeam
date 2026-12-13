@@ -18,6 +18,13 @@ use SilverStripe\Security\Member;
  * Seite auf dem Weg zur Wurzel (sie selbst eingeschlossen) sichtbar ist. Eine
  * Unterseite kann also nie sichtbarer sein als ihre Eltern. Administratoren
  * der Organisation sehen immer alles (sonst könnte eine Seite unerreichbar werden).
+ *
+ * Seitentypen: Rechte gibt es je Gruppe ({@see OrgPermissions::TEXT_GROUPS},
+ * {@see \App\Text\Types\TextPageType::permissionGroup()}) zum Ansehen und zum
+ * Anlegen/Bearbeiten (schließt Ansehen ein). Eine Seite, deren Typ man nicht
+ * sehen darf, ist unsichtbar — ihre Unterseiten nicht: im Baum steht sie dann
+ * als Platzhalter ({@see self::isPlaceholder()}). Das Totem selbst sieht, wer
+ * mindestens eine Gruppe sehen darf.
  */
 class TextAccess
 {
@@ -26,7 +33,12 @@ class TextAccess
 
     public readonly bool $isMember;
     public readonly bool $isAdmin;
+    /** Irgendeinen Seitentyp anlegen/bearbeiten (Papierkorb, Import, Seiten anordnen) */
     public readonly bool $canEdit;
+    /** @var string[] Rechte-Gruppen, die das Mitglied sehen darf */
+    public readonly array $viewGroups;
+    /** @var string[] Rechte-Gruppen, die das Mitglied anlegen und bearbeiten darf */
+    public readonly array $editGroups;
     public readonly bool $canManageRoles;
     /** Sperren fremder Seiten ändern/aufheben ({@see OrgPermissions::TEXT_LOCK}, Admins immer) */
     public readonly bool $canManageLocks;
@@ -37,6 +49,10 @@ class TextAccess
     private ?array $restrictions = null;
     /** @var array<int, int>|null pageID => ParentID (alle Seiten der Org, auch im Papierkorb) */
     private ?array $parents = null;
+    /** @var array<int, string> pageID => Type */
+    private array $types = [];
+    /** @var array<int, true> geschlossene Notizbücher (Archiv) */
+    private array $closed = [];
     /** @var array<int, array{0: ?string, 1: ?string}> pageID => [LockStart, LockEnd] (nur Seiten mit Sperre) */
     private array $locks = [];
     /** @var array<int, bool> */
@@ -45,14 +61,48 @@ class TextAccess
     private function __construct(public readonly Member $member, public readonly Organization $org)
     {
         $membership = $member->getMembershipInOrg($org);
-        $this->isMember = $membership && $membership->Role === 'member' && ($org->getEnabledTotems()['text'] ?? false);
+        $inOrg = $membership && $membership->Role === 'member' && ($org->getEnabledTotems()['text'] ?? false);
+        [$view, $edit] = $inOrg ? self::groupsOf($member, $org) : [[], []];
+        $this->viewGroups = $view;
+        $this->editGroups = $edit;
+        $this->isMember = $inOrg && $view !== [];
         $this->isAdmin = $this->isMember && $member->isAdminOfOrg($org);
-        $this->canEdit = $this->isMember && $member->hasOrgPermission($org, OrgPermissions::TEXT_EDIT);
-        $this->canManageRoles = $this->canEdit || ($this->isMember && $member->hasOrgPermission($org, OrgPermissions::SCRIPT_MANAGE_ROLES));
+        $this->canEdit = $this->isMember && $edit !== [];
+        $this->canManageRoles = $this->canEditType('script') || ($this->isMember && $member->hasOrgPermission($org, OrgPermissions::SCRIPT_MANAGE_ROLES));
         $this->canManageLocks = $this->isAdmin || ($this->isMember && $member->hasOrgPermission($org, OrgPermissions::TEXT_LOCK));
         if ($this->isMember) {
             $this->roleIDs = array_map('intval', $membership->Roles()->column('ID'));
         }
+    }
+
+    /**
+     * Gruppen, die das Mitglied sehen bzw. bearbeiten darf (Bearbeiten schließt
+     * Ansehen ein; Admins über den Platzhalter alles).
+     * @return array{0: string[], 1: string[]}
+     */
+    public static function groupsOf(Member $member, Organization $org): array
+    {
+        $view = [];
+        $edit = [];
+        foreach (OrgPermissions::TEXT_GROUPS as $group => [$viewCode, $editCode]) {
+            if ($member->hasOrgPermission($org, $editCode)) {
+                $edit[] = $group;
+                $view[] = $group;
+            } elseif ($member->hasOrgPermission($org, $viewCode)) {
+                $view[] = $group;
+            }
+        }
+        return [$view, $edit];
+    }
+
+    public function canViewType(?string $type): bool
+    {
+        return $this->isMember && in_array(TextPage::groupForType($type), $this->viewGroups, true);
+    }
+
+    public function canEditType(?string $type): bool
+    {
+        return $this->isMember && in_array(TextPage::groupForType($type), $this->editGroups, true);
     }
 
     public static function for(Member $member, Organization|int $org): ?self
@@ -79,11 +129,15 @@ class TextAccess
         $this->parents = [];
         $this->restrictions = [];
         $rows = DB::prepared_query(
-            'SELECT "ID", "ParentID", "LockStart", "LockEnd" FROM "TextPage" WHERE "OrganizationID" = ?',
+            'SELECT "ID", "ParentID", "Type", "LockStart", "LockEnd", "ClosedAt" FROM "TextPage" WHERE "OrganizationID" = ?',
             [$this->org->ID]
         );
         foreach ($rows as $row) {
             $this->parents[(int) $row['ID']] = (int) $row['ParentID'];
+            $this->types[(int) $row['ID']] = (string) $row['Type'];
+            if ($row['ClosedAt']) {
+                $this->closed[(int) $row['ID']] = true;
+            }
             if ($row['LockStart']) {
                 $this->locks[(int) $row['ID']] = [$row['LockStart'], $row['LockEnd']];
             }
@@ -119,7 +173,57 @@ class TextAccess
         return false;
     }
 
+    /** Seite sehen: Sichtbarkeit nach Rollen (samt Vorfahren) und Seitentyp */
     public function canView(TextPage|int $page): bool
+    {
+        if (!$this->isMember) {
+            return false;
+        }
+        $id = $page instanceof TextPage ? (int) $page->ID : $page;
+        return $this->canViewType($this->typeOf($page)) && $this->canViewPath($id);
+    }
+
+    /**
+     * Im Baum als Platzhalter zeigen: die Seite dürfte man nach Rollen sehen,
+     * nur ihren Typ nicht — wohl aber Unterseiten.
+     */
+    public function isPlaceholder(TextPage|int $page): bool
+    {
+        $id = $page instanceof TextPage ? (int) $page->ID : $page;
+        return $this->isMember && !$this->canViewType($this->typeOf($page)) && $this->canViewPath($id);
+    }
+
+    private function typeOf(TextPage|int $page): string
+    {
+        if ($page instanceof TextPage) {
+            return (string) $page->Type;
+        }
+        $this->load();
+        return $this->types[$page] ?? '';
+    }
+
+    /**
+     * Liegt die Seite in einem geschlossenen Notizbuch (oder ist selbst eins)?
+     * Dann erscheint sie nicht im Baum, nur im Archiv — per Link bleibt sie erreichbar.
+     */
+    public function isArchived(int $pageID): bool
+    {
+        $this->load();
+        if (!$this->closed) {
+            return false;
+        }
+        $seen = [];
+        for ($id = $pageID; $id && !isset($seen[$id]); $id = $this->parents[$id] ?? 0) {
+            $seen[$id] = true;
+            if (isset($this->closed[$id])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Sichtbarkeit nach Rollen: jede eingeschränkte Seite auf dem Weg zur Wurzel */
+    public function canViewPath(int $id): bool
     {
         if (!$this->isMember) {
             return false;
@@ -127,7 +231,6 @@ class TextAccess
         if ($this->isAdmin) {
             return true;
         }
-        $id = $page instanceof TextPage ? (int) $page->ID : $page;
         if (isset($this->visible[$id])) {
             return $this->visible[$id];
         }
@@ -153,7 +256,7 @@ class TextAccess
      */
     public function canEditPage(TextPage|int $page, bool $ignoreLock = false): bool
     {
-        if (!$this->canEdit || !$this->canView($page)) {
+        if (!$this->canEditType($this->typeOf($page)) || !$this->canView($page)) {
             return false;
         }
         return $ignoreLock || !$this->isLocked($page);

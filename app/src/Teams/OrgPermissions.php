@@ -39,6 +39,7 @@ class OrgPermissions
 
     public const LINKS_MANAGE = 'LINKS_MANAGE';
 
+    /** Veraltet (Lagepläne leben im Text-Totem): nur noch für die Migration */
     public const MAPS_MANAGE_MAPS = 'MAPS_MANAGE_MAPS';
     public const MAPS_MANAGE_LAYERS = 'MAPS_MANAGE_LAYERS';
 
@@ -47,8 +48,62 @@ class OrgPermissions
     public const ROOMS_VIEW = 'ROOMS_VIEW';
     public const ROOMS_DELETE = 'ROOMS_DELETE';
 
-    /** Text-Totem: Seiten anlegen, bearbeiten, verschieben, Sichtbarkeit setzen (früher SCRIPT_EDIT) */
+    /**
+     * Veraltet: früher "alle Seiten anlegen und bearbeiten". Wird von
+     * {@see \App\Text\TextPermissionMigration} in die Rechte je Seitentyp überführt.
+     */
     public const TEXT_EDIT = 'TEXT_EDIT';
+
+    // Text-Totem: Rechte je Seitentyp ({@see self::TEXT_GROUPS}). Bearbeiten schließt
+    // Ansehen ein; wer keines davon hat, sieht das Totem nicht.
+    public const TEXT_DOCUMENTS_VIEW = 'TEXT_DOCUMENTS_VIEW';
+    public const TEXT_DOCUMENTS_EDIT = 'TEXT_DOCUMENTS_EDIT';
+    public const TEXT_SCRIPTS_VIEW = 'TEXT_SCRIPTS_VIEW';
+    public const TEXT_SCRIPTS_EDIT = 'TEXT_SCRIPTS_EDIT';
+    public const TEXT_SHEETS_VIEW = 'TEXT_SHEETS_VIEW';
+    public const TEXT_SHEETS_EDIT = 'TEXT_SHEETS_EDIT';
+    public const TEXT_SITEPLANS_VIEW = 'TEXT_SITEPLANS_VIEW';
+    public const TEXT_SITEPLANS_EDIT = 'TEXT_SITEPLANS_EDIT';
+    public const TEXT_BOARDS_VIEW = 'TEXT_BOARDS_VIEW';
+    public const TEXT_BOARDS_EDIT = 'TEXT_BOARDS_EDIT';
+    public const TEXT_SEATING_VIEW = 'TEXT_SEATING_VIEW';
+    public const TEXT_SEATING_EDIT = 'TEXT_SEATING_EDIT';
+
+    /**
+     * Rechte-Gruppen des Text-Totems: Gruppe => [view, edit, Bezeichnung]. Welcher
+     * Seitentyp zu welcher Gruppe gehört, sagt TextPageType::permissionGroup().
+     */
+    public const TEXT_GROUPS = [
+        'documents' => [self::TEXT_DOCUMENTS_VIEW, self::TEXT_DOCUMENTS_EDIT, 'Dokumente & Notizbücher'],
+        'scripts'   => [self::TEXT_SCRIPTS_VIEW, self::TEXT_SCRIPTS_EDIT, 'Skripte'],
+        'sheets'    => [self::TEXT_SHEETS_VIEW, self::TEXT_SHEETS_EDIT, 'Tabellen'],
+        'siteplans' => [self::TEXT_SITEPLANS_VIEW, self::TEXT_SITEPLANS_EDIT, 'Lagepläne'],
+        'boards'    => [self::TEXT_BOARDS_VIEW, self::TEXT_BOARDS_EDIT, 'Boards'],
+        'seating'   => [self::TEXT_SEATING_VIEW, self::TEXT_SEATING_EDIT, 'Sitzpläne'],
+    ];
+
+    /** Rechte-Liste der Kategorie "Texte": je Gruppe "… ansehen" und "… anlegen und bearbeiten" */
+    private static function textCategoryEntries(): array
+    {
+        $entries = [];
+        foreach (self::TEXT_GROUPS as [$view, $edit, $label]) {
+            $entries[$view] = $label . ' ansehen';
+            $entries[$edit] = $label . ' anlegen und bearbeiten';
+        }
+        return $entries;
+    }
+
+    /** @return string[] alle Ansehen-Rechte des Text-Totems */
+    public static function textViewCodes(): array
+    {
+        return array_column(self::TEXT_GROUPS, 0);
+    }
+
+    /** @return string[] alle Bearbeiten-Rechte des Text-Totems */
+    public static function textEditCodes(): array
+    {
+        return array_column(self::TEXT_GROUPS, 1);
+    }
     /** Nur noch für die Datenmigration (MigrateScriptsToTextTask) */
     public const LEGACY_SCRIPT_EDIT = 'SCRIPT_EDIT';
     public const SCRIPT_MANAGE_ROLES = 'SCRIPT_MANAGE_ROLES';
@@ -119,10 +174,6 @@ class OrgPermissions
             'Links' => [
                 self::LINKS_MANAGE => 'Links verwalten',
             ],
-            'Lagepläne' => [
-                self::MAPS_MANAGE_MAPS => 'Karten verwalten',
-                self::MAPS_MANAGE_LAYERS => 'Ebenen verwalten',
-            ],
             'Räume' => [
                 self::ROOMS_CREATE => 'Räume erstellen',
                 self::ROOMS_EDIT => 'Räume bearbeiten',
@@ -130,7 +181,7 @@ class OrgPermissions
                 self::ROOMS_DELETE => 'Räume löschen',
             ],
             'Texte' => [
-                self::TEXT_EDIT => 'Seiten & Skripte anlegen und bearbeiten',
+                ...self::textCategoryEntries(),
                 self::SCRIPT_MANAGE_ROLES => 'Skript-Rollen verwalten & zuweisen',
                 self::TEXT_LOCK => 'Gesperrte Seiten entsperren und Sperren ändern',
             ],

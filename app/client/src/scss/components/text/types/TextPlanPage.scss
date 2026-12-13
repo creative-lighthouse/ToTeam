@@ -1,0 +1,50 @@
+@use "../../../base/variables" as *;
+
+// Plan-Seiten (Lageplan, Board, Sitzplan) im Text-Totem: die Seite füllt die Höhe
+// unter der App-Kopfzeile, der eingebettete Editor den Platz unter der Kopfzeile
+// der Seite (Titel und Icon stehen nur dort) (statt fest unter der App-Kopfzeile wie als eigene Seite).
+.text-page--plan {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--AppHeaderHeight));
+}
+
+.text-main:has(> .text-page--plan) {
+    padding-bottom: 0;
+}
+
+.text-plan-page {
+    position: relative;
+    flex: 1;
+    min-height: 360px;
+    overflow: hidden;
+    border-top: 1px solid var(--ColorVeryLightGray);
+}
+
+.text-plan-page_missing {
+    padding: 2rem;
+    opacity: 0.7;
+}
+
+// Mehr Spezifität als die Regeln der eigenständigen Seiten (BoardPage.scss usw.)
+.area_content .text-plan-page {
+    .section.section--BoardView.is-embedded,
+    .section.section--SeatingPlanView.is-embedded {
+        position: absolute;
+        inset: 0;
+        height: 100%;
+        margin: 0;
+    }
+
+    .section.section--MapView.is-embedded {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+
+        .section_content {
+            position: absolute;
+            inset: 0;
+            height: auto;
+        }
+    }
+}

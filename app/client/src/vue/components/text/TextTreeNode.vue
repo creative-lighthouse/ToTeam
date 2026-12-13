@@ -4,6 +4,7 @@
     :class="{
       'text-tree-node--dragging': drag.dragging.value?.ID === page.ID,
       'text-tree-node--drop-inside': dropPosition === 'inside',
+      'text-tree-node--hidden': page.Hidden,
     }"
   >
     <div
@@ -19,7 +20,8 @@
       :aria-selected="page.ID === activeId"
       :aria-expanded="children.length ? isOpen : undefined"
       tabindex="0"
-      @pointerdown="canEdit && drag.start($event, page)"
+      :title="page.Hidden ? 'Diesen Seitentyp darfst du nicht ansehen – nur die Seiten darunter' : undefined"
+      @pointerdown="editable && drag.start($event, page)"
       @click="open"
       @keydown.enter.prevent="open"
     >
@@ -37,11 +39,11 @@
       <span class="text-tree-node_title">{{ page.Title }}</span>
       <EyeOffIcon v-if="page.Restricted" :size="11" class="text-tree-node_lock" aria-label="Eingeschränkt sichtbar" />
       <LockIcon v-if="page.Locked" :size="11" class="text-tree-node_lock" aria-label="Gesperrt" />
-      <span v-if="canEdit" class="text-tree-node_handle" data-drag-handle title="Ziehen zum Verschieben" aria-hidden="true">
+      <span v-if="editable" class="text-tree-node_handle" data-drag-handle title="Ziehen zum Verschieben" aria-hidden="true">
         <GripVerticalIcon :size="13" />
       </span>
       <button
-        v-if="canEdit"
+        v-if="editable"
         type="button"
         class="text-tree-node_add"
         :aria-label="`Unterseite in „${page.Title}“ anlegen`"
@@ -91,6 +93,8 @@ const drag = inject('textTreeDrag')
 const createPage = inject('textCreatePage')
 
 const children = computed(() => store.childrenOf(props.page.ID))
+// Platzhalter (Typ nicht sichtbar, aber Unterseiten): weder öffnen noch verschieben
+const editable = computed(() => props.canEdit && !props.page.Hidden)
 const isOpen = computed(() => props.expandedIds.has(props.page.ID))
 const dropPosition = computed(() => {
   const target = drag.dropTarget.value
@@ -99,6 +103,10 @@ const dropPosition = computed(() => {
 
 function open() {
   if (drag.justDragged()) return
+  if (props.page.Hidden) {
+    emit('toggle', props.page.ID)
+    return
+  }
   router.push(`/text/${props.page.Hash}`)
   emit('navigate')
 }

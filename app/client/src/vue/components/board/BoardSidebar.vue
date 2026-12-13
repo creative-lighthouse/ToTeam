@@ -10,6 +10,33 @@
   -->
   <aside ref="root" class="board-sidebar" aria-label="Elemente">
     <div class="board-sidebar_rail">
+      <!-- Was Linksziehen auf freier Fläche tut: Auswahlkasten oder Ansicht verschieben
+           (Mitteltaste und gedrückte Leertaste verschieben immer) — wie im Sitzplan -->
+      <button
+        type="button"
+        class="board-sidebar_button"
+        :class="{ 'is-active': tool === 'select' }"
+        title="Auswählen (V) — Ziehen auf freier Fläche zieht einen Auswahlkasten"
+        aria-label="Auswählen"
+        :aria-pressed="tool === 'select'"
+        @click="$emit('tool', 'select')"
+      >
+        <MousePointer2Icon :size="20" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        class="board-sidebar_button"
+        :class="{ 'is-active': tool === 'pan' }"
+        title="Ansicht verschieben (H) — sonst mit der Mitteltaste oder gedrückter Leertaste"
+        aria-label="Ansicht verschieben"
+        :aria-pressed="tool === 'pan'"
+        @click="$emit('tool', tool === 'pan' ? 'select' : 'pan')"
+      >
+        <HandIcon :size="20" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+
+      <span class="board-sidebar_divider" aria-hidden="true" />
+
       <button
         v-for="entry in MAIN_ENTRIES"
         :key="entry.key"
@@ -86,7 +113,7 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
-import { ImageIcon, ShapesIcon, StickyNoteIcon, TypeIcon } from '@lucide/vue'
+import { HandIcon, ImageIcon, MousePointer2Icon, ShapesIcon, StickyNoteIcon, TypeIcon } from '@lucide/vue'
 import BoardShapeIcon from '@components/board/BoardShapeIcon.vue'
 import { BOARD_ITEM_TYPES } from '@utils/boardItems'
 
@@ -98,7 +125,11 @@ const MAIN_ENTRIES = BOARD_ITEM_TYPES
   .map(type => ({ key: type.key, label: type.label, icon: ICONS[type.key] }))
 const SHAPE_TYPES = BOARD_ITEM_TYPES.filter(type => type.group === 'shape')
 
-const emit = defineEmits(['create', 'image'])
+defineProps({
+  // 'select' | 'pan' (Board.vue)
+  tool: { type: String, default: 'select' },
+})
+const emit = defineEmits(['create', 'image', 'tool'])
 
 const root = ref(null)
 const shapesOpen = ref(false)
