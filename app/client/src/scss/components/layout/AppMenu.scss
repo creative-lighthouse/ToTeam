@@ -22,6 +22,11 @@
         box-shadow: var(--BoxShadowMenu);
         z-index: 100;
         view-transition-name: primary-menu;
+        // Langes Drücken öffnet "Appbar anpassen": keine Link-Vorschau,
+        // kein Kopieren-Menü und keine Textauswahl von iOS dazwischen
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
 
         bottom: 17px;
         width: calc(100% - 30px);

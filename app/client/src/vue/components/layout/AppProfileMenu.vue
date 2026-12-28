@@ -62,10 +62,27 @@
                             <span class="AppProfileMenu_label">Feedback an die Entwickler</span>
                         </button>
                     </li>
-                    <li>
+                    <li class="AppProfileMenu_row">
                         <button type="button" class="AppProfileMenu_item" data-menu-item @click="openSettings">
                             <span class="AppProfileMenu_icon"><SettingsIcon aria-hidden="true" /></span>
                             <span class="AppProfileMenu_label">Einstellungen</span>
+                        </button>
+                        <!-- Hell/Dunkel direkt umschalten, ohne die Einstellungen zu öffnen -->
+                        <button
+                            type="button"
+                            role="switch"
+                            class="AppProfileMenu_theme"
+                            :class="{ 'is-dark': darkMode }"
+                            :aria-checked="darkMode"
+                            aria-label="Dark Mode"
+                            :title="darkMode ? 'Hell anzeigen' : 'Dunkel anzeigen'"
+                            data-menu-item
+                            @click="darkMode = !darkMode"
+                        >
+                            <span class="AppProfileMenu_theme-thumb" aria-hidden="true">
+                                <SunIcon class="AppProfileMenu_theme-sun" />
+                                <MoonIcon class="AppProfileMenu_theme-moon" />
+                            </span>
                         </button>
                     </li>
                     <li class="AppProfileMenu_separator" role="presentation" />
@@ -98,7 +115,7 @@
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { BugIcon, LogOutIcon, SettingsIcon } from '@lucide/vue'
+import { BugIcon, LogOutIcon, MoonIcon, SettingsIcon, SunIcon } from '@lucide/vue'
 import { useAuthStore } from '@stores/auth'
 import { useOrganizationsStore } from '@stores/organizations'
 import AppAvatar from '@components/ui/AppAvatar.vue'
@@ -106,6 +123,7 @@ import SettingsModal from '@components/layout/SettingsModal.vue'
 import FeedbackModal from '@components/layout/FeedbackModal.vue'
 import ChangelogModal from '@components/layout/ChangelogModal.vue'
 import { APP_VERSION } from '@utils/changelog'
+import { useDarkMode } from '@utils/theme'
 import organizationsTotem from '../../../../icons/totems/organizations_totem.png'
 
 const router = useRouter()
@@ -119,6 +137,7 @@ const menuEl = ref(null)
 const settingsModal = ref(null)
 const feedbackModal = ref(null)
 const changelogModal = ref(null)
+const darkMode = useDarkMode()
 
 // Bewerbungen, die man annehmen darf (ORG_MANAGE_MEMBERS) — Zahl am Eintrag, Punkt am Avatar
 const pendingApplicants = computed(() => organizationsStore.pendingApplicants)

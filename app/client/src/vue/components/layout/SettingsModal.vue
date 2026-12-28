@@ -39,7 +39,7 @@
     <section class="settings-section">
       <h3 class="settings-section_title">Erscheinungsbild</h3>
 
-      <AppToggle v-model="darkMode" label="Dark Mode" field-class="settings-toggle" @update:model-value="applyDarkMode" />
+      <AppToggle v-model="darkMode" label="Dark Mode" field-class="settings-toggle" />
 
       <div class="settings-push">
         <p class="settings-push_status">Welche Totems unten in der Appbar stehen</p>
@@ -54,7 +54,7 @@ import { ref, reactive, computed } from 'vue'
 import { apiGet, apiPost } from '@utils/api'
 import { useUiStore } from '@stores/ui'
 import { getPushPermission, enablePush, registerPushToken } from '@utils/push'
-import { isDarkMode, setDarkMode } from '@utils/theme'
+import { useDarkMode } from '@utils/theme'
 import AppModal from '@components/ui/AppModal.vue'
 import AppToggle from '@components/ui/AppToggle.vue'
 import AppButton from '@components/ui/AppButton.vue'
@@ -74,7 +74,7 @@ const prefs = reactive({
 })
 
 // Das Theme setzt app.js schon vor dem Mounten, daher hier direkt lesbar
-const darkMode = ref(isDarkMode())
+const darkMode = useDarkMode()
 
 // ── Push auf diesem Gerät ──
 const pushPermission = ref(getPushPermission())
@@ -173,10 +173,6 @@ async function savePrefs() {
 function customizeAppBar() {
   close()
   uiStore.requestAppBarCustomize()
-}
-
-function applyDarkMode() {
-  setDarkMode(darkMode.value)
 }
 
 defineExpose({ open, close })

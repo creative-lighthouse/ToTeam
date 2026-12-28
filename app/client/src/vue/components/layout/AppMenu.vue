@@ -2,7 +2,13 @@
     <!-- Steht im DOM nach dem Seiteninhalt (siehe App.vue), damit man per Tab zuerst im Inhalt landet -->
     <nav class="AppMenu" :class="uiStore.navStyle" aria-label="Hauptnavigation" @keydown.esc="onEscape" @keydown="onMenuKeydown" @focusout="onFocusOut">
         <!-- Primary Menu: Dashboard, die selbst gewählten Punkte, Mehr. Rechtsklick → "Appbar anpassen" -->
-        <ul class="primary_menu" :class="{ 'primary_menu--dense': primaryItemsList.length > 4 }" @contextmenu.prevent="openCustomize">
+        <ul class="primary_menu" :class="{ 'primary_menu--dense': primaryItemsList.length > 4 }" @contextmenu.prevent="onContextMenu"
+            @pointerdown="onLongPressStart"
+            @pointermove="onLongPressMove"
+            @pointerup="cancelLongPress"
+            @pointercancel="cancelLongPress"
+            @click.capture="onClickCapture"
+        >
             <li v-for="item in primaryItemsList" :key="item.key" :class="`primary_menu_${item.key}`">
                 <router-link
                     :to="item.to"
@@ -132,6 +138,53 @@ function openCustomize() {
     customizeModal.value?.open()
 }
 watch(() => uiStore.appBarCustomizeRequest, openCustomize)
+
+// ── Langes Drücken (Touch) ──────────────────────────────────────────────────
+// iOS kennt kein Kontextmenü-Ereignis bei langem Drücken, deshalb wird die
+// Dauer selbst gemessen. Android schickt zusätzlich `contextmenu` — das wird
+// dann ignoriert, und der Klick nach dem Loslassen navigiert nicht.
+const LONG_PRESS_MS = 500
+const LONG_PRESS_SLOP = 10 // px Bewegung, ab der es kein Drücken mehr ist
+let longPressTimer = null
+let longPressStart = null
+let longPressFiredAt = 0
+
+function onLongPressStart(event) {
+    if (event.pointerType === 'mouse') return
+    cancelLongPress()
+    longPressStart = { x: event.clientX, y: event.clientY }
+    longPressTimer = setTimeout(() => {
+        longPressTimer = null
+        longPressFiredAt = Date.now()
+        navigator.vibrate?.(10)
+        openCustomize()
+    }, LONG_PRESS_MS)
+}
+
+function onLongPressMove(event) {
+    if (!longPressTimer || !longPressStart) return
+    if (Math.hypot(event.clientX - longPressStart.x, event.clientY - longPressStart.y) > LONG_PRESS_SLOP) cancelLongPress()
+}
+
+function cancelLongPress() {
+    clearTimeout(longPressTimer)
+    longPressTimer = null
+    longPressStart = null
+}
+
+const justLongPressed = () => Date.now() - longPressFiredAt < 1000
+
+function onContextMenu() {
+    if (!justLongPressed()) openCustomize()
+}
+
+// Der Klick, der auf ein langes Drücken folgt, soll den Menüpunkt nicht öffnen
+function onClickCapture(event) {
+    if (!justLongPressed()) return
+    event.preventDefault()
+    event.stopPropagation()
+    longPressFiredAt = 0
+}
 
 const isSecondaryMenuOpen = ref(false)
 const secondaryToggle = ref(null)
@@ -275,6 +328,7 @@ function closeAllMenus() {
 }
 
 onUnmounted(() => {
+    cancelLongPress()
     // Body-Klasse beim Abbau entfernen
     closeSecondaryMenu()
 })

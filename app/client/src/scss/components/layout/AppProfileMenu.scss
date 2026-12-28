@@ -255,6 +255,95 @@
     }
 }
 
+// Zeile mit zwei Bedienelementen (Einstellungen + Hell/Dunkel-Schalter)
+.AppProfileMenu_row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-right: 10px;
+
+    .AppProfileMenu_item {
+        flex: 1;
+        width: auto;
+    }
+}
+
+// Hell/Dunkel-Schalter: Daumen mit Sonne bzw. Mond gleitet über die Spur
+.AppProfileMenu_theme {
+    position: relative;
+    flex-shrink: 0;
+    width: 50px;
+    height: 28px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    border-radius: 999px;
+    background-color: var(--ColorLightGray);
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 2px;
+    }
+
+    .AppProfileMenu_theme-thumb {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background-color: #fff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+        transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.64, 1);
+
+        svg {
+            position: absolute;
+            inset: 4px;
+            width: 14px;
+            height: 14px;
+            transition: opacity 0.25s ease, transform 0.35s ease;
+        }
+    }
+
+    .AppProfileMenu_theme-sun {
+        color: #e8a317;
+    }
+
+    .AppProfileMenu_theme-moon {
+        color: #3f567c;
+        opacity: 0;
+        transform: rotate(-90deg) scale(0.5);
+    }
+
+    &.is-dark {
+        background-color: var(--ColorPrimary);
+
+        .AppProfileMenu_theme-thumb {
+            transform: translateX(22px);
+        }
+
+        .AppProfileMenu_theme-sun {
+            opacity: 0;
+            transform: rotate(90deg) scale(0.5);
+        }
+
+        .AppProfileMenu_theme-moon {
+            opacity: 1;
+            transform: none;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        &,
+        .AppProfileMenu_theme-thumb,
+        .AppProfileMenu_theme-thumb svg {
+            transition: none;
+        }
+    }
+}
+
 // Versionsnummer rechts neben "Abmelden", öffnet die Neuigkeiten
 .AppProfileMenu_version {
     flex-shrink: 0;
