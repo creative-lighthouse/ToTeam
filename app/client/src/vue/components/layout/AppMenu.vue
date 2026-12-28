@@ -3,30 +3,46 @@
     <nav class="AppMenu" :class="uiStore.navStyle" aria-label="Hauptnavigation" @keydown.esc="onEscape" @keydown="onMenuKeydown" @focusout="onFocusOut">
         <!-- Primary Menu -->
         <ul class="primary_menu">
-            <!-- Freier Platz (früher das Profil, jetzt oben rechts in der Kopfzeile) — wird später belegt -->
-            <li class="primary_menu_placeholder" aria-hidden="true"></li>
+            <!-- Dashboard links, "Mehr" rechts, dazwischen gleichmäßig verteilt -->
+            <li class="primary_menu_dashboard">
+                <router-link to="/" class="nav_link nav_link--dashboard" :class="{ 'nav_link--active': $route.name === 'Dashboard' }" data-primary-item="dashboard" :tabindex="primaryTabindex('dashboard')" @click="closeAllMenus" @focus="onPrimaryFocus('dashboard')">
+                    <div class="nav_icon">
+                        <img
+                        class="nav_image"
+                        :class="{ 'nav_image--inactive': $route.name !== 'Dashboard' }"
+                        :src="$route.name === 'Dashboard' ? dashboardTotem : dashboardTotemInactive"
+                        alt="Dashboard"
+                        >
+                    </div>
+                    <span class="nav_title" aria-hidden="true">Dashboard</span>
+                </router-link>
+            </li>
 
             <li v-if="authStore.hasTotem('announcements')">
                 <router-link to="/announcements" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Announcements' }" data-primary-item="announcements" :tabindex="primaryTabindex('announcements')" @click="closeAllMenus" @focus="onPrimaryFocus('announcements')">
                     <div class="nav_icon">
                         <img
+                        :class="{ 'nav_image--inactive': $route.name !== 'Announcements' }"
                         :src="$route.name === 'Announcements' ? nachrichtenTotem : nachrichtenTotemInactive"
                         alt="Nachrichten"
                         class="nav_image"
                         >
                     </div>
+                    <span class="nav_title" aria-hidden="true">Feed</span>
                 </router-link>
             </li>
 
-            <li>
-                <router-link to="/" class="nav_link nav_link--dashboard" :class="{ 'nav_link--active': $route.name === 'Dashboard' }" data-primary-item="dashboard" :tabindex="primaryTabindex('dashboard')" @click="closeAllMenus" @focus="onPrimaryFocus('dashboard')">
+            <li v-if="authStore.hasTotem('text')">
+                <router-link to="/text" class="nav_link" :class="{ 'nav_link--active': isTextRoute }" data-primary-item="text" :tabindex="primaryTabindex('text')" @click="closeAllMenus" @focus="onPrimaryFocus('text')">
                     <div class="nav_icon">
                         <img
                         class="nav_image"
-                        :src="$route.name === 'Dashboard' ? dashboardTotem : dashboardTotemInactive"
-                        alt="Dashboard"
+                        :class="{ 'nav_image--inactive': !isTextRoute }"
+                        :src="isTextRoute ? skriptTotem : skriptTotemInactive"
+                        alt="Texte"
                         >
                     </div>
+                    <span class="nav_title" aria-hidden="true">Texte</span>
                 </router-link>
             </li>
 
@@ -35,10 +51,12 @@
                     <div class="nav_icon">
                         <img
                         class="nav_image"
+                        :class="{ 'nav_image--inactive': $route.name !== 'Calendar' }"
                         :src="$route.name === 'Calendar' ? kalenderTotem : kalenderTotemInactive"
                         alt="Kalender"
                         >
                     </div>
+                    <span class="nav_title" aria-hidden="true">Kalender</span>
                 </router-link>
             </li>
 
@@ -62,6 +80,7 @@
                             <span></span>
                         </div>
                     </div>
+                    <span class="nav_title" aria-hidden="true">Mehr</span>
                 </button>
             </li>
         </ul>
@@ -104,15 +123,6 @@
                             <img :src="todosTotem" alt="" class="nav_image">
                         </div>
                         <p class="nav_title">Aufgaben</p>
-                    </router-link>
-                </li>
-
-                <li v-if="authStore.hasTotem('text')">
-                    <router-link data-secondary-item to="/text" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Text' || $route.name === 'TextPage' }" @click="closeAllMenus">
-                        <div class="nav_icon">
-                            <img :src="skriptTotem" alt="" class="nav_image">
-                        </div>
-                        <p class="nav_title">Texte</p>
                     </router-link>
                 </li>
 
@@ -189,6 +199,7 @@ import essenTotem from '../../../../icons/totems/essen_totem.png'
 import downloadsTotem from '../../../../icons/totems/downloads_totem.png'
 import todosTotem from '../../../../icons/totems/todos_totem.png'
 import skriptTotem from '../../../../icons/totems/skript_totem.png'
+import skriptTotemInactive from '../../../../icons/totems/skript_totem_inactive.png'
 import marketingTotem from '../../../../icons/totems/marketing_totem.png'
 import inventarTotem from '../../../../icons/totems/inventar_totem.png'
 import kummerkastenTotem from '../../../../icons/totems/kummerkasten_totem.png'
@@ -203,6 +214,7 @@ const inventoryStore = useInventoryStore()
 const moneyStore = useMoneyStore()
 
 // Offene Ausleih-Anträge, über die man entscheiden darf (der Server zählt nur die)
+const isTextRoute = computed(() => ['Text', 'TextPage'].includes(router.currentRoute.value.name))
 const pendingRentals = computed(() => (authStore.hasTotem('inventory') ? inventoryStore.pendingRentals : 0))
 // Buchungen, die man noch genehmigen muss (MONEY_APPROVE_ENTRIES)
 const pendingEntries = computed(() => (authStore.hasTotem('money') ? moneyStore.pendingEntries : 0))
@@ -219,7 +231,7 @@ const secondaryMenu = ref(null)
 // zwischen ihnen. Auf "Weitere Bereiche" klappt das Untermenü automatisch auf,
 // hoch/runter führt hinein und wechselt dort zwischen den Einträgen.
 
-const ROUTE_TO_PRIMARY = { Announcements: 'announcements', Dashboard: 'dashboard', Calendar: 'calendar' }
+const ROUTE_TO_PRIMARY = { Announcements: 'announcements', Dashboard: 'dashboard', Calendar: 'calendar', Text: 'text', TextPage: 'text' }
 const currentPrimary = ref(null)
 
 function primaryItems() {
