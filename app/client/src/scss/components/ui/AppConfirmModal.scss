@@ -1,0 +1,21 @@
+@use "../../base/variables" as *;
+
+// Bestätigungsdialog (ui/AppConfirmModal, utils/confirm.js)
+.app-confirm-modal {
+    text-align: left;
+    width: 100%;
+    max-width: var(--WidthNarrow);
+
+    .app-modal_body {
+        padding: 16px;
+        gap: 10px;
+    }
+}
+
+.app-confirm-modal_text {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--ColorDarkGray);
+    white-space: pre-line;
+}

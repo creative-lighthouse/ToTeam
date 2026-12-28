@@ -28,6 +28,7 @@ use SilverStripe\Security\Member;
 class PhotosApiController extends ApiController
 {
     private static $url_segment = 'api/v1/photos';
+    private static $totem = 'photos';
 
     private static $allowed_actions = [
         'index',

@@ -42,6 +42,7 @@ use SilverStripe\Security\Member;
 class TextApiController extends ApiController
 {
     private static $url_segment = 'api/v1/text';
+    private static $totem = 'text';
 
     /** Seitentypen mit Fließtext-Editor — nur dort lassen sich Textstellen kommentieren */
     private const COMMENT_TYPES = ['document', 'script', 'notebook'];

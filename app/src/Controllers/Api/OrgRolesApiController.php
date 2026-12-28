@@ -39,7 +39,17 @@ class OrgRolesApiController extends ApiController
             return $this->errorResponse('Unauthorized', 401);
         }
 
-        return $this->jsonResponse(['categories' => OrgPermissions::categories()]);
+        // Administrator steht als übergreifendes Recht für sich, nicht in einer Kategorie
+        $categories = OrgPermissions::categories();
+        $adminLabel = $categories['Organisation'][OrgPermissions::ORG_ADMIN];
+        unset($categories['Organisation'][OrgPermissions::ORG_ADMIN]);
+
+        return $this->jsonResponse([
+            'admin' => ['code' => OrgPermissions::ORG_ADMIN, 'label' => $adminLabel],
+            'categories' => $categories,
+            'descriptions' => OrgPermissions::descriptions(),
+            'categoryTotems' => OrgPermissions::CATEGORY_TOTEMS,
+        ]);
     }
 
     /** GET /api/v1/orgroles/index/$OrgID */
@@ -64,7 +74,20 @@ class OrgRolesApiController extends ApiController
             $roles[] = $this->formatRole($role);
         }
 
-        return $this->jsonResponse(['roles' => $roles]);
+        // Alle Totems mit Schalterstand der Organisation: ausgeschaltete graut die
+        // Rollenverwaltung aus (samt der Rechte, die sie brauchen). Geld ist immer an.
+        $orgTotems = $org->getEnabledTotems();
+        $totems = [];
+        foreach (OrgPermissions::TOTEMS as $key => [$label, $description]) {
+            $totems[] = [
+                'key' => $key,
+                'label' => $label,
+                'description' => $description,
+                'enabled' => $key === 'money' || !empty($orgTotems[$key]),
+            ];
+        }
+
+        return $this->jsonResponse(['roles' => $roles, 'totems' => $totems]);
     }
 
     /** POST /api/v1/orgroles/store */
@@ -99,6 +122,7 @@ class OrgRolesApiController extends ApiController
         $role->OrganizationID = $org->ID;
         $role->SortOrder = OrgRole::get()->filter('OrganizationID', $org->ID)->count();
         $role->setPermissionCodes($body['Permissions'] ?? []);
+        $role->setHiddenTotemKeys(is_array($body['HiddenTotems'] ?? null) ? $body['HiddenTotems'] : []);
         $role->write();
 
         return $this->successResponse(['role' => $this->formatRole($role)], 'Rolle erstellt');
@@ -138,6 +162,10 @@ class OrgRolesApiController extends ApiController
             }
 
             $role->setPermissionCodes($newCodes);
+        }
+
+        if (isset($body['HiddenTotems'])) {
+            $role->setHiddenTotemKeys(is_array($body['HiddenTotems']) ? $body['HiddenTotems'] : []);
         }
 
         if (isset($body['Title'])) {
@@ -274,6 +302,7 @@ class OrgRolesApiController extends ApiController
             'ID'          => $role->ID,
             'Title'       => $role->Title,
             'Permissions' => $role->getPermissionCodes(),
+            'HiddenTotems' => $role->getHiddenTotemKeys(),
             'MemberCount' => $role->Memberships()->count(),
         ];
     }

@@ -17,6 +17,7 @@ use SilverStripe\Forms\DropdownField;
 use App\Teams\Organization;
 use App\Teams\OrganizationMembership;
 use App\Teams\OrgPermissions;
+use App\Teams\TotemContext;
 
 /**
  * Class \App\Extensions\MemberExtension
@@ -256,6 +257,9 @@ class MemberExtension extends Extension
      */
     public function hasOrgPermission(Organization $org, string $code): bool
     {
+        if (!TotemContext::allows($this->owner, (int) $org->ID)) {
+            return false;
+        }
         $membership = $this->getMembershipInOrg($org);
         if (!$membership || $membership->Role !== 'member') {
             return false;
@@ -283,6 +287,9 @@ class MemberExtension extends Extension
      */
     public function getOrgPermissionCodes(Organization $org): array
     {
+        if (!TotemContext::allows($this->owner, (int) $org->ID)) {
+            return [];
+        }
         $membership = $this->getMembershipInOrg($org);
         if (!$membership || $membership->Role !== 'member') {
             return [];
@@ -300,10 +307,24 @@ class MemberExtension extends Extension
 
     public function isActiveMemberOfOrg(Organization $org): bool
     {
-        return $this->getMembershipInOrg($org)?->Role === 'member';
+        return $this->getMembershipInOrg($org)?->Role === 'member'
+            && TotemContext::allows($this->owner, (int) $org->ID);
     }
 
+    /**
+     * Organisationen, in denen die Person Mitglied ist — während einer API-Anfrage
+     * nur die, in denen sie das Totem des Controllers hat ({@see TotemContext}).
+     */
     public function getOrganizationIDs(): array
+    {
+        $ids = $this->allOrganizationIDs();
+        return TotemContext::current() === null
+            ? $ids
+            : array_values(array_filter($ids, fn ($id) => TotemContext::allows($this->owner, (int) $id)));
+    }
+
+    /** Alle Organisationen mit aktiver Mitgliedschaft, unabhängig vom Totem */
+    public function allOrganizationIDs(): array
     {
         return OrganizationMembership::get()
             ->filter([
@@ -311,6 +332,18 @@ class MemberExtension extends Extension
                 'Role'     => 'member',
             ])
             ->column('OrganizationID');
+    }
+
+    /**
+     * Ob die Person dieses Totem in der Organisation nutzen darf: eingeschaltet für
+     * die Organisation (Geld immer) und nicht von allen ihren Rollen ausgeblendet.
+     */
+    public function hasTotemInOrg(Organization $org, string $key): bool
+    {
+        if ($key !== 'money' && !($org->getEnabledTotems()[$key] ?? true)) {
+            return false;
+        }
+        return !in_array($key, $this->hiddenTotemsInOrg($org), true);
     }
 
     /**
@@ -322,7 +355,7 @@ class MemberExtension extends Extension
      */
     public function getEnabledTotems(): array
     {
-        $organizationIDs = $this->owner->getOrganizationIDs();
+        $organizationIDs = $this->allOrganizationIDs();
 
         if (empty($organizationIDs)) {
             return array_fill_keys(array_keys(Organization::config()->get('totem_fields')), true);
@@ -330,7 +363,10 @@ class MemberExtension extends Extension
 
         $enabled = [];
         foreach (Organization::get()->filter('ID', $organizationIDs) as $organization) {
-            foreach ($organization->getEnabledTotems() as $totemKey => $isEnabled) {
+            $hidden = $this->hiddenTotemsInOrg($organization);
+            // "money" gibt es nur je Rolle, auf Organisationsebene ist es immer an
+            foreach ($organization->getEnabledTotems() + ['money' => true] as $totemKey => $isEnabled) {
+                $isEnabled = $isEnabled && !in_array($totemKey, $hidden, true);
                 // Text-Totem: nur mit mindestens einem Recht für einen Seitentyp
                 if ($totemKey === 'text' && $isEnabled) {
                     $isEnabled = TextAccess::groupsOf($this->owner, $organization)[0] !== [];
@@ -340,5 +376,29 @@ class MemberExtension extends Extension
         }
 
         return $enabled;
+    }
+
+    /**
+     * Totems, die die Rollen dieses Mitglieds in der Organisation ausblenden: nur die,
+     * die ALLE seine Rollen ausblenden (wie bei Rechten genügt eine Rolle, die es erlaubt).
+     * Ohne Rolle und für Administratoren ist nichts ausgeblendet.
+     *
+     * @return string[]
+     */
+    private function hiddenTotemsInOrg(Organization $organization): array
+    {
+        $membership = $this->owner->getMembershipInOrg($organization);
+        $roles = $membership ? $membership->Roles() : null;
+        if (!$roles || !$roles->exists()) {
+            return [];
+        }
+        $hidden = null;
+        foreach ($roles as $role) {
+            if ($role->hasPermission(OrgPermissions::ORG_ADMIN)) {
+                return [];
+            }
+            $hidden = $hidden === null ? $role->getHiddenTotemKeys() : array_values(array_intersect($hidden, $role->getHiddenTotemKeys()));
+        }
+        return $hidden ?? [];
     }
 }

@@ -171,7 +171,7 @@
                     </router-link>
                 </li>
 
-                <li>
+                <li v-if="authStore.hasTotem('money')">
                     <router-link data-secondary-item to="/money" :aria-label="pendingEntries ? `Geld, ${pendingEntries === 1 ? '1 Buchung zu genehmigen' : `${pendingEntries} Buchungen zu genehmigen`}` : undefined" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Money' || $route.name === 'MoneyAccountDetail' }" @click="closeAllMenus">
                         <div class="nav_icon">
                             <img :src="geldTotem" alt="" class="nav_image">
@@ -278,7 +278,7 @@ const organizationsStore = useOrganizationsStore()
 // Offene Ausleih-Anträge, über die man entscheiden darf (der Server zählt nur die)
 const pendingRentals = computed(() => (authStore.hasTotem('inventory') ? inventoryStore.pendingRentals : 0))
 // Buchungen, die man noch genehmigen muss (MONEY_APPROVE_ENTRIES)
-const pendingEntries = computed(() => moneyStore.pendingEntries)
+const pendingEntries = computed(() => (authStore.hasTotem('money') ? moneyStore.pendingEntries : 0))
 // Bewerbungen, die man annehmen darf (ORG_MANAGE_MEMBERS)
 const pendingApplicants = computed(() => organizationsStore.pendingApplicants)
 

@@ -202,25 +202,25 @@ const routes = [
     path: '/money',
     name: 'Money',
     component: Money,
-    meta: { requiresAuth: true }
+    meta: { requiresAuth: true, totem: 'money' }
   },
   {
     path: '/money/:id',
     name: 'MoneyAccountDetail',
     component: MoneyAccountDetail,
-    meta: { requiresAuth: true }
+    meta: { requiresAuth: true, totem: 'money' }
   },
   {
     path: '/money/budget/:id',
     name: 'MoneyBudgetDetail',
     component: MoneyBudgetDetail,
-    meta: { requiresAuth: true }
+    meta: { requiresAuth: true, totem: 'money' }
   },
   {
     path: '/money/entry/:id',
     name: 'MoneyEntryDetail',
     component: MoneyEntryDetail,
-    meta: { requiresAuth: true }
+    meta: { requiresAuth: true, totem: 'money' }
   },
   {
     path: '/text',

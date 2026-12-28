@@ -37,6 +37,7 @@ class CalendarApiController extends ApiController
     use AttachmentUploads;
 
     private static $url_segment = 'api/v1/calendar';
+    private static $totem = 'calendar';
 
     private static $allowed_actions = [
         'index',

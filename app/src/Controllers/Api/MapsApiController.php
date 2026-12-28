@@ -38,6 +38,7 @@ class MapsApiController extends ApiController
     use AttachmentUploads;
 
     private static $url_segment = 'api/v1/maps';
+    private static $totem = 'text';
 
     private static $allowed_actions = [
         'view',

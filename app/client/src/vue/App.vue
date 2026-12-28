@@ -20,6 +20,7 @@
 
     <PwaInstallBanner v-if="!route.meta.bare && !guestBare" />
     <AppToasts />
+    <AppConfirmModal />
   </div>
 </template>
 
@@ -36,6 +37,7 @@ import { registerPushToken, listenForForegroundMessages } from '@utils/push'
 import AppMenu from '@components/layout/AppMenu.vue'
 import AppHeader from '@components/layout/AppHeader.vue'
 import AppToasts from '@components/layout/AppToasts.vue'
+import AppConfirmModal from '@components/ui/AppConfirmModal.vue'
 import PwaInstallBanner from '@components/layout/PwaInstallBanner.vue'
 
 const authStore = useAuthStore()

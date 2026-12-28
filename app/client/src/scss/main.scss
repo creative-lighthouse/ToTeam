@@ -32,6 +32,7 @@
 @use "components/calendar/event-dialog/EventDialog.scss";
 @use "components/calendar/event-dialog/EventDialogSkeleton.scss";
 @use "components/ui/AppModal.scss";
+@use "components/ui/AppConfirmModal.scss";
 
 @use "pages/DashboardPage.scss";
 
@@ -207,7 +208,8 @@
 @use "components/money/MoneySelectionBar.scss";
 @use "components/money/MoneySettleBulkModal.scss";
 @use "components/money/MoneySettleModal.scss";
-@use "components/organizations/OrgRoleEditModal.scss";
+@use "components/organizations/OrgRolesEditModal.scss";
+@use "components/organizations/OrgSettingsModal.scss";
 @use "components/organizations/OrgMemberRolesModal.scss";
 @use "components/organizations/OrgMemberInviteModal.scss";
 @use "components/organizations/OrgGuestEditModal.scss";

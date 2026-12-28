@@ -26,6 +26,7 @@ use SilverStripe\Security\Member;
 class MoneyApiController extends ApiController
 {
     private static $url_segment = 'api/v1/money';
+    private static $totem = 'money';
 
     private static $allowed_actions = [
         'index',
@@ -1004,7 +1005,7 @@ class MoneyApiController extends ApiController
 
         $settledIDs = [];
         $total = 0.0;
-        $entries = MoneyHistory::get()->filter(['ID' => $ids, 'ParentID' => $account->ID]);
+        $entries = MoneyHistory::get()->filter(['ID' => $ids, 'ParentID' => $account->ID])->sort('ID', 'ASC');
 
         DB::get_conn()->withTransaction(function () use ($entries, $paymentMethod, $date, $member, &$settledIDs, &$total) {
             foreach ($entries as $entry) {

@@ -58,12 +58,12 @@
                 <div v-if="profile.Organizations?.length > 0" class="profile-orgs">
                     <h3 class="profile-orgs_title">Organisationen</h3>
                     <component
-                        :is="org.Username ? RouterLink : 'div'"
+                        :is="orgPath(org) ? RouterLink : 'div'"
                         v-for="org in profile.Organizations"
                         :key="org.MembershipID"
-                        :to="org.Username ? `/organizations/${org.Username}` : undefined"
+                        :to="orgPath(org) || undefined"
                         class="profile-org-item"
-                        :class="{ 'profile-org-item--link': org.Username }"
+                        :class="{ 'profile-org-item--link': orgPath(org) }"
                     >
                         <AppOrgLogo :src="org.LogoURL" :alt="org.Title" :size="32" />
                         <div class="profile-org-item_text">
@@ -80,6 +80,7 @@
 </template>
 
 <script setup>
+import { orgPath } from '@utils/orgLinks'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { usePageHeaderStore } from '@stores/pageHeader'

@@ -17,18 +17,15 @@
             <h2 class="hl2 org-manage_title">{{ org.Title }}</h2>
             <p class="org-manage_subtitle">Organisation verwalten</p>
           </div>
-          <label v-if="org.Permissions?.includes('ORG_MANAGE_SETTINGS')" class="button org-manage_logo-btn">
-            Logo ändern
-            <input
-              ref="logoFileInputEl"
-              type="file"
-              accept="image/jpeg,image/png"
-              class="file-input-hidden"
-              @change="onLogoFileSelected"
-            >
-          </label>
+          <AppButton
+            v-if="org.Permissions?.includes('ORG_MANAGE_SETTINGS')"
+            variant="secondary"
+            class="org-manage_logo-btn"
+            @click="settingsModal?.open()"
+          >
+            <SettingsIcon :size="16" aria-hidden="true" /> Einstellungen
+          </AppButton>
         </div>
-        <p v-if="logoError" class="org-manage_logo-error">{{ logoError }}</p>
 
         <!-- Rollen & Berechtigungen -->
         <section v-if="org.CanManageRoles" class="org-manage_section">
@@ -52,7 +49,9 @@
                 <AppIconButton variant="primary" :aria-label="`Rolle „${role.Title}“ bearbeiten`" @click="openEditRole(role)">
                   <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 </AppIconButton>
-                <AppIconButton variant="danger" :aria-label="`Rolle „${role.Title}“ löschen`" @click="removeRole(role)">×</AppIconButton>
+                <AppIconButton variant="danger" :aria-label="`Rolle „${role.Title}“ löschen`" @click="removeRole(role)">
+                  <span class="icon-mask" :style="trashIconStyle" />
+                </AppIconButton>
               </div>
             </div>
           </div>
@@ -153,13 +152,7 @@
     <OrgMemberInviteModal v-if="org" ref="inviteModal" :organization-id="org.ID" @invited="onInvited" />
     <OrgGuestEditModal v-if="org" ref="guestModal" :organization-id="org.ID" :allergy-options="org.AllergyOptions ?? []" @saved="onGuestSaved" />
 
-    <OrgRoleEditModal
-      v-if="org"
-      ref="roleModal"
-      :organization-id="org.ID"
-      :role="editingRole"
-      @saved="onRoleSaved"
-    />
+    <OrgRolesEditModal v-if="org" ref="roleModal" :organization-id="org.ID" />
     <OrgMemberRolesModal
       v-if="org"
       ref="memberRolesModal"
@@ -169,25 +162,25 @@
       :available-roles="orgRolesStore.roles.map(r => ({ ID: r.ID, Title: r.Title }))"
       @saved="onMemberRolesSaved"
     />
-    <ImageCropModal
+    <OrgSettingsModal
       v-if="org"
-      ref="logoCropModal"
-      title="Logo zuschneiden"
-      :upload-url="`/organizations/uploadLogo/${org.ID}`"
-      response-field="LogoURL"
-      shape="square"
-      @saved="onLogoSaved"
+      ref="settingsModal"
+      :organization="org"
+      @logo-saved="onLogoSaved"
+      @cover-saved="url => { if (org) org.CoverURL = url }"
+      @saved="onSettingsSaved"
     />
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { orgPath } from '@utils/orgLinks'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import { useOrgRolesStore } from '@stores/orgRoles'
 import { apiGet, apiPost } from '@utils/api'
-import OrgRoleEditModal from '@components/organizations/OrgRoleEditModal.vue'
+import OrgRolesEditModal from '@components/organizations/OrgRolesEditModal.vue'
 import OrgMemberRolesModal from '@components/organizations/OrgMemberRolesModal.vue'
 import OrgMemberInviteModal from '@components/organizations/OrgMemberInviteModal.vue'
 import OrgGuestEditModal from '@components/organizations/OrgGuestEditModal.vue'
@@ -199,44 +192,36 @@ import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
-import ImageCropModal from '@components/ui/ImageCropModal.vue'
+import OrgSettingsModal from '@components/organizations/OrgSettingsModal.vue'
+import { SettingsIcon } from '@lucide/vue'
 import { toast } from '@utils/toast'
 
 const route = useRoute()
+const router = useRouter()
 const orgRolesStore = useOrgRolesStore()
 
 const org = ref(null)
 const loading = ref(true)
 const roleModal = ref(null)
 const memberRolesModal = ref(null)
-const editingRole = ref(null)
 const editingMember = ref(null)
 
-// ── Logo ───────────────────────────────────────────
-const logoFileInputEl = ref(null)
-const logoCropModal = ref(null)
-const logoError = ref(null)
-
-function onLogoFileSelected(e) {
-  logoError.value = null
-  const file = e.target.files[0]
-  if (logoFileInputEl.value) logoFileInputEl.value.value = ''
-  if (!file) return
-
-  if (!['image/jpeg', 'image/png'].includes(file.type)) {
-    logoError.value = 'Nur PNG und JPEG sind erlaubt.'
-    return
-  }
-  if (file.size > 25 * 1024 * 1024) {
-    logoError.value = 'Das Bild darf maximal 25 MB groß sein.'
-    return
-  }
-
-  logoCropModal.value?.open(file)
-}
+// ── Einstellungen (Logo, Totems, Speicher) ─────────
+const settingsModal = ref(null)
 
 function onLogoSaved(logoUrl) {
   if (org.value) org.value.LogoURL = logoUrl
+}
+
+// Bio/Benutzername übernehmen (neuer Benutzername = neue Adresse); Rollen neu laden,
+// damit die Rollenverwaltung geänderte Totems ausgraut
+function onSettingsSaved({ Username, Description } = {}) {
+  if (org.value && Description !== undefined) org.value.Description = Description
+  if (org.value && Username !== undefined && Username !== org.value.Username) {
+    org.value.Username = Username
+    router.replace(orgPath(org.value, '/manage'))
+  }
+  if (org.value?.CanManageRoles) orgRolesStore.fetchRoles(org.value.ID)
 }
 
 async function loadOrg() {
@@ -256,13 +241,11 @@ async function loadOrg() {
 }
 
 function openCreateRole() {
-  editingRole.value = null
-  roleModal.value?.open()
+  roleModal.value?.open('new')
 }
 
 function openEditRole(role) {
-  editingRole.value = role
-  roleModal.value?.open()
+  roleModal.value?.open(role.ID)
 }
 
 async function removeRole(role) {
@@ -271,10 +254,6 @@ async function removeRole(role) {
   if (!response.success) {
     toast.error('Rolle konnte nicht gelöscht werden', { text: response.error || undefined })
   }
-}
-
-function onRoleSaved() {
-  roleModal.value?.close()
 }
 
 function openMemberRoles(member) {

@@ -68,6 +68,7 @@
 </template>
 
 <script setup>
+import { orgPath } from '@utils/orgLinks'
 import { computed } from 'vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
@@ -106,7 +107,7 @@ function onContentClick(e) {
 // Profil der Organisation bzw. der Person, sofern sie einen Benutzernamen hat
 const authorLink = computed(() => {
   if (props.post.Organization) {
-    return props.post.Organization.Username ? `/organizations/${props.post.Organization.Username}` : null
+    return orgPath(props.post.Organization)
   }
   return props.post.Author?.Username ? { name: 'PublicProfile', params: { username: props.post.Author.Username } } : null
 })

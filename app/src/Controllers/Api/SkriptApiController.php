@@ -27,6 +27,7 @@ use SilverStripe\Security\Member;
 class SkriptApiController extends ApiController
 {
     private static $url_segment = 'api/v1/skript';
+    private static $totem = 'text';
 
     private static $allowed_actions = [
         'roleStore',

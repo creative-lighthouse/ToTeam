@@ -262,7 +262,6 @@ class Organization extends DataObject implements PermissionProvider
             OrgPermissions::TEXT_SEATING_EDIT,
             OrgPermissions::ROOMS_CREATE,
             OrgPermissions::ROOMS_EDIT,
-            OrgPermissions::ROOMS_VIEW,
             OrgPermissions::ROOMS_DELETE,
             OrgPermissions::ANNOUNCEMENTS_CREATE,
             OrgPermissions::INVENTORY_CREATE,

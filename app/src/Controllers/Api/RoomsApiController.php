@@ -26,6 +26,7 @@ class RoomsApiController extends ApiController
     use AttachmentUploads;
 
     private static $url_segment = 'api/v1/rooms';
+    private static $totem = 'inventory';
 
     private static $allowed_actions = [
         'index',

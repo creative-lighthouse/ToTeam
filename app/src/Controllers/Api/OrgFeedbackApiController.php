@@ -23,6 +23,7 @@ use SilverStripe\Security\Member;
 class OrgFeedbackApiController extends ApiController
 {
     private static $url_segment = 'api/v1/orgfeedback';
+    private static $totem = 'feedback';
 
     private static $allowed_actions = [
         'index',

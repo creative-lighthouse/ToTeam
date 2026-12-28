@@ -19,6 +19,7 @@ use SilverStripe\Security\Member;
 class TasksApiController extends ApiController
 {
     private static $url_segment = 'api/v1/tasks';
+    private static $totem = 'tasks';
 
     private static $allowed_actions = [
         'index',

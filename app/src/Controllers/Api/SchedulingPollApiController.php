@@ -19,6 +19,7 @@ use SilverStripe\Control\HTTPResponse;
 class SchedulingPollApiController extends ApiController
 {
     private static $url_segment = 'api/v1/scheduling-poll';
+    private static $totem = 'calendar';
 
     private static $allowed_actions = [
         'poll',

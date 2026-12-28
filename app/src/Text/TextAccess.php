@@ -61,7 +61,8 @@ class TextAccess
     private function __construct(public readonly Member $member, public readonly Organization $org)
     {
         $membership = $member->getMembershipInOrg($org);
-        $inOrg = $membership && $membership->Role === 'member' && ($org->getEnabledTotems()['text'] ?? false);
+        // Text-Totem muss für die Organisation an und nicht von allen Rollen ausgeblendet sein
+        $inOrg = $membership && $membership->Role === 'member' && $member->hasTotemInOrg($org, 'text');
         [$view, $edit] = $inOrg ? self::groupsOf($member, $org) : [[], []];
         $this->viewGroups = $view;
         $this->editGroups = $edit;

@@ -77,7 +77,6 @@ class MigrateOrgRolesTask extends BuildTask
                 OrgPermissions::TEXT_SEATING_EDIT,
                 OrgPermissions::ROOMS_CREATE,
                 OrgPermissions::ROOMS_EDIT,
-                OrgPermissions::ROOMS_VIEW,
                 OrgPermissions::ROOMS_DELETE,
                 ...$moderatorMoneyPerms,
             ]);

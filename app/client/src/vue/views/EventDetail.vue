@@ -474,7 +474,7 @@ const addActions = computed(() => [
     label: 'Board',
     hint: 'Vorhandenen Plan der Organisation mitbenutzen oder neu anlegen – darauf platzierst du die ausgeliehenen Objekte (z.B. mit DMX-Adresse)',
   },
-  ticketState.value?.CanManagePlans && {
+  ticketState.value?.CanManagePlans && authStore.hasTotem('text') && {
     key: 'seating',
     label: 'Sitzplan',
     hint: 'Neu oder als Kopie eines vorbereiteten Saals — Grundlage für die Online-Buchung von Tickets',
@@ -554,6 +554,11 @@ async function loadPhotos() {
 }
 
 async function loadPlans() {
+  // Gesperrtes Totem: gar nicht erst anfragen (das Backend liefert dann ohnehin nichts)
+  if (!authStore.hasTotem('text')) {
+    planState.value = null
+    return
+  }
   try {
     planState.value = await orgEventsStore.fetchEventPlans(event.value.ID)
   } catch {
@@ -632,6 +637,11 @@ function onAppointmentModalClosed(wasSaved) {
 }
 
 async function loadMoney() {
+  // Gesperrtes Totem: gar nicht erst anfragen (das Backend liefert dann ohnehin nichts)
+  if (!authStore.hasTotem('money')) {
+    moneyState.value = null
+    return
+  }
   try {
     moneyState.value = await moneyStore.fetchEventAccounts(event.value.ID)
   } catch {
@@ -641,6 +651,11 @@ async function loadMoney() {
 }
 
 async function loadScripts() {
+  // Gesperrtes Totem: gar nicht erst anfragen (das Backend liefert dann ohnehin nichts)
+  if (!authStore.hasTotem('text')) {
+    scriptState.value = null
+    return
+  }
   try {
     scriptState.value = await skriptStore.fetchEventScripts(event.value.ID)
   } catch {
