@@ -68,6 +68,8 @@ class Organization extends DataObject implements PermissionProvider
         "LogoColor"   => "Varchar(7)",
         // Rechte je Text-Seitentyp schon eingerichtet ({@see \App\Text\TextPermissionMigration})
         "TextPermissionsMigrated" => "Boolean",
+        // Recht "Termin einer Terminfindung festlegen" schon verteilt ({@see \App\Calendar\PollFinalizePermissionMigration})
+        "PollFinalizeMigrated" => "Boolean",
 
         "EnableAnnouncements" => "Boolean(1)",
         "EnableCalendar"      => "Boolean(1)",
@@ -252,6 +254,7 @@ class Organization extends DataObject implements PermissionProvider
             OrgPermissions::MONEY_APPROVE_ENTRIES,
             OrgPermissions::CALENDAR_MANAGE,
             OrgPermissions::CALENDAR_DELETE,
+            OrgPermissions::CALENDAR_FINALIZE_POLLS,
             OrgPermissions::FOOD_MANAGE_MEALS,
             OrgPermissions::LINKS_MANAGE,
             ...OrgPermissions::textViewCodes(),
@@ -294,8 +297,9 @@ class Organization extends DataObject implements PermissionProvider
         $member->write();
 
         // Neue Organisationen haben die Text-Rechte schon im neuen Schema
-        DB::prepared_query('UPDATE "Organization" SET "TextPermissionsMigrated" = 1 WHERE "ID" = ?', [$this->ID]);
+        DB::prepared_query('UPDATE "Organization" SET "TextPermissionsMigrated" = 1, "PollFinalizeMigrated" = 1 WHERE "ID" = ?', [$this->ID]);
         $this->TextPermissionsMigrated = true;
+        $this->PollFinalizeMigrated = true;
     }
 
     /**

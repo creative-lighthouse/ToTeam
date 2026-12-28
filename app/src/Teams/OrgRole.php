@@ -98,6 +98,14 @@ class OrgRole extends DataObject
     /**
      * @param string[] $codes
      */
+    public function requireDefaultRecords()
+    {
+        parent::requireDefaultRecords();
+        if ($roles = \App\Calendar\PollFinalizePermissionMigration::run()) {
+            \SilverStripe\ORM\DB::alteration_message(sprintf('Terminfindung: %d Rollen dürfen weiterhin Termine festlegen', $roles), 'created');
+        }
+    }
+
     public function setPermissionCodes(array $codes): void
     {
         $valid = array_intersect($codes, OrgPermissions::allCodes());

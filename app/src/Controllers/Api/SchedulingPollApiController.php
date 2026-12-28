@@ -279,9 +279,10 @@ class SchedulingPollApiController extends ApiController
         }
 
         $orgIDs = $poll->Organisations()->column('ID');
-        $hasPermission = $this->hasPermissionInAnyOrg($member, $orgIDs, OrgPermissions::CALENDAR_MANAGE);
+        // Eigenes Recht: Termine verwalten allein reicht nicht, um die Abstimmung zu beenden
+        $hasPermission = $this->hasPermissionInAnyOrg($member, $orgIDs, OrgPermissions::CALENDAR_FINALIZE_POLLS);
         if (!$hasPermission) {
-            return $this->errorResponse('Keine Berechtigung', 403);
+            return $this->errorResponse('Keine Berechtigung, den Termin festzulegen', 403);
         }
 
         $body = json_decode($request->getBody(), true) ?? [];

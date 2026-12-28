@@ -92,7 +92,12 @@ abstract class MoneyApiTestCase extends SapphireTest
             $json === null ? null : json_encode($json),
             ['Authorization' => 'Bearer ' . JwtHelper::issueAccessToken((int) $as->ID)]
         );
-        $data = json_decode((string) $response->getBody(), true) ?? [];
+        $body = (string) $response->getBody();
+        $data = json_decode($body, true);
+        if (!is_array($data)) {
+            // Kein JSON (z. B. PHP-Fehlerseite): Anfang der Antwort für die Fehlermeldung behalten
+            $data = ['_body' => mb_substr(trim(strip_tags($body)), 0, 2000)];
+        }
         $data['_status'] = $response->getStatusCode();
         return $data;
     }
@@ -101,7 +106,7 @@ abstract class MoneyApiTestCase extends SapphireTest
     protected function apiOk(Member $as, string $method, string $path, array $form = [], ?array $json = null): array
     {
         $data = $this->api($as, $method, $path, $form, $json);
-        $this->assertLessThan(300, $data['_status'], "$method $path fehlgeschlagen: " . ($data['error'] ?? json_encode($data)));
+        $this->assertLessThan(300, $data['_status'], "$method $path fehlgeschlagen: " . ($data['error'] ?? json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
         return $data;
     }
 
