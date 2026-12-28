@@ -1,0 +1,89 @@
+@use "../../base/variables" as *;
+
+// Neuigkeiten je Version (layout/ChangelogModal, Inhalt aus CHANGELOG.md)
+.changelog-modal {
+    text-align: left;
+    width: 100%;
+    max-width: var(--WidthMedium);
+
+    .app-modal_body {
+        padding: 16px 20px 20px;
+        gap: 0;
+    }
+}
+
+.changelog-modal_empty {
+    margin: 0;
+    color: var(--ColorGray);
+}
+
+.changelog-modal_release {
+    & + & {
+        margin-top: 22px;
+        padding-top: 18px;
+        border-top: 1px solid var(--ColorLightGray);
+    }
+}
+
+.changelog-modal_release-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin-bottom: 8px;
+}
+
+.changelog-modal_version {
+    margin: 0;
+    font-size: 18px;
+    color: var(--ColorPrimary);
+}
+
+.changelog-modal_current {
+    padding: 2px 8px;
+    border-radius: 10px;
+    background-color: color-mix(in srgb, var(--ColorStatusGood) 15%, transparent);
+    color: var(--ColorStatusGood);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.changelog-modal_date {
+    margin-left: auto;
+    font-size: 13px;
+    color: var(--ColorGray);
+}
+
+.changelog-modal_heading {
+    margin: 14px 0 4px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ColorGray);
+}
+
+.changelog-modal_text {
+    margin: 0 0 6px;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--ColorBlack);
+}
+
+.changelog-modal_list {
+    margin: 0;
+    padding-left: 20px;
+
+    li {
+        margin: 4px 0;
+        font-size: 15px;
+        line-height: 1.45;
+        color: var(--ColorDarkGray);
+
+        strong {
+            color: var(--ColorBlack);
+        }
+    }
+}

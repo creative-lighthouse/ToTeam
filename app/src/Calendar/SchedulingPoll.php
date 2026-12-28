@@ -17,6 +17,13 @@ use SilverStripe\Security\PermissionProvider;
  * @property ?string $Description
  * @property ?string $Location
  * @property ?string $Status
+ * @property ?string $DecidedAt
+ * @property int $FinalAppointmentID
+ * @property int $FinalOptionID
+ * @property int $DecidedByID
+ * @method \App\Calendar\Appointment FinalAppointment()
+ * @method \App\Calendar\SchedulingPollOption FinalOption()
+ * @method \SilverStripe\Security\Member DecidedBy()
  * @method \SilverStripe\ORM\DataList|\App\Calendar\SchedulingPollOption[] Options()
  * @method \SilverStripe\ORM\ManyManyList|\App\Teams\Organization[] Organisations()
  * @method \SilverStripe\ORM\ManyManyList|\SilverStripe\Security\Member[] InvitedMembers()
@@ -33,6 +40,15 @@ class SchedulingPoll extends DataObject implements PermissionProvider
         "Description" => "Text",
         "Location" => "Varchar(511)",
         "Status" => "Enum('Open,Decided','Open')",
+        "DecidedAt" => "Datetime",
+    ];
+
+    // Festgelegt (Status Decided): die Terminfindung bleibt samt Stimmen erhalten,
+    // damit sie sich wieder zurückverwandeln lässt (SchedulingPollApiController::reopen)
+    private static $has_one = [
+        'FinalAppointment' => Appointment::class,
+        'FinalOption' => SchedulingPollOption::class,
+        'DecidedBy' => Member::class,
     ];
 
     private static $many_many = [
@@ -64,6 +80,39 @@ class SchedulingPoll extends DataObject implements PermissionProvider
     private static $table_name = 'SchedulingPoll';
     private static $singular_name = "Terminfindung";
     private static $plural_name = "Terminfindungen";
+
+    /**
+     * Termin-ID → ID der festgelegten Terminfindung, aus der er entstanden ist
+     * (eine Abfrage für eine ganze Terminliste).
+     *
+     * @param int[] $appointmentIDs
+     * @return array<int, int>
+     */
+    public static function sourcePollIDs(array $appointmentIDs): array
+    {
+        $appointmentIDs = array_values(array_filter(array_map('intval', $appointmentIDs)));
+        if (!$appointmentIDs) {
+            return [];
+        }
+        $map = [];
+        $polls = self::get()->filter(['Status' => 'Decided', 'FinalAppointmentID' => $appointmentIDs]);
+        foreach ($polls as $poll) {
+            $map[(int) $poll->FinalAppointmentID] = (int) $poll->ID;
+        }
+        return $map;
+    }
+
+    /** Löscht die Terminfindung samt Optionen, Stimmen und Verknüpfungen */
+    public function deleteWithOptions(): void
+    {
+        foreach ($this->Options() as $option) {
+            $option->OptionParticipations()->removeAll();
+            $option->delete();
+        }
+        $this->Organisations()->removeAll();
+        $this->InvitedMembers()->removeAll();
+        $this->delete();
+    }
 
     #[Override]
     public function onAfterWrite()

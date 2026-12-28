@@ -697,6 +697,14 @@ export const useEventsStore = defineStore('events', () => {
     return response
   }
 
+  // Aus einer Terminfindung festgelegten Termin zurückverwandeln: Termin weg, Terminfindung wieder offen
+  async function revertToPoll(appointmentId) {
+    const response = ensureSuccess(await apiPost(`/scheduling-poll/reopen/${appointmentId}`, {}), 'Termin konnte nicht zurückverwandelt werden')
+    await clearCacheForEndpoint('/calendar')
+    toast.success('Wieder eine Terminfindung', { text: 'Alle bisherigen Stimmen sind wieder da.' })
+    return response
+  }
+
   async function voteOnPollOption(optionId, type) {
     try {
       const response = await apiPost(`/scheduling-poll/pollOptionParticipation/${optionId}`, {
@@ -816,6 +824,7 @@ export const useEventsStore = defineStore('events', () => {
     updateSchedulingPoll,
     deleteSchedulingPoll,
     finalizePoll,
+    revertToPoll,
     voteOnPollOption,
     fetchAbsencesForDate,
     fetchCalendarMembers,

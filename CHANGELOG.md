@@ -1,0 +1,119 @@
+# Changelog
+
+<!--
+  Wird in der App angezeigt (Profilmenü → Versionsnummer). Nur größere, für
+  Nutzerinnen und Nutzer sichtbare Änderungen — keine Bugfixes, Umbauten oder
+  Technik. Neueste Version oben; die oberste Überschrift ist die Versionsnummer
+  der App.
+
+  Format:
+    ## 1.1.0 – 15.01.2027        Version und Datum
+    ### Neu                       optionale Abschnitte (z. B. Neu, Verbessert)
+    - Eintrag, gern mit **Fettdruck** für den Namen der Funktion
+    Freier Text ohne "-" wird als Absatz angezeigt.
+-->
+
+## 1.0.0 – 28.12.2026
+
+ToTeam ist erwachsen: Texte, Pläne und Tickets an einem Ort, und Organisationen lassen sich genau so einstellen, wie sie arbeiten.
+
+### Neu
+- **Texte**: das neue Totem für Dokumente, Notizbücher, Protokolle, Skripte und Tabellen — gemeinsam in Echtzeit bearbeiten, durchsuchen, exportieren und importieren (z. B. aus Notion), Seiten favorisieren und Notizbücher archivieren.
+- **Kommentare, Sperren und Versionen** in Texten: Stellen kommentieren, Seiten für eine Zeit sperren und ältere Versionen mit hervorgehobenen Änderungen vergleichen.
+- **Boards**: Whiteboards mit Karten, Formen, Verbindungen und Bildern, gemeinsam bearbeitbar.
+- **Lagepläne als Boards**: mit Ebenen, Räumen, Markern, Kartenhintergrund und eigenen Ebenen je Event.
+- **Sitzpläne & Tickets**: Säle zeichnen, Vorstellungen mit Preisklassen anbieten, Tickets online buchen lassen und beim Einlass per QR-Code abhaken.
+
+### Verbessert
+- **Rollen & Rechte**: neue Rollenverwaltung mit Schaltern, Suche und Erklärung zu jedem Recht; Rollen können einzelne Totems ausblenden.
+- **Organisationseinstellungen**: Logo, Coverbild, Benutzername, Bio und die genutzten Totems an einer Stelle.
+- **Terminfindung**: vor dem Festlegen fragt ToTeam noch einmal nach, und ein festgelegter Termin lässt sich über das Menü im Termin wieder in die Terminfindung zurückverwandeln — mit allen bisherigen Stimmen.
+- **Neue Kopfzeile**: Benachrichtigungen links, Profilmenü oben rechts — und hier die Neuigkeiten zu jeder Version.
+
+## 0.4.0 – 10.11.2026
+
+### Neu
+- **Fotos**: Fotos je Event sammeln, Personen, Rollen, Räume und Schlagworte markieren, durchsuchen und als Diashow zeigen.
+- **Räume in Lageplänen**: Räume als Flächen einzeichnen und auf Fotos markieren.
+
+### Verbessert
+- **Geld**: fällige Zahlungen und neue Ansichten für Kassen und Buchungen.
+
+## 0.3.0 – 24.10.2026
+
+### Neu
+- **Events**: eigene Event-Seiten, die Termine, Karte, Pläne, Kassen und Skripte bündeln — mit Rollenbesetzung je Tag.
+- **Feed**: Beiträge als Person oder Organisation, auch geplant oder mit Ablaufdatum, und Events direkt teilen.
+- **Feedback**: Rückmeldungen zur Organisation sammeln, kommentieren und zu Aufgaben machen.
+- **Dunkler Modus**.
+- **Gäste**: Mitglieder ohne eigenes Konto anlegen, für die andere zu- oder absagen.
+
+### Verbessert
+- **Mitglieder einladen und entfernen** direkt in der Organisation.
+- **Inventar**: Ausleihen für Events, Lagerorte und Sortieren per Drag & Drop.
+- **Kalender-Abo** mit wählbaren Organisationen und Filtern.
+
+## 0.2.0 – 27.09.2026
+
+### Neu
+- **Inventar**: Objekte und Räume verwalten und ausleihen.
+- **Skripte**: Theaterskripte mit Rollen, Fokus- und Lernmodus.
+- **Marketing**: festhalten, wo welche Plakate hängen und wer sie verteilt hat.
+- **Verlauf**: Änderungen an Aufgaben, Terminen, Mahlzeiten und Buchungen nachvollziehen.
+- **Feedback an die Entwickler**: Fehler melden und Wünsche einreichen.
+
+### Verbessert
+- **Geld**: Budgets mit Obergrenzen und Detailansichten.
+- **Organisationen** selbst gründen; neue Startseite und neue Anmeldung.
+- **Essen**: vegane und vegetarische Gerichte gekennzeichnet.
+- **Bedienbarkeit**: flüssigere Übergänge und bessere Unterstützung für Tastatur und Screenreader.
+
+## 0.1.6 – 15.07.2026
+
+### Neu
+- **Aufgaben**: Aufgaben mit Unteraufgaben, Verantwortlichen und Unterstützern.
+- **Geld**: Kassen und Buchungen der Organisation.
+- **Terminfindung**: Terminvorschläge zur Abstimmung stellen.
+- **Bestellbare Gerichte**: bei Mahlzeiten angeben, wer was bestellt.
+
+### Verbessert
+- **Totems je Organisation**: jede Organisation wählt, welche Bereiche sie nutzt.
+- **Termine**: Personen gezielt einladen; neu gestalteter Termin-Dialog.
+- **Rollen & Rechte** komplett überarbeitet.
+
+## 0.1.5 – 19.06.2026
+
+Die komplett neu gebaute App: schneller, fürs Handy gemacht und als App installierbar.
+
+### Neu
+- **Endloser Kalender** mit neuer Termin-Ansicht.
+- **Abwesenheiten** eintragen.
+- **Bewerbungen** bei Organisationen und eine neue Registrierung.
+- **Profile** mit Benutzernamen und Links, dazu Seiten für Organisationen.
+- **Links & Downloads** der Organisation.
+
+### Verbessert
+- **Benachrichtigungen** neu gestaltet.
+- **Mahlzeiten** direkt im Termin verwalten.
+
+## 0.1.4 – 31.12.2025
+
+### Neu
+- **Organisationen**: mehrere Vereine in einer App, jeder sieht nur seine Inhalte.
+- **Push-Benachrichtigungen** aufs Handy.
+- **Lagepläne** mit Ebenen und Markern.
+
+### Verbessert
+- **Abgesagte Termine** werden als solche angezeigt.
+
+## 0.1.3 – 06.11.2025
+
+Die ersten Versionen von ToTeam.
+
+### Neu
+- **Kalender** mit Zu- und Absagen, auch als Abo im eigenen Kalender.
+- **Essen**: Mahlzeiten planen und mitteilen, wer was mitbringt — mit Allergien im Blick.
+- **Dashboard** mit den nächsten Terminen und offenen Mahlzeiten.
+- **Mitteilungen** und **Kummerkasten**.
+- **Profil** mit Allergien und Essensvorlieben.
+- Als **App** auf dem Handy installierbar.

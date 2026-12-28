@@ -207,7 +207,7 @@ function toggle(option) {
 
 const finalizeModal = ref(null)
 function openFinalize() {
-  finalizeModal.value?.open({ pollId: props.event.PollID, options: sortedOptions.value })
+  finalizeModal.value?.open({ pollId: props.event.PollID, title: props.event.Title, options: sortedOptions.value })
 }
 
 const canManageContent = computed(() => {

@@ -3,25 +3,8 @@
     <nav class="AppMenu" :class="uiStore.navStyle" aria-label="Hauptnavigation" @keydown.esc="onEscape" @keydown="onMenuKeydown" @focusout="onFocusOut">
         <!-- Primary Menu -->
         <ul class="primary_menu">
-            <li>
-                <button
-                    ref="profileToggle"
-                    type="button"
-                    class="nav_link nav_toggle"
-                    aria-label="Profilmenü"
-                    :aria-expanded="isProfileMenuOpen"
-                    aria-controls="app-menu-profile"
-                    @click="toggleProfileMenu"
-                >
-                    <div class="nav_icon nav_icon--profile">
-                        <AppAvatar
-                            :src="authStore.user?.Avatar"
-                            alt=""
-                            img-class="profile_image"
-                        />
-                    </div>
-                </button>
-            </li>
+            <!-- Freier Platz (früher das Profil, jetzt oben rechts in der Kopfzeile) — wird später belegt -->
+            <li class="primary_menu_placeholder" aria-hidden="true"></li>
 
             <li v-if="authStore.hasTotem('announcements')">
                 <router-link to="/announcements" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Announcements' }" data-primary-item="announcements" :tabindex="primaryTabindex('announcements')" @click="closeAllMenus" @focus="onPrimaryFocus('announcements')">
@@ -181,56 +164,10 @@
                     </router-link>
                 </li>
 
-                <li>
-                    <router-link data-secondary-item to="/organizations" :aria-label="pendingApplicants ? `Organisationen, ${pendingApplicants === 1 ? '1 offene Bewerbung' : `${pendingApplicants} offene Bewerbungen`}` : undefined" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Organizations' }" @click="closeAllMenus">
-                        <div class="nav_icon">
-                            <img :src="organizationsTotem" alt="" class="nav_image">
-                            <span v-if="pendingApplicants" class="nav_badge" aria-hidden="true">{{ formatBadge(pendingApplicants) }}</span>
-                        </div>
-                        <p class="nav_title">Organisationen</p>
-                    </router-link>
-                </li>
             </ul>
         </div>
 
-        <!-- Profile Menu -->
-        <div id="app-menu-profile" ref="profileMenu" class="profilenav" :inert="!isProfileMenuOpen">
-            <div class="nav_profile_wrap">
-                <router-link to="/profile" class="nav_profile" @click="closeAllMenus">
-                    <div class="nav_icon nav_icon--profile">
-                        <AppAvatar
-                            :src="authStore.user?.Avatar"
-                            alt=""
-                            img-class="profile_image"
-                        />
-                    </div>
-                    <div class="nav_text">
-                        <p class="nav_title">{{ authStore.user?.FirstName }}</p>
-                        <p class="nav_subtitle">Profil ansehen →</p>
-                    </div>
-                </router-link>
-                <button type="button" @click="handleLogout" class="nav_logout" title="Abmelden" aria-label="Abmelden">
-                    <div class="nav_icon nav_icon--logout">
-                        <span class="icon-mask" :style="logoutIconStyle" aria-hidden="true"></span>
-                    </div>
-                </button>
-                <button type="button" @click="openFeedback" class="nav_feedback" title="Feedback geben" aria-label="Feedback geben">
-                    <div class="nav_icon nav_icon--settings">
-                        <img :src="actionFeedback" alt="" class="settings_image">
-                    </div>
-                </button>
-                <button type="button" @click="openSettings" class="nav_settings" title="Einstellungen" aria-label="Einstellungen">
-                    <div class="nav_icon nav_icon--settings">
-                        <img :src="actionSettings" alt="" class="settings_image">
-                    </div>
-                </button>
-            </div>
-            <p class="version_note"><i>ToTeam Vue</i> <kbd>BETA</kbd></p>
-        </div>
     </nav>
-
-    <SettingsModal ref="settingsModal" />
-    <FeedbackModal ref="feedbackModal" />
 </template>
 
 <script setup>
@@ -240,10 +177,6 @@ import { useAuthStore } from '@stores/auth'
 import { useUiStore } from '@stores/ui'
 import { useInventoryStore } from '@stores/inventory'
 import { useMoneyStore } from '@stores/money'
-import { useOrganizationsStore } from '@stores/organizations'
-import AppAvatar from '@components/ui/AppAvatar.vue'
-import SettingsModal from '@components/layout/SettingsModal.vue'
-import FeedbackModal from '@components/layout/FeedbackModal.vue'
 
 // Import totem icons
 import dashboardTotem from '../../../../icons/totems/dashboard_totem.png'
@@ -262,36 +195,23 @@ import kummerkastenTotem from '../../../../icons/totems/kummerkasten_totem.png'
 import geldTotem from '../../../../icons/totems/geld_totem.png'
 // TODO: eigenes Logo für das Foto-Totem
 import fotosTotem from '../../../../icons/totems/marketing_totem.png'
-import organizationsTotem from '../../../../icons/totems/organizations_totem.png'
-import actionLogout from '../../../../icons/actions/action_logout.svg'
-import actionSettings from '../../../../icons/actions/action_settings.svg'
-import actionFeedback from '../../../../icons/feedback_admin.svg'
 
-const logoutIconStyle = { maskImage: `url("${actionLogout}")`, WebkitMaskImage: `url("${actionLogout}")` }
 const router = useRouter()
 const authStore = useAuthStore()
 const uiStore = useUiStore()
 const inventoryStore = useInventoryStore()
 const moneyStore = useMoneyStore()
-const organizationsStore = useOrganizationsStore()
 
 // Offene Ausleih-Anträge, über die man entscheiden darf (der Server zählt nur die)
 const pendingRentals = computed(() => (authStore.hasTotem('inventory') ? inventoryStore.pendingRentals : 0))
 // Buchungen, die man noch genehmigen muss (MONEY_APPROVE_ENTRIES)
 const pendingEntries = computed(() => (authStore.hasTotem('money') ? moneyStore.pendingEntries : 0))
-// Bewerbungen, die man annehmen darf (ORG_MANAGE_MEMBERS)
-const pendingApplicants = computed(() => organizationsStore.pendingApplicants)
 
 function formatBadge(count) {
     return count > 9 ? '9+' : count
 }
 const isSecondaryMenuOpen = ref(false)
-const isProfileMenuOpen = ref(false)
-const settingsModal = ref(null)
-const feedbackModal = ref(null)
-const profileToggle = ref(null)
 const secondaryToggle = ref(null)
-const profileMenu = ref(null)
 const secondaryMenu = ref(null)
 
 // ── Pfeiltasten-Navigation ──────────────────────────────────────────────────
@@ -393,14 +313,11 @@ async function focusFirstIn(menuEl) {
     menuEl?.querySelector('a[href], button')?.focus({ preventScroll: true })
 }
 
-// Esc schließt ein offenes Menü und bringt den Fokus zurück zu seinem Schalter
+// Esc schließt das Untermenü und bringt den Fokus zurück zu seinem Schalter
 function onEscape() {
     if (isSecondaryMenuOpen.value) {
         closeSecondaryMenu()
         secondaryToggle.value?.focus()
-    } else if (isProfileMenuOpen.value) {
-        closeProfileMenu()
-        profileToggle.value?.focus()
     }
 }
 
@@ -414,7 +331,6 @@ function toggleSecondaryMenu() {
     // Toggle body class like the original JavaScript does
     document.body.classList.toggle('secnav--open');
     isSecondaryMenuOpen.value = document.body.classList.contains('secnav--open');
-    closeProfileMenu(); // Ensure profile menu is closed when opening secondary menu
     openedByArrow = false;
     if (isSecondaryMenuOpen.value) focusFirstIn(secondaryMenu.value)
 }
@@ -422,7 +338,6 @@ function toggleSecondaryMenu() {
 function openSecondaryMenu() {
     document.body.classList.add('secnav--open');
     isSecondaryMenuOpen.value = true;
-    closeProfileMenu();
 }
 
 function closeSecondaryMenu() {
@@ -431,44 +346,12 @@ function closeSecondaryMenu() {
     openedByArrow = false;
 }
 
-function toggleProfileMenu() {
-    // Toggle body class like the original JavaScript does
-    document.body.classList.toggle('profilenav--open');
-    isProfileMenuOpen.value = document.body.classList.contains('profilenav--open');
-    closeSecondaryMenu();
-    if (isProfileMenuOpen.value) focusFirstIn(profileMenu.value)
-}
-
-function closeProfileMenu() {
-    document.body.classList.remove('profilenav--open');
-    isProfileMenuOpen.value = false;
-}
-
 function closeAllMenus() {
-    closeSecondaryMenu();
-    closeProfileMenu();
-}
-
-function openSettings() {
-    closeAllMenus()
-    settingsModal.value?.open()
-}
-
-function openFeedback() {
-    closeAllMenus()
-    feedbackModal.value?.open()
-}
-
-async function handleLogout() {
-    await authStore.logout()
     closeSecondaryMenu()
-    closeProfileMenu()
-    router.push({ name: 'Login' })
 }
 
 onUnmounted(() => {
-    // Clean up body class when component is destroyed
+    // Body-Klasse beim Abbau entfernen
     closeSecondaryMenu()
-    closeProfileMenu()
 })
 </script>

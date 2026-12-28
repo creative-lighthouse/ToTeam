@@ -51,6 +51,9 @@ export class Event {
     this.PollID = data.PollID ?? null
     this.OptionID = data.OptionID ?? null
     this.PollOptions = data.PollOptions || []
+    // Aus einer Terminfindung festgelegt → "Zurück in Terminfindung"
+    this.SourcePollID = data.SourcePollID ?? null
+    this.CanRevertToPoll = data.CanRevertToPoll ?? false
 
     // Feature-Flags
     this.EnableMeals = data.EnableMeals ?? true
@@ -211,6 +214,8 @@ export class Event {
       MembersWithoutResponse: this.MembersWithoutResponse,
       IsPoll: this.IsPoll,
       PollID: this.PollID,
+      SourcePollID: this.SourcePollID,
+      CanRevertToPoll: this.CanRevertToPoll,
       OptionID: this.OptionID,
       PollOptions: this.PollOptions,
       EnableMeals: this.EnableMeals,

@@ -216,6 +216,7 @@
       :event="selectedAppointment"
       @close="closeAppointment"
       @edit-appointment="editAppointment"
+      @reverted-to-poll="closeAppointment(); load()"
     />
     <EventDialogSkeleton v-if="appointmentLoadingId" @close="appointmentLoadingId = null" />
     <OrgEventMoneyAddModal

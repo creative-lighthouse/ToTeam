@@ -1,6 +1,11 @@
+@use "../../base/variables" as *;
+
+// Kopfzeile: links Benachrichtigungen, Mitte Titel mit Info-Button, rechts
+// Profilmenü (layout/AppProfileMenu). Die beiden Seitenspalten sind gleich breit,
+// damit der Titel auf der Seite mittig steht.
 .AppHeader {
     align-items: center;
-    padding: 4px 0;
+    padding: 4px 6px;
     height: var(--AppHeaderHeight);
     box-sizing: border-box;
     view-transition-name: appheader;
@@ -13,28 +18,66 @@
     grid-template-columns: 1fr minmax(0, auto) 1fr;
     background-color: var(--ColorVeryLightGray);
 
+    .AppHeader_start,
+    .AppHeader_end {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+    }
+
+    .AppHeader_start {
+        justify-content: flex-start;
+    }
+
+    .AppHeader_end {
+        justify-content: flex-end;
+    }
+
     .AppHeader_content {
         max-width: var(--WidthWide);
         margin: 0 auto;
-        padding: 0 20px;
+        padding: 0 8px;
         width: 100%;
         min-width: 0;
         box-sizing: border-box;
+    }
 
-        .AppHeader_title{
-            text-align: center;
-            color: var(--ColorPrimary);
-            font-size: 25px;
-            text-transform: uppercase;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+    // Titel und Info-Button als Gruppe mittig; der Titel schrumpft (fitTitle) bzw.
+    // wird abgeschnitten, der Button bleibt immer sichtbar
+    .AppHeader_heading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 0;
+    }
+
+    .AppHeader_title {
+        flex: 0 1 auto;
+        min-width: 0;
+        margin: 0;
+        text-align: center;
+        color: var(--ColorPrimary);
+        font-size: 25px;
+        text-transform: uppercase;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .AppHeader_info {
+        flex-shrink: 0;
+        margin-left: 2px;
+
+        // Etwas kleiner als die Aktionen an den Rändern, damit er zum Titel gehört
+        .action_icon {
+            width: 36px;
+            height: 36px;
+            padding: 9px;
         }
     }
 
     // Gemeinsame Basis für die Icon-Buttons im Header: 20px-Icon in einer
     // 44x44px-Tippfläche (empfohlene Mindestgröße für Touch-Ziele)
-    .back_link,
     .action_icon {
         position: relative;
         display: flex;
@@ -56,107 +99,62 @@
             outline: 2px solid var(--ColorPrimary);
             outline-offset: -2px;
         }
-    }
 
-    .AppHeader_backbutton {
-        .back_link {
-            .nav_icon {
-                display: block;
-                width: 100%;
-                height: 100%;
-                transition: scale 0.1s ease-out;
+        .icon-mask {
+            display: block;
+            width: 100%;
+            height: 100%;
+            transition: scale 0.1s ease-out;
+        }
 
-                .icon-mask {
-                    display: block;
-                    width: 100%;
-                    height: 100%;
-                }
-            }
-
-            // Tap-Feedback wie in nativen Apps
-            &:active .nav_icon {
-                scale: 0.85;
-            }
+        // Tap-Feedback wie in nativen Apps
+        &:active > .icon-mask {
+            scale: 0.85;
         }
     }
 
-    .AppHeader_actions {
+    .action_icon--notifications .AppHeader_badge {
+        position: absolute;
+        top: 7px;
+        right: 7px;
+        min-width: 14px;
+        height: 14px;
+        padding: 0 3px;
+        border-radius: 7px;
+        background-color: var(--ColorStatusBad);
+        color: var(--ColorWhite);
+        font-size: 0.6rem;
+        font-weight: 700;
         display: flex;
         align-items: center;
-        justify-content: flex-end;
+        justify-content: center;
+        line-height: 1;
+        pointer-events: none;
+    }
 
-        .AppHeader_info {
-            position: relative;
-        }
+    // Info zur Seite: mittig unter der Kopfzeile, also unter dem Titel
+    .AppHeader_info_popup {
+        position: absolute;
+        top: calc(100% - 4px);
+        left: 50%;
+        translate: -50% 0;
+        width: min(320px, calc(100vw - 20px));
+        box-sizing: border-box;
+        background-color: var(--ColorWhite);
+        border-radius: 8px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+        padding: 12px 14px;
+        z-index: 100;
 
-        .action_icon {
-            .icon-mask {
-                display: block;
-                width: 100%;
-                height: 100%;
-                transition: scale 0.1s ease-out;
-            }
-
-            // Tap-Feedback wie in nativen Apps
-            &:active > .icon-mask {
-                scale: 0.85;
-            }
-        }
-
-        .AppHeader_info_popup {
-            position: absolute;
-            top: calc(100% - 2px);
-            right: 4px;
-            width: 250px;
-            background-color: var(--ColorWhite);
-            border-radius: 8px;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-            padding: 12px 14px;
-            z-index: 100;
-
-            p {
-                margin: 0;
-                font-size: 0.85rem;
-                color: var(--ColorBlack);
-                line-height: 1.5;
-            }
-
-            &::before {
-                content: '';
-                position: absolute;
-                top: -6px;
-                right: 12px; // Pfeilspitze mittig unter dem Icon
-                width: 12px;
-                height: 12px;
-                background-color: var(--ColorWhite);
-                transform: rotate(45deg);
-                box-shadow: -2px -2px 4px rgba(0, 0, 0, 0.06);
-            }
-        }
-
-        .action_icon {
-            &.action_icon--notifications {
-                .AppHeader_badge {
-                    position: absolute;
-                    top: 7px;
-                    right: 7px;
-                    min-width: 14px;
-                    height: 14px;
-                    padding: 0 3px;
-                    border-radius: 7px;
-                    background-color: var(--ColorStatusBad);
-                    color: var(--ColorWhite);
-                    font-size: 0.6rem;
-                    font-weight: 700;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    line-height: 1;
-                    pointer-events: none;
-                }
-            }
+        p {
+            margin: 0;
+            font-size: 0.85rem;
+            color: var(--ColorBlack);
+            line-height: 1.5;
         }
     }
+
+    .info-popup-enter-active,
     .info-popup-leave-active {
         transition: opacity 0.15s ease, transform 0.15s ease;
     }
@@ -165,19 +163,6 @@
     .info-popup-leave-to {
         opacity: 0;
         transform: translateY(-4px);
-    }
-
-
-
-    .AppHeader_action {
-        padding: 5px;
-        width: 30px;
-        height: 30px;
-
-        .AppHeader_icon {
-            width: 100%;
-            height: 100%;
-        }
     }
 
     &::after {

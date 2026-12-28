@@ -262,7 +262,7 @@ body {
 
 // Dark Mode: nur die Farbwerte werden getauscht, die Namen behalten ihre Rolle
 // (ColorWhite = Kartenfläche, ColorBlack = Text, ColorLightGray = Seitenhintergrund/Rahmen).
-// Umschalter in den Einstellungen (SettingsModal), Klasse wird in AppMenu gesetzt.
+// Umschalter in den Einstellungen (SettingsModal, geöffnet aus dem Profilmenü), Klasse setzt utils/theme.js.
 body.theme--dark {
     --ColorPrimary: #9db6dd;
     --ColorBoardAccent: #bfa9e3;
