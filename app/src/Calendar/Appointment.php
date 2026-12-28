@@ -510,4 +510,18 @@ class Appointment extends DataObject implements PermissionProvider
     {
         return Permission::check('VIEW_APPOINTMENTS', 'any', $member);
     }
+
+    /**
+     * Wird ein Termin gelöscht, der aus einer Terminfindung festgelegt wurde, hat
+     * die aufbewahrte Terminfindung keinen Zweck mehr. Beim Zurückverwandeln ist
+     * die Verknüpfung vorher schon gelöst, die Terminfindung bleibt also.
+     */
+    #[Override]
+    public function onAfterDelete()
+    {
+        parent::onAfterDelete();
+        foreach (SchedulingPoll::get()->filter(['Status' => 'Decided', 'FinalAppointmentID' => $this->ID]) as $poll) {
+            $poll->deleteWithOptions();
+        }
+    }
 }

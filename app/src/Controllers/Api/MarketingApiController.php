@@ -25,6 +25,7 @@ class MarketingApiController extends ApiController
     private const UNKNOWN_CITY = 'Ohne Ort';
 
     private static $url_segment = 'api/v1/marketing';
+    private static $totem = 'marketing';
 
     private static $allowed_actions = [
         'index',

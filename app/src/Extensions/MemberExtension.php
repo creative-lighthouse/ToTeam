@@ -2,6 +2,7 @@
 
 namespace App\Extensions;
 
+use App\Text\TextAccess;
 use App\Tasks\Task;
 use App\Teams\Department;
 use SilverStripe\Assets\Image;
@@ -16,6 +17,7 @@ use SilverStripe\Forms\DropdownField;
 use App\Teams\Organization;
 use App\Teams\OrganizationMembership;
 use App\Teams\OrgPermissions;
+use App\Teams\TotemContext;
 
 /**
  * Class \App\Extensions\MemberExtension
@@ -31,7 +33,6 @@ use App\Teams\OrgPermissions;
  * @property bool $NotifyEvents
  * @property bool $NotifyAnnouncements
  * @property bool $NotifyMeals
- * @property bool $NotifyMaps
  * @property bool $NotifyApplications
  * @property bool $NotifyInventory
  * @property bool $NotifyFeedback
@@ -45,6 +46,21 @@ use App\Teams\OrgPermissions;
  */
 class MemberExtension extends Extension
 {
+    /**
+     * Punkte, die man sich in die Appbar legen kann (= Einträge des Mehr-Menüs;
+     * "events" hängt am Totem "calendar"). Dashboard und Mehr stehen immer drin.
+     */
+    public const APP_BAR_ITEMS = [
+        'announcements', 'calendar', 'events', 'food', 'links', 'tasks',
+        'text', 'marketing', 'inventory', 'feedback', 'photos', 'money',
+    ];
+
+    /** Belegung, solange jemand nichts eingestellt hat */
+    public const APP_BAR_DEFAULT = ['announcements', 'text', 'calendar'];
+
+    /** Höchstens so viele frei gewählte Punkte (zusätzlich zu Dashboard und Mehr) */
+    public const APP_BAR_MAX = 5;
+
     private static $db = [
         "Joindate"         => "Date",
         "Username"         => "Varchar(50)",
@@ -60,7 +76,6 @@ class MemberExtension extends Extension
         "NotifyEvents"   => "Boolean(1)",
         "NotifyAnnouncements" => "Boolean(1)",
         "NotifyMeals"    => "Boolean(1)",
-        "NotifyMaps"         => "Boolean(1)",
         "NotifyApplications" => "Boolean(1)",
         "NotifyInventory"    => "Boolean(1)",
         "NotifyFeedback"     => "Boolean(1)",
@@ -68,13 +83,15 @@ class MemberExtension extends Extension
         // GuestOrganization. Taucht dort wie ein Mitglied auf; andere tragen seine
         // Zu-/Absagen ein. Beim Beitritt kann eine echte Person ihn übernehmen (GuestMerger).
         "IsGuest"            => "Boolean(0)",
+        // Eigene Belegung der Appbar als JSON-Liste von APP_BAR_ITEMS; leer = APP_BAR_DEFAULT.
+        // Zugriff über getAppBarKeys()/setAppBarKeys() (nicht get/setAppBarConfig, das sind die Feld-Accessoren)
+        "AppBarConfig"       => "Text",
     ];
 
     private static $defaults = [
         "NotifyEvents"       => true,
         "NotifyAnnouncements" => true,
         "NotifyMeals"        => true,
-        "NotifyMaps"         => true,
         "NotifyApplications" => true,
         "NotifyInventory"    => true,
         "NotifyFeedback"     => true,
@@ -258,6 +275,9 @@ class MemberExtension extends Extension
      */
     public function hasOrgPermission(Organization $org, string $code): bool
     {
+        if (!TotemContext::allows($this->owner, (int) $org->ID)) {
+            return false;
+        }
         $membership = $this->getMembershipInOrg($org);
         if (!$membership || $membership->Role !== 'member') {
             return false;
@@ -285,6 +305,9 @@ class MemberExtension extends Extension
      */
     public function getOrgPermissionCodes(Organization $org): array
     {
+        if (!TotemContext::allows($this->owner, (int) $org->ID)) {
+            return [];
+        }
         $membership = $this->getMembershipInOrg($org);
         if (!$membership || $membership->Role !== 'member') {
             return [];
@@ -302,10 +325,24 @@ class MemberExtension extends Extension
 
     public function isActiveMemberOfOrg(Organization $org): bool
     {
-        return $this->getMembershipInOrg($org)?->Role === 'member';
+        return $this->getMembershipInOrg($org)?->Role === 'member'
+            && TotemContext::allows($this->owner, (int) $org->ID);
     }
 
+    /**
+     * Organisationen, in denen die Person Mitglied ist — während einer API-Anfrage
+     * nur die, in denen sie das Totem des Controllers hat ({@see TotemContext}).
+     */
     public function getOrganizationIDs(): array
+    {
+        $ids = $this->allOrganizationIDs();
+        return TotemContext::current() === null
+            ? $ids
+            : array_values(array_filter($ids, fn ($id) => TotemContext::allows($this->owner, (int) $id)));
+    }
+
+    /** Alle Organisationen mit aktiver Mitgliedschaft, unabhängig vom Totem */
+    public function allOrganizationIDs(): array
     {
         return OrganizationMembership::get()
             ->filter([
@@ -313,6 +350,57 @@ class MemberExtension extends Extension
                 'Role'     => 'member',
             ])
             ->column('OrganizationID');
+    }
+
+    /**
+     * Ob die Person dieses Totem in der Organisation nutzen darf: eingeschaltet für
+     * die Organisation (Geld immer) und nicht von allen ihren Rollen ausgeblendet.
+     */
+    public function hasTotemInOrg(Organization $org, string $key): bool
+    {
+        if ($key !== 'money' && !($org->getEnabledTotems()[$key] ?? true)) {
+            return false;
+        }
+        return !in_array($key, $this->hiddenTotemsInOrg($org), true);
+    }
+
+    /**
+     * Gewählte Punkte der Appbar in ihrer Reihenfolge (ohne Dashboard und Mehr)
+     *
+     * @return string[]
+     */
+    public function getAppBarKeys(): array
+    {
+        $raw = $this->owner->AppBarConfig;
+        if ($raw === null || $raw === '') {
+            return self::APP_BAR_DEFAULT;
+        }
+        $keys = json_decode($raw, true);
+        return is_array($keys) ? self::cleanAppBarKeys($keys) : self::APP_BAR_DEFAULT;
+    }
+
+    /** @param mixed $keys Liste aus der API; null setzt auf die Standardbelegung zurück */
+    public function setAppBarKeys($keys): void
+    {
+        $this->owner->AppBarConfig = $keys === null
+            ? null
+            : json_encode(self::cleanAppBarKeys(is_array($keys) ? $keys : []));
+    }
+
+    /**
+     * Nur bekannte Punkte, jeder einmal, höchstens APP_BAR_MAX
+     *
+     * @return string[]
+     */
+    public static function cleanAppBarKeys(array $keys): array
+    {
+        $clean = [];
+        foreach ($keys as $key) {
+            if (is_string($key) && in_array($key, self::APP_BAR_ITEMS, true) && !in_array($key, $clean, true)) {
+                $clean[] = $key;
+            }
+        }
+        return array_slice($clean, 0, self::APP_BAR_MAX);
     }
 
     /**
@@ -324,7 +412,7 @@ class MemberExtension extends Extension
      */
     public function getEnabledTotems(): array
     {
-        $organizationIDs = $this->owner->getOrganizationIDs();
+        $organizationIDs = $this->allOrganizationIDs();
 
         if (empty($organizationIDs)) {
             return array_fill_keys(array_keys(Organization::config()->get('totem_fields')), true);
@@ -332,11 +420,42 @@ class MemberExtension extends Extension
 
         $enabled = [];
         foreach (Organization::get()->filter('ID', $organizationIDs) as $organization) {
-            foreach ($organization->getEnabledTotems() as $totemKey => $isEnabled) {
+            $hidden = $this->hiddenTotemsInOrg($organization);
+            // "money" gibt es nur je Rolle, auf Organisationsebene ist es immer an
+            foreach ($organization->getEnabledTotems() + ['money' => true] as $totemKey => $isEnabled) {
+                $isEnabled = $isEnabled && !in_array($totemKey, $hidden, true);
+                // Text-Totem: nur mit mindestens einem Recht für einen Seitentyp
+                if ($totemKey === 'text' && $isEnabled) {
+                    $isEnabled = TextAccess::groupsOf($this->owner, $organization)[0] !== [];
+                }
                 $enabled[$totemKey] = ($enabled[$totemKey] ?? false) || $isEnabled;
             }
         }
 
         return $enabled;
+    }
+
+    /**
+     * Totems, die die Rollen dieses Mitglieds in der Organisation ausblenden: nur die,
+     * die ALLE seine Rollen ausblenden (wie bei Rechten genügt eine Rolle, die es erlaubt).
+     * Ohne Rolle und für Administratoren ist nichts ausgeblendet.
+     *
+     * @return string[]
+     */
+    private function hiddenTotemsInOrg(Organization $organization): array
+    {
+        $membership = $this->owner->getMembershipInOrg($organization);
+        $roles = $membership ? $membership->Roles() : null;
+        if (!$roles || !$roles->exists()) {
+            return [];
+        }
+        $hidden = null;
+        foreach ($roles as $role) {
+            if ($role->hasPermission(OrgPermissions::ORG_ADMIN)) {
+                return [];
+            }
+            $hidden = $hidden === null ? $role->getHiddenTotemKeys() : array_values(array_intersect($hidden, $role->getHiddenTotemKeys()));
+        }
+        return $hidden ?? [];
     }
 }

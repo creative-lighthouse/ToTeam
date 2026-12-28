@@ -46,6 +46,10 @@ class TextExporter
     /** Welche Formate es für eine Seite gibt */
     public static function formatsFor(TextPage $page): array
     {
+        // Pläne (Lageplan, Board, Sitzplan) haben keinen Text-Inhalt zum Exportieren
+        if ($page->pageType() instanceof \App\Text\Types\PlanType) {
+            return [];
+        }
         $formats = ['pdf', 'json'];
         if ($page->Type === 'sheet') {
             $formats[] = 'csv';

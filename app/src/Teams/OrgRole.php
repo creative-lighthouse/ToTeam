@@ -30,6 +30,9 @@ class OrgRole extends DataObject
     private static $db = [
         "Title" => "Varchar(255)",
         "Permissions" => "Text",
+        // Totems, die diese Rolle NICHT sieht (JSON-Liste von Schlüsseln aus OrgPermissions::TOTEMS).
+        // Leer = alle; so sind auch neue Totems automatisch an.
+        "HiddenTotems" => "Text",
         "SortOrder" => "Int",
     ];
 
@@ -96,12 +99,61 @@ class OrgRole extends DataObject
     }
 
     /**
+     * Abgeschaffte Codes, die beim dev/build aus allen Rollen entfernt werden.
+     * (Nicht die veralteten Codes, die eine Migration noch umwandelt, z. B. TEXT_EDIT.)
+     */
+    private const RETIRED_CODES = [
+        'ROOMS_VIEW', // wurde nie geprüft: Räume sehen alle Mitglieder
+    ];
+
+    public function requireDefaultRecords()
+    {
+        parent::requireDefaultRecords();
+        if ($roles = \App\Calendar\PollFinalizePermissionMigration::run()) {
+            \SilverStripe\ORM\DB::alteration_message(sprintf('Terminfindung: %d Rollen dürfen weiterhin Termine festlegen', $roles), 'created');
+        }
+        if ($roles = self::removeRetiredCodes()) {
+            \SilverStripe\ORM\DB::alteration_message(sprintf('Rollen: abgeschaffte Berechtigungen aus %d Rollen entfernt', $roles), 'changed');
+        }
+    }
+
+    /** @return int Anzahl geänderter Rollen */
+    public static function removeRetiredCodes(): int
+    {
+        $changed = 0;
+        foreach (self::RETIRED_CODES as $code) {
+            foreach (self::get()->filter('Permissions:PartialMatch', '"' . $code . '"') as $role) {
+                $codes = array_values(array_diff($role->getPermissionCodes(), self::RETIRED_CODES));
+                // Direkt schreiben: setPermissionCodes() würde auch noch zu migrierende Altcodes verwerfen
+                $role->Permissions = json_encode($codes);
+                $role->write();
+                $changed++;
+            }
+        }
+        return $changed;
+    }
+
+    /**
      * @param string[] $codes
      */
     public function setPermissionCodes(array $codes): void
     {
         $valid = array_intersect($codes, OrgPermissions::allCodes());
         $this->Permissions = json_encode(array_values(array_unique($valid)));
+    }
+
+    /** @return string[] Schlüssel der Totems, die diese Rolle ausblendet */
+    public function getHiddenTotemKeys(): array
+    {
+        $decoded = $this->HiddenTotems ? json_decode($this->HiddenTotems, true) : [];
+        return is_array($decoded) ? array_values(array_intersect($decoded, array_keys(OrgPermissions::TOTEMS))) : [];
+    }
+
+    /** @param string[] $keys */
+    public function setHiddenTotemKeys(array $keys): void
+    {
+        $valid = array_values(array_unique(array_intersect($keys, array_keys(OrgPermissions::TOTEMS))));
+        $this->HiddenTotems = $valid ? json_encode($valid) : null;
     }
 
     public function hasPermission(string $code): bool

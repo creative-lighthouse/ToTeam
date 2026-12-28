@@ -30,17 +30,17 @@ class SettingsApiController extends ApiController
                 'NotifyEvents'        => (bool) $member->NotifyEvents,
                 'NotifyAnnouncements' => (bool) $member->NotifyAnnouncements,
                 'NotifyMeals'         => (bool) $member->NotifyMeals,
-                'NotifyMaps'          => (bool) $member->NotifyMaps,
                 'NotifyApplications'  => (bool) $member->NotifyApplications,
                 'NotifyInventory'     => (bool) $member->NotifyInventory,
                 'NotifyFeedback'      => (bool) $member->NotifyFeedback,
+                'AppBarItems'         => $member->getAppBarKeys(),
             ]);
         }
 
         if ($request->httpMethod() === 'PATCH' || $request->httpMethod() === 'POST') {
             $data = $this->getJsonBody();
 
-            $allowed = ['NotifyEvents', 'NotifyAnnouncements', 'NotifyMeals', 'NotifyMaps', 'NotifyApplications', 'NotifyInventory', 'NotifyFeedback'];
+            $allowed = ['NotifyEvents', 'NotifyAnnouncements', 'NotifyMeals', 'NotifyApplications', 'NotifyInventory', 'NotifyFeedback'];
             $changed = false;
 
             foreach ($allowed as $field) {
@@ -50,11 +50,17 @@ class SettingsApiController extends ApiController
                 }
             }
 
+            // Eigene Appbar: Liste von Punkten (bereinigt), null = Standard
+            if (array_key_exists('AppBarItems', $data)) {
+                $member->setAppBarKeys($data['AppBarItems']);
+                $changed = true;
+            }
+
             if ($changed) {
                 $member->write();
             }
 
-            return $this->successResponse([], 'Einstellungen gespeichert');
+            return $this->successResponse(['AppBarItems' => $member->getAppBarKeys()], 'Einstellungen gespeichert');
         }
 
         return $this->errorResponse('Method not allowed', 405);

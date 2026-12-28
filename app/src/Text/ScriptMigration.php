@@ -21,7 +21,7 @@ use SilverStripe\ORM\DB;
  *  - Rollen behalten ihre IDs (nur `Page` wird gesetzt) — damit bleiben
  *    Besetzungen (ScriptRoleAssignment) und Foto-Charaktere unverändert gültig.
  *  - Event-Verknüpfungen (OrgEvent_Scripts) → TextPage_Events
- *  - Rechte-Code SCRIPT_EDIT → TEXT_EDIT in allen OrgRoles
+ *  - Rechte-Code SCRIPT_EDIT → Bearbeiten-Rechte für Dokumente, Skripte und Tabellen
  *
  * Läuft automatisch bei dev/build ({@see TextPage::requireDefaultRecords()}),
  * per Hand über MigrateScriptsToTextTask.
@@ -39,7 +39,8 @@ class ScriptMigration
             if (!in_array(OrgPermissions::LEGACY_SCRIPT_EDIT, $codes, true)) {
                 continue;
             }
-            $codes = array_map(fn ($c) => $c === OrgPermissions::LEGACY_SCRIPT_EDIT ? OrgPermissions::TEXT_EDIT : $c, $codes);
+            // Früher SCRIPT_EDIT → zwischenzeitlich TEXT_EDIT → heute die Bearbeiten-Rechte der Text-Seitentypen
+            $codes = [...array_diff($codes, [OrgPermissions::LEGACY_SCRIPT_EDIT]), ...TextPermissionMigration::LEGACY_TEXT_EDIT_CODES];
             $role->setPermissionCodes($codes);
             $role->write();
             $stats['permissions']++;

@@ -8,6 +8,7 @@ use App\Maps\Map;
 use App\Teams\OrgEvent;
 use App\Teams\Organization;
 use App\Teams\OrganizationMembership;
+use App\Teams\OrgPermissions;
 use App\Teams\OrgRole;
 use SilverStripe\Control\Director;
 use SilverStripe\Dev\SapphireTest;
@@ -297,43 +298,196 @@ class BoardsTest extends SapphireTest
         $this->assertSame([], $this->api($this->member, 'POST', 'boardsync/' . $boardID, ['version' => 1])['presence']);
     }
 
-    public function testOverviewTilesCarryTypeSpecificDetails(): void
+    public function testLayersAreCleanedAndItemsKeepAValidLayer(): void
     {
-        $boardID = (int) $this->api($this->admin, 'POST', 'createboard', [
-            'title' => 'Übersicht',
-            'organizationId' => $this->org->ID,
-        ])['data']['boardId'];
-        $this->api($this->admin, 'POST', 'saveboard/' . $boardID, [
-            'title' => 'Übersicht',
+        $boardID = $this->createBoard('Ebenen');
+        $saved = $this->api($this->admin, 'POST', 'saveboard/' . $boardID, [
             'items' => [
-                ['id' => 'a', 'type' => 'sticky', 'text' => 'Geheim', 'x' => 0, 'y' => 0, 'width' => 160, 'height' => 160],
-                ['id' => 'b', 'text' => '', 'x' => 300, 'y' => 0, 'width' => 200, 'height' => 120],
+                ['id' => 'a', 'text' => 'Plan', 'layerId' => 'base'],
+                ['id' => 'b', 'text' => 'Bühne', 'layerId' => 'top'],
+                ['id' => 'c', 'text' => 'Ohne Ebene'],
+                ['id' => 'd', 'text' => 'Weg', 'layerId' => 'gibt-es-nicht'],
             ],
-            'connections' => [['id' => 'c', 'fromId' => 'a', 'fromSide' => 'e', 'toId' => 'b', 'toSide' => 'w']],
+            'layers' => [
+                ['id' => 'base', 'title' => 'Grundriss', 'color' => 'gray', 'locked' => true],
+                ['id' => 'top', 'title' => '', 'color' => 'neon', 'hidden' => true],
+                ['id' => 'base', 'title' => 'Doppelt'],
+                'kaputt',
+            ],
         ]);
-        $this->api($this->admin, 'POST', 'boardsync/' . $boardID, ['version' => 1]);
+        $this->assertSame(200, $saved['_status']);
 
-        $plan = Map::create(['Title' => 'Gelände', 'ParentID' => $this->org->ID, 'Active' => true]);
-        $plan->write();
+        $view = $this->api($this->member, 'GET', 'view/' . $boardID);
+        $layers = $view['map']['boardLayers'];
+        $this->assertCount(2, $layers);
+        $this->assertSame(['base', 'top'], array_column($layers, 'id'));
+        $this->assertTrue($layers[0]['locked']);
+        $this->assertSame('gray', $layers[0]['color']);
+        // Leerer Titel bekommt einen Namen, unbekannte Farbe die Vorgabe
+        $this->assertSame('Ebene 2', $layers[1]['title']);
+        $this->assertSame('blue', $layers[1]['color']);
+        $this->assertTrue($layers[1]['hidden']);
+        $this->assertSame(['base', 'top', 'base', 'base'], array_column($view['map']['boardItems'], 'layerId'));
 
-        $maps = array_column($this->api($this->member, 'GET', '')['maps'], null, 'id');
+        // Ohne `layers` im Aufruf bleiben die gespeicherten Ebenen
+        $this->api($this->admin, 'POST', 'saveboard/' . $boardID, [
+            'items' => [['id' => 'b', 'text' => 'Bühne', 'layerId' => 'top']],
+        ]);
+        $again = $this->api($this->member, 'GET', 'view/' . $boardID);
+        $this->assertSame(['base', 'top'], array_column($again['map']['boardLayers'], 'id'));
+        $this->assertSame('top', $again['map']['boardItems'][0]['layerId']);
+    }
 
-        $board = $maps[$boardID];
-        $this->assertSame('board', $board['type']);
-        $this->assertSame(2, $board['itemCount']);
-        $this->assertNotEmpty($board['editedAt']);
-        $this->assertSame([(int) $this->admin->ID], array_column($board['activeMembers'], 'memberId'));
-        // Die Vorschau trägt nur Geometrie: ob es Text gibt, aber nicht welchen
-        $this->assertSame('sticky', $board['preview']['items'][0]['type']);
-        $this->assertTrue($board['preview']['items'][0]['hasText']);
-        $this->assertFalse($board['preview']['items'][1]['hasText']);
-        $this->assertArrayNotHasKey('text', $board['preview']['items'][0]);
-        $this->assertCount(1, $board['preview']['connections']);
+    public function testGeoReferenceIsCleanedKeptAndRemovable(): void
+    {
+        $boardID = $this->createBoard('Verortet');
+        $saved = $this->api($this->admin, 'POST', 'saveboard/' . $boardID, [
+            'items' => [],
+            'geo' => [
+                'mode' => 'schief',
+                'points' => [
+                    ['id' => 'p1', 'x' => 0, 'y' => 0, 'lat' => 53.55, 'lng' => 9.99],
+                    ['id' => 'p2', 'x' => 1000, 'y' => 0, 'lat' => 53.551, 'lng' => 9.995],
+                    ['id' => 'p2', 'x' => 5, 'y' => 5, 'lat' => 1, 'lng' => 1],
+                    ['id' => 'p3', 'x' => 5, 'y' => 5, 'lat' => 95, 'lng' => 1],
+                    ['id' => 'p4', 'x' => 'a', 'y' => 5, 'lat' => 1, 'lng' => 1],
+                ],
+            ],
+        ]);
+        $this->assertSame(200, $saved['_status']);
 
-        $this->assertSame('map', $maps[$plan->ID]['type']);
-        $this->assertSame(0, $maps[$plan->ID]['layerCount']);
-        $this->assertSame(0, $maps[$plan->ID]['markerCount']);
-        $this->assertArrayNotHasKey('preview', $maps[$plan->ID]);
+        $view = $this->api($this->member, 'GET', 'view/' . $boardID);
+        $geo = $view['map']['boardGeo'];
+        // Unbekannte Art → Standard, doppelte/ungültige Punkte fallen weg
+        $this->assertSame('similarity', $geo['mode']);
+        $this->assertSame(['p1', 'p2'], array_column($geo['points'], 'id'));
+        $this->assertArrayHasKey('tiles', $view['map']);
+
+        // Ohne `geo` im Aufruf bleibt die Verortung, mit `geo: null` ist sie weg
+        $this->api($this->admin, 'POST', 'saveboard/' . $boardID, ['items' => []]);
+        $this->assertCount(2, $this->api($this->member, 'GET', 'view/' . $boardID)['map']['boardGeo']['points']);
+        $this->api($this->admin, 'POST', 'saveboard/' . $boardID, ['items' => [], 'geo' => null]);
+        $this->assertNull($this->api($this->member, 'GET', 'view/' . $boardID)['map']['boardGeo']);
+    }
+
+    public function testLinkedEventMayOnlyChangeItsOwnLayers(): void
+    {
+        $event = OrgEvent::create(['Title' => 'Halloween', 'OrganizationID' => $this->org->ID]);
+        $event->write();
+        $planner = OrgRole::create(['Title' => 'Eventplanung', 'OrganizationID' => $this->org->ID]);
+        $planner->setPermissionCodes([OrgPermissions::CALENDAR_MANAGE, ...OrgPermissions::textViewCodes()]);
+        $planner->write();
+        $eventManager = $this->createOrgMember('Planer', $planner);
+
+        $boardID = $this->createBoard('Gelände');
+        $this->api($this->admin, 'POST', 'saveboard/' . $boardID, [
+            'items' => [['id' => 'haus', 'text' => 'Haus', 'layerId' => 'base']],
+            'layers' => [['id' => 'base', 'title' => 'Gebäude']],
+        ]);
+
+        // Verknüpfen (keine Kopie): danach Teil der Pläne des Events
+        $linked = $this->api($eventManager, 'POST', 'eventPlanLink/' . $event->ID, ['MapID' => $boardID]);
+        $this->assertSame(200, $linked['_status']);
+        $this->assertContains($boardID, array_column($linked['data']['plans'], 'ID'));
+        $this->assertTrue($linked['data']['plans'][0]['Linked']);
+
+        $view = $this->api($eventManager, 'GET', 'view/' . $boardID . '?event=' . $event->ID);
+        $this->assertFalse($view['map']['canEdit']);
+        $this->assertSame((int) $event->ID, $view['map']['event']['ID']);
+        $this->assertTrue($view['map']['linkedEvents'][0]['CanManage']);
+        $version = $view['map']['boardVersion'];
+        $baseLayer = $view['map']['boardLayers'][0];
+        $this->assertNull($baseLayer['eventId']);
+
+        // Eigene Event-Ebene mit Element: erlaubt
+        $eventLayer = ['id' => 'deko', 'title' => 'Deko', 'eventId' => $event->ID];
+        $saved = $this->api($eventManager, 'POST', 'saveboard/' . $boardID, [
+            'title' => 'Gelände',
+            'items' => [
+                ['id' => 'haus', 'text' => 'Haus', 'layerId' => 'base'],
+                ['id' => 'kürbis', 'text' => 'Kürbis', 'layerId' => 'deko'],
+            ],
+            'layers' => [$baseLayer, $eventLayer],
+            'version' => $version,
+        ]);
+        $this->assertSame(200, $saved['_status']);
+
+        // Grundplan ändern: verboten
+        $denied = $this->api($eventManager, 'POST', 'saveboard/' . $boardID, [
+            'title' => 'Gelände',
+            'items' => [
+                ['id' => 'haus', 'text' => 'Haus umbenannt', 'layerId' => 'base'],
+                ['id' => 'kürbis', 'text' => 'Kürbis', 'layerId' => 'deko'],
+            ],
+            'layers' => [$baseLayer, $eventLayer],
+            'version' => $saved['data']['version'],
+        ]);
+        $this->assertSame(403, $denied['_status']);
+
+        // Ohne Kontext sieht man die Event-Ebene weiterhin im Inhalt (der Client blendet sie aus)
+        $plain = $this->api($this->admin, 'GET', 'view/' . $boardID . '?event=0');
+        $this->assertArrayNotHasKey('event', $plain['map']);
+        $this->assertSame((int) $event->ID, $plain['map']['boardLayers'][1]['eventId']);
+
+        // Lösen: Plan gehört nicht mehr zum Event
+        $unlinked = $this->api($eventManager, 'POST', 'eventPlanUnlink/' . $event->ID, ['MapID' => $boardID]);
+        $this->assertSame(200, $unlinked['_status']);
+        $this->assertNotContains($boardID, array_column($unlinked['data']['plans'], 'ID'));
+        $this->assertSame(403, $this->api($eventManager, 'POST', 'saveboard/' . $boardID, ['items' => []])['_status']);
+    }
+
+    public function testMarkersAndAreasAreCleanedAndAreasIndexed(): void
+    {
+        $room = \App\Rooms\Room::create(['Title' => 'Werkstatt', 'OrganizationID' => $this->org->ID]);
+        $room->write();
+        $otherOrg = Organization::create(['Title' => 'Anderer Verein']);
+        $otherOrg->write();
+        $foreignRoom = \App\Rooms\Room::create(['Title' => 'Fremd', 'OrganizationID' => $otherOrg->ID]);
+        $foreignRoom->write();
+        $boardID = $this->createBoard('Gelände');
+
+        $saved = $this->api($this->admin, 'POST', 'saveboard/' . $boardID, [
+            'items' => [
+                ['id' => 'm1', 'type' => 'marker', 'text' => 'Eingang', 'markerText' => 'EINGANG', 'color' => 'layer',
+                    'description' => 'Hier rein', 'roomId' => $room->ID],
+                ['id' => 'm2', 'type' => 'marker', 'text' => '', 'roomId' => $foreignRoom->ID, 'color' => 'neon'],
+                ['id' => 'a1', 'type' => 'area', 'text' => "Bühne\nmit Vorhang", 'x' => 100, 'y' => 200,
+                    'width' => 300, 'height' => 100, 'points' => [[0, 0], [1, 0], [2, 1]]],
+                ['id' => 'a2', 'type' => 'area', 'text' => 'Kasse', 'points' => [[0, 0]]],
+                ['id' => 't1', 'type' => 'text', 'text' => 'Karte', 'color' => 'layer'],
+            ],
+        ]);
+        $this->assertSame(200, $saved['_status']);
+
+        $items = array_column($this->api($this->member, 'GET', 'view/' . $boardID)['map']['boardItems'], null, 'id');
+        $this->assertSame('EING', $items['m1']['markerText']);
+        $this->assertSame('layer', $items['m1']['color']);
+        $this->assertSame($room->ID, $items['m1']['roomId']);
+        // Raum einer anderen Organisation und unbekannte Farbe fallen weg
+        $this->assertNull($items['m2']['roomId']);
+        $this->assertSame('layer', $items['m2']['color']);
+        // Punkte werden auf den Kasten begrenzt; zu wenige ergeben ein Rechteck
+        $this->assertSame([[0, 0], [1, 0], [1, 1]], $items['a1']['points']);
+        $this->assertCount(4, $items['a2']['points']);
+        // Nur Plan-Elemente dürfen die Ebenenfarbe tragen
+        $this->assertSame('default', $items['t1']['color']);
+
+        $index = \App\Maps\MapPOI::get()->filter('BoardID', $boardID)->sort('BoardItemID');
+        $this->assertSame(['a1', 'a2'], $index->column('BoardItemID'));
+        $this->assertSame('Bühne', $index->first()->Title);
+        $this->assertSame('250,250', $index->first()->Coordinates);
+
+        // Fläche gelöscht → ihre Index-Zeile auch
+        $this->api($this->admin, 'POST', 'saveboard/' . $boardID, [
+            'items' => [['id' => 'a1', 'type' => 'area', 'text' => 'Hauptbühne', 'points' => [[0, 0], [1, 0], [0, 1]]]],
+        ]);
+        $index = \App\Maps\MapPOI::get()->filter('BoardID', $boardID);
+        $this->assertSame(['a1'], $index->column('BoardItemID'));
+        $this->assertSame('Hauptbühne', $index->first()->Title);
+
+        // Board gelöscht → Index weg
+        Map::get()->byID($boardID)->delete();
+        $this->assertSame(0, \App\Maps\MapPOI::get()->filter('BoardID', $boardID)->count());
     }
 
     public function testNewShapesAreStored(): void

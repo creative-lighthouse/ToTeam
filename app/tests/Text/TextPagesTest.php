@@ -72,7 +72,7 @@ class TextPagesTest extends TextApiTestCase
         $cycle = $this->api($this->editor, 'POST', 'move/' . $a['ID'], ['ParentID' => $a1['ID'], 'OrderedIDs' => [$a['ID']]]);
         $this->assertSame(400, $cycle['_status']);
 
-        $this->assertSame(403, $this->api($this->reader, 'POST', 'move/' . $a1['ID'], ['ParentID' => 0, 'OrderedIDs' => [$a1['ID']]])['_status']);
+        $this->assertSame(403, $this->api($this->reader, 'POST', 'move/' . $a1['ID'], ['ParentID' => $b['ID'], 'OrderedIDs' => [$a1['ID']]])['_status']);
     }
 
     public function testVisibilityIsInherited(): void

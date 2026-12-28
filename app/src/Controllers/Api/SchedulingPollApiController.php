@@ -6,6 +6,7 @@ use App\Calendar\Appointment;
 use App\Calendar\SchedulingPoll;
 use App\Calendar\SchedulingPollOption;
 use App\Calendar\SchedulingPollOptionParticipation;
+use App\Text\TextPage;
 use App\Teams\OrganizationMembership;
 use App\Teams\OrgPermissions;
 use App\Controllers\ApiController;
@@ -19,12 +20,17 @@ use SilverStripe\Control\HTTPResponse;
 class SchedulingPollApiController extends ApiController
 {
     private static $url_segment = 'api/v1/scheduling-poll';
+    private static $totem = 'calendar';
 
     private static $allowed_actions = [
         'poll',
         'pollOptionParticipation',
         'finalize',
+        'reopen',
     ];
+
+    /** Fehlermeldung für Änderungen an einer schon festgelegten Terminfindung */
+    private const DECIDED_ERROR = 'Diese Terminfindung ist schon festgelegt';
 
     /**
      * Create/update/delete a scheduling poll.
@@ -54,7 +60,7 @@ class SchedulingPollApiController extends ApiController
             if (!$hasPermission) {
                 return $this->errorResponse('Keine Berechtigung', 403);
             }
-            $this->deletePollCascade($poll);
+            $poll->deleteWithOptions();
             return $this->successResponse([], 'Terminfindung gelöscht');
         }
 
@@ -69,6 +75,9 @@ class SchedulingPollApiController extends ApiController
             $hasPermission = $this->hasPermissionInAnyOrg($member, $pollOrgIDs, OrgPermissions::CALENDAR_MANAGE);
             if (!$hasPermission) {
                 return $this->errorResponse('Keine Berechtigung', 403);
+            }
+            if ($poll->Status !== 'Open') {
+                return $this->errorResponse(self::DECIDED_ERROR, 409);
             }
 
             $options = $body['options'] ?? [];
@@ -215,6 +224,9 @@ class SchedulingPollApiController extends ApiController
         if (!$poll || !$poll->exists()) {
             return $this->errorResponse('Terminfindung nicht gefunden', 404);
         }
+        if ($poll->Status !== 'Open') {
+            return $this->errorResponse(self::DECIDED_ERROR, 409);
+        }
 
         $organizationIDs = $member->getOrganizationIDs();
         $sharedOrgs = $poll->Organisations()->filter('ID', $organizationIDs);
@@ -257,10 +269,10 @@ class SchedulingPollApiController extends ApiController
     }
 
     /**
-     * Finalize a poll: pick the winning option, create a real Appointment from it,
-     * and delete the poll (all options + votes) entirely.
-     * POST /api/v1/scheduling-poll/finalize/:pollId
-     * Body: { optionId }
+     * POST /api/v1/scheduling-poll/finalize/$PollID { optionId } — macht aus der
+     * gewählten Option einen festen Termin (Recht CALENDAR_FINALIZE_POLLS). Die
+     * Terminfindung bleibt samt Stimmen als "Decided" erhalten (im Kalender nicht
+     * mehr sichtbar), damit sie sich mit reopen zurückverwandeln lässt.
      */
     public function finalize(HTTPRequest $request): HTTPResponse
     {
@@ -279,9 +291,13 @@ class SchedulingPollApiController extends ApiController
         }
 
         $orgIDs = $poll->Organisations()->column('ID');
-        $hasPermission = $this->hasPermissionInAnyOrg($member, $orgIDs, OrgPermissions::CALENDAR_MANAGE);
+        // Eigenes Recht: Termine verwalten allein reicht nicht, um die Abstimmung zu beenden
+        $hasPermission = $this->hasPermissionInAnyOrg($member, $orgIDs, OrgPermissions::CALENDAR_FINALIZE_POLLS);
         if (!$hasPermission) {
-            return $this->errorResponse('Keine Berechtigung', 403);
+            return $this->errorResponse('Keine Berechtigung, den Termin festzulegen', 403);
+        }
+        if ($poll->Status !== 'Open') {
+            return $this->errorResponse(self::DECIDED_ERROR, 409);
         }
 
         $body = json_decode($request->getBody(), true) ?? [];
@@ -306,22 +322,91 @@ class SchedulingPollApiController extends ApiController
         $appt->Organisations()->addMany($orgIDs);
         $appt->InvitedMembers()->addMany($poll->InvitedMembers()->column('ID'));
 
-        $this->deletePollCascade($poll);
+        $poll->Status             = 'Decided';
+        $poll->DecidedAt          = date('Y-m-d H:i:s');
+        $poll->DecidedByID        = $member->ID;
+        $poll->FinalAppointmentID = $appt->ID;
+        $poll->FinalOptionID      = $option->ID;
+        $poll->write();
 
         return $this->successResponse(['ID' => $appt->ID], 'Termin aus Terminfindung erstellt');
     }
 
     /**
-     * Löscht eine Terminfindung inkl. aller Optionen, Teilnahmen und Relationen.
+     * POST /api/v1/scheduling-poll/reopen/$AppointmentID — verwandelt einen aus einer
+     * Terminfindung festgelegten Termin zurück: der Termin wird gelöscht (samt Zu-
+     * und Absagen), die Terminfindung mit allen Stimmen ist wieder offen. Recht
+     * CALENDAR_FINALIZE_POLLS. Nicht möglich, sobald am Termin Inhalte hängen, die
+     * sonst verloren gingen (Mahlzeiten, Tagesordnung, Protokoll) — 409.
      */
-    private function deletePollCascade(SchedulingPoll $poll): void
+    public function reopen(HTTPRequest $request): HTTPResponse
     {
-        foreach ($poll->Options() as $option) {
-            $option->OptionParticipations()->removeAll();
-            $option->delete();
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
         }
-        $poll->Organisations()->removeAll();
-        $poll->InvitedMembers()->removeAll();
-        $poll->delete();
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $appt = Appointment::get()->byID((int) $request->param('ID'));
+        $poll = $appt
+            ? SchedulingPoll::get()->filter(['Status' => 'Decided', 'FinalAppointmentID' => $appt->ID])->first()
+            : null;
+        if (!$appt || !$poll) {
+            return $this->errorResponse('Dieser Termin stammt nicht aus einer Terminfindung', 404);
+        }
+
+        $orgIDs = $poll->Organisations()->column('ID');
+        if (!$this->hasPermissionInAnyOrg($member, $orgIDs, OrgPermissions::CALENDAR_FINALIZE_POLLS)) {
+            return $this->errorResponse('Keine Berechtigung, den Termin zurückzuverwandeln', 403);
+        }
+
+        $blockers = $this->reopenBlockers($appt);
+        if ($blockers) {
+            return $this->errorResponse(
+                'Der Termin hat schon ' . implode(', ', $blockers) . '. Entferne das zuerst, dann lässt er sich zurückverwandeln.',
+                409
+            );
+        }
+
+        // Erst die Verknüpfung lösen, sonst räumt Appointment::onAfterDelete die Terminfindung mit ab
+        $poll->Status             = 'Open';
+        $poll->DecidedAt          = null;
+        $poll->DecidedByID        = 0;
+        $poll->FinalAppointmentID = 0;
+        $poll->FinalOptionID      = 0;
+        $poll->write();
+
+        foreach ($appt->Participations() as $participation) {
+            $participation->delete();
+        }
+        $appt->Organisations()->removeAll();
+        $appt->InvitedMembers()->removeAll();
+        $appt->delete();
+
+        return $this->successResponse(['PollID' => $poll->ID], 'Termin in Terminfindung zurückverwandelt');
+    }
+
+    /**
+     * Inhalte am Termin, die beim Zurückverwandeln verloren gingen
+     *
+     * @return string[] z.B. ["2 Mahlzeiten", "ein Protokoll"]
+     */
+    private function reopenBlockers(Appointment $appt): array
+    {
+        $blockers = [];
+        $meals = $appt->Meals()->count();
+        if ($meals) {
+            $blockers[] = $meals === 1 ? 'eine Mahlzeit' : "$meals Mahlzeiten";
+        }
+        $points = $appt->AgendaPoints()->count();
+        if ($points) {
+            $blockers[] = $points === 1 ? 'einen Tagesordnungspunkt' : "$points Tagesordnungspunkte";
+        }
+        if (TextPage::get()->filter(['AppointmentID' => $appt->ID, 'DeletedAt' => null])->exists()) {
+            $blockers[] = 'ein Protokoll';
+        }
+        return $blockers;
     }
 }

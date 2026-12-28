@@ -1,36 +1,9 @@
 <template>
+    <!-- Links Benachrichtigungen, Mitte Titel (mit Info-Button dahinter), rechts Profilmenü -->
     <div ref="headerEl" class="AppHeader">
-        <div class="AppHeader_backbutton">
-            <button v-if="$route.name !== 'Dashboard'" type="button" class="back_link" aria-label="Zurück" @click="goBack">
-                <span class="nav_icon nav_icon--back">
-                    <span class="icon-mask" :style="backIconStyle" aria-hidden="true"></span>
-                </span>
-            </button>
-        </div>
-        <div class="AppHeader_content">
-            <!-- tabindex="-1": bekommt nach einem Seitenwechsel den Fokus (App.vue), damit Screenreader die neue Seite ansagen -->
-            <h1 ref="titleEl" class="AppHeader_title" tabindex="-1">{{ title }}</h1>
-            <slot></slot>
-        </div>
-        <div class="AppHeader_actions">
-            <div v-if="description" class="AppHeader_info">
-                <button
-                    type="button"
-                    class="action_icon action_icon--info"
-                    aria-label="Info zu dieser Seite"
-                    :aria-expanded="infoVisible"
-                    aria-controls="AppHeader_info_popup"
-                    @click.stop="toggleInfo"
-                >
-                    <span class="icon-mask" :style="infoIconStyle" aria-hidden="true"></span>
-                </button>
-                <Transition name="info-popup">
-                    <div v-if="infoVisible" id="AppHeader_info_popup" class="AppHeader_info_popup" role="status" @click.stop>
-                        <p>{{ description }}</p>
-                    </div>
-                </Transition>
-            </div>
+        <div class="AppHeader_start">
             <button
+                v-if="authStore.isAuthenticated"
                 type="button"
                 class="action_icon action_icon--notifications"
                 :aria-label="notificationsLabel"
@@ -43,6 +16,34 @@
                 </span>
             </button>
         </div>
+        <div class="AppHeader_content">
+            <div class="AppHeader_heading">
+                <!-- tabindex="-1": bekommt nach einem Seitenwechsel den Fokus (App.vue), damit Screenreader die neue Seite ansagen -->
+                <h1 ref="titleEl" class="AppHeader_title" tabindex="-1">{{ title }}</h1>
+                <div v-if="description" class="AppHeader_info">
+                    <button
+                        type="button"
+                        class="action_icon action_icon--info"
+                        aria-label="Info zu dieser Seite"
+                        :aria-expanded="infoVisible"
+                        aria-controls="AppHeader_info_popup"
+                        @click.stop="toggleInfo"
+                    >
+                        <span class="icon-mask" :style="infoIconStyle" aria-hidden="true"></span>
+                    </button>
+                </div>
+            </div>
+            <slot></slot>
+        </div>
+        <div class="AppHeader_end">
+            <AppProfileMenu v-if="authStore.isAuthenticated" />
+        </div>
+
+        <Transition name="info-popup">
+            <div v-if="infoVisible && description" id="AppHeader_info_popup" class="AppHeader_info_popup" role="status" @click.stop>
+                <p>{{ description }}</p>
+            </div>
+        </Transition>
     </div>
 
     <Transition name="notifications-backdrop">
@@ -53,14 +54,13 @@
 
 <script setup>
     import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
-    import { useRouter } from 'vue-router'
+    import { useAuthStore } from '@stores/auth'
     import { useNotificationsStore } from '../../stores/notifications'
     import AppNotifications from './AppNotifications.vue'
-    import actionBack from '../../../../icons/actions/action_back.svg'
+    import AppProfileMenu from './AppProfileMenu.vue'
     import actionInfo from '../../../../icons/actions/action_help.svg'
     import actionNotification from '../../../../icons/actions/action_notifications.svg'
 
-    const backIconStyle = { maskImage: `url("${actionBack}")`, WebkitMaskImage: `url("${actionBack}")` }
     const infoIconStyle = { maskImage: `url("${actionInfo}")`, WebkitMaskImage: `url("${actionInfo}")` }
     const notificationIconStyle = { maskImage: `url("${actionNotification}")`, WebkitMaskImage: `url("${actionNotification}")` }
 
@@ -75,16 +75,8 @@
         }
     })
 
-    const router = useRouter()
+    const authStore = useAuthStore()
     const notificationsStore = useNotificationsStore()
-
-    function goBack() {
-        if (window.history.length > 1) {
-            router.back()
-        } else {
-            router.push({ name: 'Dashboard' })
-        }
-    }
 
     const infoVisible = ref(false)
     const notificationsOpen = ref(false)

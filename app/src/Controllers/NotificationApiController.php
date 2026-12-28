@@ -117,9 +117,6 @@ class NotificationApiController extends ApiController
         if (isset($data['meals'])) {
             $member->NotifyMeals   = (bool)$data['meals'];
         }
-        if (isset($data['maps'])) {
-            $member->NotifyMaps    = (bool)$data['maps'];
-        }
 
         $member->write();
         return $this->jsonResponse(['success' => true]);
@@ -140,7 +137,6 @@ class NotificationApiController extends ApiController
             'events'  => (bool)$member->NotifyEvents,
             'announcements' => (bool)$member->NotifyAnnouncements,
             'meals'   => (bool)$member->NotifyMeals,
-            'maps'    => (bool)$member->NotifyMaps,
         ]);
     }
 

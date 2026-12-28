@@ -1,6 +1,6 @@
 import { orgHue } from '@utils/orgColor'
 
-// Ausgeliehene Objekte eines Events auf dem Lageplan (MapDetail, MapEventItems,
+// Ausgeliehene Objekte eines Events auf dem Board (BoardEventItem, Ebenen-Panel,
 // OrgEventInventory): gleich heißende Objekte bekommen dieselbe Farbe, damit man
 // z.B. alle "LED-Scheinwerfer" auf einen Blick erkennt.
 

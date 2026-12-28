@@ -1,5 +1,5 @@
 <template>
-  <div class="organization-card" :class="{ 'organization-card--clickable': org.Username }" @click="navigateToDetail">
+  <div class="organization-card" :class="{ 'organization-card--clickable': detailPath }" @click="navigateToDetail">
     <div class="organization-card_cover">
       <img
         v-if="org.CoverURL"
@@ -23,7 +23,7 @@
       <div class="organization-card_meta">
         <!-- Der Titel ist der eigentliche Link (die Karte enthält eigene Buttons, kann also selbst keiner sein) -->
         <h3 class="hl3 organization-card_title">
-          <router-link v-if="org.Username" :to="`/organizations/${org.Username}`" class="organization-card_link" @click.stop>{{ org.Title }}</router-link>
+          <router-link v-if="detailPath" :to="detailPath" class="organization-card_link" @click.stop>{{ org.Title }}</router-link>
           <template v-else>{{ org.Title }}</template>
         </h3>
         <span class="organization-card_count">{{ org.MemberCount }} {{ org.MemberCount === 1 ? 'Mitglied' : 'Mitglieder' }}</span>
@@ -66,6 +66,7 @@
 </template>
 
 <script setup>
+import { orgPath } from '@utils/orgLinks'
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import AppButton from '@components/ui/AppButton.vue'
@@ -82,10 +83,10 @@ const emit = defineEmits(['joined', 'manage-applicants'])
 const joining = ref(false)
 const router = useRouter()
 
+const detailPath = computed(() => orgPath(props.org))
+
 function navigateToDetail() {
-  if (props.org.Username) {
-    router.push(`/organizations/${props.org.Username}`)
-  }
+  if (detailPath.value) router.push(detailPath.value)
 }
 
 const joinModeLabel = computed(() => {

@@ -10,6 +10,7 @@ use App\Teams\Organization;
 use App\Teams\OrganizationMembership;
 use App\Teams\OrgPermissions;
 use SilverStripe\Assets\Image;
+use SilverStripe\Versioned\Versioned;
 use SilverStripe\Assets\Upload;
 use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Control\HTTPResponse;
@@ -23,6 +24,9 @@ class OrganizationsApiController extends ApiController
 {
     private static $url_segment = 'api/v1/organizations';
 
+    /** Maximale Länge der Bio (Organization.Description) */
+    public const BIO_MAX_LENGTH = 1000;
+
     private static $allowed_actions = [
         'index',
         'detail',
@@ -32,6 +36,8 @@ class OrganizationsApiController extends ApiController
         'accept',
         'reject',
         'uploadLogo',
+        'uploadCover',
+        'settings',
         'pendingCount',
         'invite',
         'cancelInvitation',
@@ -116,12 +122,16 @@ class OrganizationsApiController extends ApiController
             return $this->errorResponse('Unauthorized', 401);
         }
 
-        $username = $request->getVar('username');
-        if (!$username) {
+        // Benutzername oder — für Organisationen ohne Benutzernamen — die ID
+        $username = trim((string) $request->getVar('username'));
+        if ($username === '') {
             return $this->errorResponse('Benutzername erforderlich', 400);
         }
 
         $org = Organization::get()->filter('Username', $username)->first();
+        if (!$org && ctype_digit($username)) {
+            $org = Organization::get()->byID((int) $username);
+        }
         if (!$org || $org->JoinMode === 'hidden') {
             return $this->errorResponse('Organisation nicht gefunden', 404);
         }
@@ -1006,27 +1016,181 @@ class OrganizationsApiController extends ApiController
         return $this->jsonResponse(['applicants' => $data]);
     }
 
-    public function uploadLogo(HTTPRequest $request): HTTPResponse
+    /**
+     * GET/PUT /api/v1/organizations/settings/$ID — Organisationseinstellungen
+     * (Recht ORG_MANAGE_SETTINGS): Benutzername, Bio und welche Totems die Organisation nutzt.
+     * PUT { Username?: string, Description?: string, Totems?: { key: bool } };
+     * Geld gibt es nur je Rolle, nicht hier.
+     */
+    public function settings(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
         if (!$member) {
             return $this->errorResponse('Unauthorized', 401);
         }
 
-        if ($request->httpMethod() !== 'POST') {
-            return $this->errorResponse('Method not allowed', 405);
-        }
-
-        $orgID = (int) $request->param('ID');
-        $org   = Organization::get()->byID($orgID);
-        if (!$org) {
+        $org = Organization::get()->byID((int) $request->param('ID'));
+        if (!$org || !$org->exists()) {
             return $this->errorResponse('Organisation nicht gefunden', 404);
         }
-
         if (!$member->hasOrgPermission($org, OrgPermissions::ORG_MANAGE_SETTINGS)) {
             return $this->errorResponse('Keine Berechtigung', 403);
         }
 
+        $fields = Organization::config()->get('totem_fields');
+
+        if ($request->httpMethod() === 'PUT') {
+            $body = $this->getJsonBody();
+            if (array_key_exists('Description', $body)) {
+                $bio = trim((string) $body['Description']);
+                if (mb_strlen($bio) > self::BIO_MAX_LENGTH) {
+                    return $this->errorResponse('Die Bio darf höchstens ' . self::BIO_MAX_LENGTH . ' Zeichen lang sein.', 400);
+                }
+                $org->Description = $bio;
+            }
+            if (array_key_exists('Username', $body)) {
+                $username = strtolower(ltrim(trim((string) $body['Username']), '@'));
+                $org->Username = $username !== '' ? $username : null;
+            }
+            foreach ((array) ($body['Totems'] ?? []) as $key => $on) {
+                if (isset($fields[$key], OrgPermissions::TOTEMS[$key])) {
+                    $org->{$fields[$key]} = (bool) $on;
+                }
+            }
+            $result = $org->validate();
+            if (!$result->isValid()) {
+                $messages = array_map(fn ($e) => $e['message'], $result->getMessages());
+                return $this->errorResponse(implode(' ', $messages), 400);
+            }
+            $org->write();
+        } elseif ($request->httpMethod() !== 'GET') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $enabled = $org->getEnabledTotems();
+        $totems = [];
+        foreach (OrgPermissions::TOTEMS as $key => [$label, $description]) {
+            if (isset($fields[$key])) {
+                $totems[] = ['key' => $key, 'label' => $label, 'description' => $description, 'enabled' => !empty($enabled[$key])];
+            }
+        }
+
+        return $this->jsonResponse([
+            'success'     => true,
+            'totems'      => $totems,
+            'Username'    => $org->Username ?: null,
+            'Description' => (string) $org->Description,
+            'LogoURL'     => $org->RenderLogo(180),
+            'CoverURL'    => $org->CoverImage()->exists() ? $org->CoverImage()->ScaleWidth(1200)->getURL() : null,
+        ]);
+    }
+
+    public function uploadLogo(HTTPRequest $request): HTTPResponse
+    {
+        $org = $this->orgForSettings($request, $error);
+        if (!$org) {
+            return $error;
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $error = $this->storeOrgImage($org, 'Logo', 'OrganizationIcon.jpg');
+        if ($error) {
+            return $error;
+        }
+
+        return $this->successResponse([
+            'LogoURL' => $org->RenderLogo(200),
+        ], 'Logo gespeichert');
+    }
+
+    /**
+     * POST /api/v1/organizations/uploadCover/$ID (Feld "image", JPEG ≤ 2 MB, im
+     * Frontend auf 4:1 zugeschnitten) setzt das Coverbild, DELETE entfernt es.
+     * Recht ORG_MANAGE_SETTINGS. Wie das Logo eine einzelne Profilgrafik, die beim
+     * Ersetzen gelöscht wird — daher lokal und nicht im Bunny-Speicher der Organisation.
+     */
+    public function uploadCover(HTTPRequest $request): HTTPResponse
+    {
+        $org = $this->orgForSettings($request, $error);
+        if (!$org) {
+            return $error;
+        }
+
+        if ($request->httpMethod() === 'DELETE') {
+            $this->deleteOrgImage($org, 'CoverImage');
+            $org->CoverImageID = 0;
+            $org->write();
+            return $this->successResponse(['CoverURL' => null], 'Coverbild entfernt');
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+
+        $error = $this->storeOrgImage($org, 'CoverImage', 'OrganizationCover.jpg');
+        if ($error) {
+            return $error;
+        }
+
+        return $this->successResponse([
+            'CoverURL' => $org->CoverImage()->ScaleWidth(1200)->getURL(),
+        ], 'Coverbild gespeichert');
+    }
+
+    /**
+     * Organisation aus $ID, sofern die Person ORG_MANAGE_SETTINGS hat; sonst null
+     * und die passende Fehlerantwort in $error.
+     */
+    private function orgForSettings(HTTPRequest $request, ?HTTPResponse &$error): ?Organization
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            $error = $this->errorResponse('Unauthorized', 401);
+            return null;
+        }
+
+        $org = Organization::get()->byID((int) $request->param('ID'));
+        if (!$org) {
+            $error = $this->errorResponse('Organisation nicht gefunden', 404);
+            return null;
+        }
+
+        if (!$member->hasOrgPermission($org, OrgPermissions::ORG_MANAGE_SETTINGS)) {
+            $error = $this->errorResponse('Keine Berechtigung', 403);
+            return null;
+        }
+
+        return $org;
+    }
+
+    /**
+     * Löscht das Bild der has_one-Relation $relation (Logo, CoverImage) samt Datei.
+     * Dateien sind versioniert: delete() entfernt nur die aktuelle Stufe und ließ
+     * den Entwurf liegen, doArchive() entfernt Entwurf und Live.
+     */
+    private function deleteOrgImage(Organization $org, string $relation): void
+    {
+        $image = $org->$relation();
+        if (!$image || !$image->exists()) {
+            return;
+        }
+        $image->deleteFile();
+        if ($image->hasExtension(Versioned::class)) {
+            $image->doArchive();
+        } else {
+            $image->delete();
+        }
+    }
+
+    /**
+     * Speichert das hochgeladene Bild (Feld "image") als $relation der Organisation
+     * und löscht das vorherige. Der Cropper im Frontend liefert das Ergebnis immer
+     * als JPEG (zugeschnitten per Canvas), daher wird bewusst nur JPEG akzeptiert.
+     * Liefert eine Fehlerantwort oder null bei Erfolg.
+     */
+    private function storeOrgImage(Organization $org, string $relation, string $fileName): ?HTTPResponse
+    {
         $file = $_FILES['image'] ?? null;
         if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
             return $this->errorResponse('Keine Datei hochgeladen');
@@ -1036,20 +1200,12 @@ class OrganizationsApiController extends ApiController
             return $this->errorResponse('Die Datei darf maximal 2 MB groß sein');
         }
 
-        // Der Cropper im Frontend liefert das Ergebnis immer als JPEG (die Beschneidung
-        // auf 180×180 passiert bereits client-seitig per Canvas), daher wird hier bewusst
-        // nur JPEG akzeptiert statt beliebiger Bildformate.
         $mime = mime_content_type($file['tmp_name']);
         if ($mime !== 'image/jpeg') {
             return $this->errorResponse('Nur JPEG wird akzeptiert');
         }
 
-        // Delete old logo before saving new one
-        if ($org->LogoID && $org->Logo()->exists()) {
-            $oldImage = $org->Logo();
-            $oldImage->deleteFile();
-            $oldImage->delete();
-        }
+        $this->deleteOrgImage($org, $relation);
 
         $folder = 'OrganizationImages/' . ($org->Username ?: $org->ID);
 
@@ -1059,7 +1215,7 @@ class OrganizationsApiController extends ApiController
         $upload->getValidator()->setAllowedMaxFileSize(2 * 1024 * 1024);
 
         $result = $upload->loadIntoFile([
-            'name'     => 'OrganizationIcon.jpg',
+            'name'     => $fileName,
             'type'     => $mime,
             'tmp_name' => $file['tmp_name'],
             'error'    => UPLOAD_ERR_OK,
@@ -1076,12 +1232,10 @@ class OrganizationsApiController extends ApiController
         $image->write();
         $image->publishSingle();
 
-        $org->LogoID = $image->ID;
+        $org->{$relation . 'ID'} = $image->ID;
         $org->write();
 
-        return $this->successResponse([
-            'LogoURL' => $org->RenderLogo(200),
-        ], 'Logo gespeichert');
+        return null;
     }
 
     public function accept(HTTPRequest $request): HTTPResponse

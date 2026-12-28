@@ -9,6 +9,10 @@ import { toast } from '@utils/toast'
  * siehe App\Controllers\Api\TextApiController. Nichts davon wird gecacht: Seiten
  * ändern sich oft und mehrere Leute arbeiten gleichzeitig daran.
  */
+/** ID des virtuellen Notizbuchs "Legacy" (ältere Seiten ohne Notizbuch) */
+export const LEGACY_ID = -1
+export const LEGACY_NODE = Object.freeze({ ID: LEGACY_ID, Title: 'Legacy', Type: 'notebook', Icon: 'archive', ParentID: 0, Virtual: true })
+
 export const useTextStore = defineStore('text', () => {
   const organizations = ref([])
   const organizationId = ref(null)
@@ -23,15 +27,20 @@ export const useTextStore = defineStore('text', () => {
   const byId = computed(() => new Map(pages.value.map(p => [p.ID, p])))
 
   function childrenOf(parentId) {
+    // "Legacy" ist kein echtes Notizbuch: darunter stehen die älteren Seiten auf oberster Ebene
+    if (parentId === LEGACY_ID) return childrenOf(0).filter(p => p.Type !== 'notebook')
     return pages.value
       .filter(p => (p.ParentID || 0) === (parentId || 0))
       .sort((a, b) => a.SortOrder - b.SortOrder || a.ID - b.ID)
   }
 
   const rootPages = computed(() => childrenOf(0))
-  // Notizbücher stehen in einem eigenen Abschnitt, die übrigen Seiten der obersten Ebene darunter
+  // Auf oberster Ebene stehen nur Notizbücher; ältere Seiten ohne Notizbuch
+  // zeigt der Baum unter dem virtuellen Notizbuch "Legacy" (LEGACY_NODE)
   const notebooks = computed(() => rootPages.value.filter(p => p.Type === 'notebook'))
   const plainRootPages = computed(() => rootPages.value.filter(p => p.Type !== 'notebook'))
+  /** Wurzeln des Seitenbaums: Legacy (falls nötig) über allen Notizbüchern */
+  const treeRoots = computed(() => (plainRootPages.value.length ? [LEGACY_NODE, ...notebooks.value] : notebooks.value))
   const favoritePages = computed(() => favorites.value.map(id => byId.value.get(id)).filter(Boolean))
 
   function descendantIds(id) {
@@ -89,7 +98,8 @@ export const useTextStore = defineStore('text', () => {
     currentPage.value = response.page
     // Baum neu laden bei anderer Organisation — oder wenn die Seite (bzw. ihre
     // Eltern) noch fehlen, z.B. ein Protokoll, das gerade im Kalender angelegt wurde
-    const missing = [response.page.ID, ...(response.page.Breadcrumbs || []).map(c => c.ID)].some(id => !byId.value.has(id))
+    // (Seiten in geschlossenen Notizbüchern stehen nie im Baum)
+    const missing = !response.page.InArchive && [response.page.ID, ...(response.page.Breadcrumbs || []).map(c => c.ID)].some(id => !byId.value.has(id))
     if (response.page.Organization?.ID !== organizationId.value || missing) {
       await fetchIndex(response.page.Organization.ID)
     }
@@ -177,6 +187,28 @@ export const useTextStore = defineStore('text', () => {
       toast.success('In den Papierkorb verschoben')
     }
     return response
+  }
+
+  // ── Archiv (geschlossene Notizbücher) ───────────────────────────────
+
+  function fetchArchive() {
+    return apiGet(`/text/archive/${organizationId.value}`, false)
+  }
+
+  /** Notizbuch schließen (close = true) oder wieder öffnen */
+  async function setNotebookClosed(id, close) {
+    const response = await apiPost(`/text/${close ? 'close' : 'reopen'}/${id}`, {})
+    if (response.success) {
+      toast.success(close ? 'Notizbuch geschlossen' : 'Notizbuch wieder geöffnet', close ? { text: 'Es steht jetzt im Archiv.' } : {})
+      if (currentPage.value?.ID === id) Object.assign(currentPage.value, response.data.page)
+      await fetchIndex(organizationId.value)
+    }
+    return response
+  }
+
+  /** Seite eines Plans (Map-ID) — für alte Links auf /map, /board, /seating */
+  function pageForMap(mapId) {
+    return apiGet(`/text/pageForMap/${mapId}`, false)
   }
 
   function fetchTrash() {
@@ -367,6 +399,9 @@ export const useTextStore = defineStore('text', () => {
     lockPage,
     unlockPage,
     refreshPageMeta,
+    fetchArchive,
+    setNotebookClosed,
+    pageForMap,
     fetchComments,
     createComment,
     updateComment,
@@ -376,6 +411,7 @@ export const useTextStore = defineStore('text', () => {
     favoritePages,
     notebooks,
     plainRootPages,
+    treeRoots,
     toggleFavorite,
     fetchHome,
     fetchPageEvents,

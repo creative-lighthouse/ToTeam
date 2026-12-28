@@ -20,7 +20,7 @@
       </dl>
 
       <p class="field poll-finalize-modal_hint">
-        Aus der Terminfindung wird ein fester Termin. Die übrigen Optionen und die Terminfindung selbst werden danach gelöscht.
+        Aus der Terminfindung wird ein fester Termin, die Abstimmung endet. Solange am Termin noch nichts geplant ist, lässt er sich über „Zurück in Terminfindung“ wieder öffnen.
       </p>
 
       <div v-if="error" class="app-modal_error">{{ error }}</div>
@@ -38,6 +38,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useEventsStore } from '@stores/events'
+import { confirmDialog } from '@utils/confirm'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 
@@ -47,6 +48,7 @@ const eventsStore = useEventsStore()
 const formId = `poll-finalize-form-${Math.random().toString(36).slice(2)}`
 const modal = ref(null)
 const pollId = ref(null)
+const pollTitle = ref('')
 const options = ref([])
 const selectedId = ref(null)
 const saving = ref(false)
@@ -78,10 +80,11 @@ function optionLabel(option) {
 }
 
 /**
- * @param {{ pollId: number, options: object[] }} poll Optionen chronologisch sortiert
+ * @param {{ pollId: number, title?: string, options: object[] }} poll Optionen chronologisch sortiert
  */
-function open({ pollId: id, options: list }) {
+function open({ pollId: id, title = '', options: list }) {
   pollId.value = id
+  pollTitle.value = title
   options.value = list
   // Vorschlag: meiste Zusagen, dann meiste Vielleicht, dann wenigste Absagen
   const best = [...list].sort((a, b) =>
@@ -100,6 +103,14 @@ function close() {
 
 async function submit() {
   if (!selected.value) return
+  const option = selected.value
+  const when = option.RenderTime ? `${option.RenderDate}, ${option.RenderTime}` : option.RenderDate
+  const confirmed = await confirmDialog({
+    title: 'Termin endgültig festlegen?',
+    text: `${pollTitle.value ? `„${pollTitle.value}“` : 'Der Termin'} wird fest auf ${when} gelegt. Die Abstimmung endet, und alle Eingeladenen sehen danach nur noch diesen Termin.\n\nMit ${count(option, 'Accept')} Zusagen, ${count(option, 'Maybe')}× Vielleicht und ${count(option, 'Decline')} Absagen.`,
+    confirmLabel: 'Ja, festlegen',
+  })
+  if (!confirmed) return
   saving.value = true
   error.value = null
   try {

@@ -79,10 +79,14 @@
     }
 
     // Einheitliche Icon-Größe für alle Icon-Buttons (etwas größer als die
-    // 16px-Icons in Text+Icon-Buttons, siehe base/icon-mask.scss) — bitte nicht
-    // pro Komponente überschreiben.
-    .icon-mask {
+    // 16px-Icons in Text+Icon-Buttons, siehe base/icon-mask.scss) — gilt für
+    // Masken-Icons wie für Inline-SVGs/Lucide-Icons (deren width/height- bzw.
+    // size-Angabe hier bewusst überstimmt wird); bitte nicht pro Komponente
+    // überschreiben.
+    .icon-mask,
+    > svg {
         width: 18px;
         height: 18px;
+        flex-shrink: 0;
     }
 }

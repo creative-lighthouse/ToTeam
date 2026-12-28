@@ -143,7 +143,8 @@ class TextProtocol
         foreach ($appointment->Organisations() as $org) {
             /** @var Organization $org */
             $access = TextAccess::for($member, $org);
-            if ($access && $access->canEdit) {
+            // Protokolle sind Dokumente
+            if ($access && $access->canEditType('document')) {
                 $orgs[] = $access;
             }
         }

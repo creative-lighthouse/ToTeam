@@ -41,6 +41,10 @@
 
 .text-tree-node_row {
     position: relative;
+    // Langes Drücken öffnet das Kontextmenü: keine Link-Vorschau/Textauswahl von iOS
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
     display: flex;
     align-items: center;
     gap: 0.3rem;
@@ -169,5 +173,25 @@
 
     @media (pointer: coarse) {
         opacity: 0.5;
+    }
+}
+
+// Platzhalter: Seitentyp ohne Leserecht, aber mit sichtbaren Unterseiten
+.text-tree-node--hidden > .text-tree-node_row {
+    cursor: default;
+
+    .text-tree-node_icon,
+    .text-tree-node_title {
+        opacity: 0.45;
+        font-style: italic;
+    }
+}
+
+// "Legacy": virtuelles Notizbuch für ältere Seiten ohne Notizbuch
+.text-tree-node--virtual > .text-tree-node_row {
+    .text-tree-node_icon,
+    .text-tree-node_title {
+        opacity: 0.6;
+        font-style: italic;
     }
 }

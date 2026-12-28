@@ -91,12 +91,6 @@ class TicketBookingTest extends SapphireTest
         $conflict = $this->maps($this->admin, 'POST', 'saveseating/' . $planID, ['version' => 0, 'items' => []]);
         $this->assertSame(409, $conflict['_status']);
         $this->assertCount(3, $conflict['items']);
-
-        // In der Übersicht als Sitzplan im Event-Tab, mit Sitzanzahl
-        $overview = $this->maps($this->member, 'GET', '');
-        $entry = array_values(array_filter($overview['eventPlans'], fn ($e) => $e['mapId'] === $planID))[0];
-        $this->assertSame('seating', $entry['type']);
-        $this->assertSame(2, $entry['seatCount']);
     }
 
     public function testSeatingPlanNeedsEventAndRights(): void
@@ -106,7 +100,7 @@ class TicketBookingTest extends SapphireTest
         $noTarget = $this->maps($this->admin, 'POST', 'createseating', ['title' => 'Saal']);
         $this->assertSame(400, $noTarget['_status']);
         $templateDenied = $this->maps($this->member, 'POST', 'createseating', ['title' => 'Saal', 'organizationId' => $this->org->ID]);
-        $this->assertSame(403, $templateDenied['_status'], 'Vorlagen der Organisation brauchen MAPS_MANAGE_MAPS');
+        $this->assertSame(403, $templateDenied['_status'], 'Vorlagen der Organisation brauchen TEXT_SEATING_EDIT');
     }
 
     public function testTemplateCanBeCopiedIntoEvent(): void
@@ -129,9 +123,6 @@ class TicketBookingTest extends SapphireTest
             'walls' => [['id' => 'w1', 'points' => [[0, 0], [100, 0]], 'thickness' => 10]],
         ]);
         $this->assertSame(200, $saved['_status'], $saved['error'] ?? '');
-
-        $overview = $this->maps($this->member, 'GET', '');
-        $this->assertContains($templateID, array_column($overview['maps'], 'id'), 'Vorlage steht unter "Allgemein"');
 
         // Eine Vorlage ist nicht buchbar: Vorstellungen nehmen nur Pläne des Events
         $show = $this->tickets($this->admin, 'POST', 'showStore/' . $this->event->ID, [

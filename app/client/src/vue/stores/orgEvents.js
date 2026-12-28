@@ -167,7 +167,7 @@ export const useOrgEventsStore = defineStore('orgEvents', () => {
   // ── Lagepläne & ausgeliehenes Inventar (MapsApiController) ────────────────
 
   /**
-   * Stand der Event-Seite: { plans, copySources, items, CanManage, CanRequestRental }.
+   * Stand der Event-Seite: { plans, linkSources, items, CanManage, CanRequestRental }.
    * items sind die Objekte aus den Ausleihen des Events, mit Notiz und Platz.
    */
   async function fetchEventPlans(eventId) {
@@ -177,22 +177,40 @@ export const useOrgEventsStore = defineStore('orgEvents', () => {
   }
 
   /**
-   * Eigenen Lageplan des Events anlegen — leer oder als Kopie (data: { Title, SourceMapID? }).
+   * Eigenes, leeres Board des Events anlegen (data: { Title }).
    * Liefert { mapId, ...Stand wie fetchEventPlans }.
    */
   async function createEventPlan(eventId, data) {
     const res = await apiPost(`/maps/eventPlanCreate/${eventId}`, data)
-    if (!res?.success) throw new Error(res?.error || 'Lageplan konnte nicht angelegt werden')
+    if (!res?.success) throw new Error(res?.error || 'Board konnte nicht angelegt werden')
     await clearCacheForEndpoint('/maps')
-    toast.success('Lageplan angelegt', { text: data?.Title || undefined })
+    toast.success('Board angelegt', { text: data?.Title || undefined })
+    return res.data
+  }
+
+  /** Vorhandenes Board der Organisation für das Event mitbenutzen (keine Kopie) */
+  async function linkEventPlan(eventId, mapId) {
+    const res = await apiPost(`/maps/eventPlanLink/${eventId}`, { MapID: mapId })
+    if (!res?.success) throw new Error(res?.error || 'Plan konnte nicht verknüpft werden')
+    await clearCacheForEndpoint('/maps')
+    toast.success('Plan wird jetzt für das Event verwendet')
+    return res.data
+  }
+
+  /** Mitbenutzten Plan vom Event lösen; Event-Ebenen bleiben im Plan, Objekte gelten als nicht platziert */
+  async function unlinkEventPlan(eventId, mapId) {
+    const res = await apiPost(`/maps/eventPlanUnlink/${eventId}`, { MapID: mapId })
+    if (!res?.success) throw new Error(res?.error || 'Plan konnte nicht gelöst werden')
+    await clearCacheForEndpoint('/maps')
+    toast.success('Plan wird nicht mehr für das Event verwendet')
     return res.data
   }
 
   async function deleteEventPlan(mapId) {
     const res = await apiPost(`/maps/deletemap/${mapId}`, {})
-    if (!res?.success) throw new Error(res?.error || 'Lageplan konnte nicht gelöscht werden')
+    if (!res?.success) throw new Error(res?.error || 'Plan konnte nicht gelöscht werden')
     await clearCacheForEndpoint('/maps')
-    toast.success('Lageplan gelöscht')
+    toast.success('Plan gelöscht')
   }
 
   /**
@@ -236,6 +254,8 @@ export const useOrgEventsStore = defineStore('orgEvents', () => {
     fetchEventPlans,
     createEventPlan,
     deleteEventPlan,
+    linkEventPlan,
+    unlinkEventPlan,
     savePlacement,
   }
 })

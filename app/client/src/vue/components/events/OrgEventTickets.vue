@@ -4,7 +4,7 @@
   <div class="org-event-tickets">
     <ul class="org-event-tickets_plans">
       <li v-for="plan in state.plans" :key="plan.ID">
-        <router-link :to="{ name: 'SeatingPlan', params: { id: plan.ID } }" class="org-event-tickets_plan">
+        <router-link :to="plan.PageHash ? `/text/${plan.PageHash}` : { name: 'SeatingPlan', params: { id: plan.ID } }" class="org-event-tickets_plan">
           <SeatingPreview :preview="plan.Preview" class="org-event-tickets_preview" />
           <span class="org-event-tickets_text">
             <span class="org-event-tickets_title">{{ plan.Title }}</span>

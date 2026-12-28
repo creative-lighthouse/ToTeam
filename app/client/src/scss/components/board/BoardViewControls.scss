@@ -83,6 +83,14 @@
         @include hover {
             background: var(--ColorVeryLightGray);
         }
+
+        &.is-active {
+            color: var(--ColorPrimary);
+        }
+
+        &.is-waiting {
+            animation: board-save-pulse 1s ease-in-out infinite;
+        }
     }
 
     svg {

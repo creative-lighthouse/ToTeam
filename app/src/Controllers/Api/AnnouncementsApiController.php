@@ -19,6 +19,7 @@ use SilverStripe\Security\Member;
 class AnnouncementsApiController extends ApiController
 {
     private static $url_segment = 'api/v1/announcements';
+    private static $totem = 'announcements';
 
     private static $allowed_actions = [
         'index',

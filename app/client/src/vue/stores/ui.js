@@ -9,5 +9,12 @@ export const useUiStore = defineStore('ui', () => {
     localStorage.setItem('navStyle', style)
   }
 
-  return { navStyle, setNavStyle }
+  // "Appbar anpassen" von außerhalb der Appbar öffnen (z.B. Einstellungen):
+  // AppMenu beobachtet den Zähler und öffnet sein Modal
+  const appBarCustomizeRequest = ref(0)
+  function requestAppBarCustomize() {
+    appBarCustomizeRequest.value++
+  }
+
+  return { navStyle, setNavStyle, appBarCustomizeRequest, requestAppBarCustomize }
 })

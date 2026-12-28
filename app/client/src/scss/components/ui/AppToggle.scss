@@ -61,4 +61,10 @@
             transform: translateX(20px);
         }
     }
+
+    // Eingeschlossen/nicht änderbar (z. B. Recht, das ein anderes schon enthält)
+    &_input:disabled + &_track {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
 }

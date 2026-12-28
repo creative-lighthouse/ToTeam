@@ -128,7 +128,10 @@ class ScriptMigrationTest extends TextApiTestCase
 
         // Rechte-Code umbenannt
         $legacy = OrgRole::get()->filter(['OrganizationID' => $this->org->ID, 'Title' => 'Skript-Team'])->first();
-        $this->assertEqualsCanonicalizing(['TEXT_EDIT', 'SCRIPT_MANAGE_ROLES'], $legacy->getPermissionCodes());
+        $this->assertEqualsCanonicalizing(
+            ['TEXT_DOCUMENTS_EDIT', 'TEXT_SCRIPTS_EDIT', 'TEXT_SHEETS_EDIT', 'SCRIPT_MANAGE_ROLES'],
+            $legacy->getPermissionCodes()
+        );
 
         // Seite über die API mit Rollen und Besetzung
         $api = $this->apiOk($this->reader, 'GET', 'page?hash=' . $page->Hash)['page'];

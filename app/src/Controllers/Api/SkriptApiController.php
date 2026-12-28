@@ -19,7 +19,7 @@ use SilverStripe\Security\Member;
  * (Text-Seite vom Typ `script`) und die Rollenverteilung pro Event und Tag.
  * Seiten selbst (Inhalt, Titel, Baum) laufen über {@see TextApiController}.
  *
- * Rechte: Rollen anlegen/ändern/löschen und zuteilen mit TEXT_EDIT oder
+ * Rechte: Rollen anlegen/ändern/löschen und zuteilen mit TEXT_SCRIPTS_EDIT oder
  * SCRIPT_MANAGE_ROLES; Skripte mit Events verknüpfen, wer das Event verwalten
  * oder Seiten bearbeiten darf. Alles nur bei aktivem Text-Totem und für
  * Skripte, die man sehen darf ({@see TextAccess}).
@@ -27,6 +27,7 @@ use SilverStripe\Security\Member;
 class SkriptApiController extends ApiController
 {
     private static $url_segment = 'api/v1/skript';
+    private static $totem = 'text';
 
     private static $allowed_actions = [
         'roleStore',
@@ -205,7 +206,7 @@ class SkriptApiController extends ApiController
     /** Skripte verknüpfen/lösen darf, wer das Event verwalten oder Seiten bearbeiten darf */
     private function canManageEventScripts(OrgEvent $event, Member $member): bool
     {
-        return $event->canBeManagedBy($member) || TextAccess::for($member, (int) $event->OrganizationID)->canEdit;
+        return $event->canBeManagedBy($member) || TextAccess::for($member, (int) $event->OrganizationID)->canEditType('script');
     }
 
     /** Aktive Mitglieder der Event-Organisation, die eine Rolle übernehmen können */
@@ -303,7 +304,7 @@ class SkriptApiController extends ApiController
             'assignments'      => $assignments,
             'members'          => $this->eventMembers($event),
             'CanManageScripts' => $this->canManageEventScripts($event, $member),
-            'CanCreateScripts' => $access->canEdit,
+            'CanCreateScripts' => $access->canEditType('script'),
             'CanAssign'        => $access->canManageRoles,
         ];
     }
@@ -409,7 +410,7 @@ class SkriptApiController extends ApiController
                 return $this->errorResponse('Skript nicht gefunden', 404);
             }
         } elseif ($title !== '') {
-            if (!$access->canEdit) {
+            if (!$access->canEditType('script')) {
                 return $this->errorResponse('Keine Berechtigung, Skripte anzulegen', 403);
             }
             $parentID = (int) ($body['ParentID'] ?? 0);

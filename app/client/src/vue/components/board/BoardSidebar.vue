@@ -10,6 +10,33 @@
   -->
   <aside ref="root" class="board-sidebar" aria-label="Elemente">
     <div class="board-sidebar_rail">
+      <!-- Was Linksziehen auf freier Fläche tut: Auswahlkasten oder Ansicht verschieben
+           (Mitteltaste und gedrückte Leertaste verschieben immer) — wie im Sitzplan -->
+      <button
+        type="button"
+        class="board-sidebar_button"
+        :class="{ 'is-active': tool === 'select' }"
+        title="Auswählen (V) — Ziehen auf freier Fläche zieht einen Auswahlkasten"
+        aria-label="Auswählen"
+        :aria-pressed="tool === 'select'"
+        @click="$emit('tool', 'select')"
+      >
+        <MousePointer2Icon :size="20" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        class="board-sidebar_button"
+        :class="{ 'is-active': tool === 'pan' }"
+        title="Ansicht verschieben (H) — sonst mit der Mitteltaste oder gedrückter Leertaste"
+        aria-label="Ansicht verschieben"
+        :aria-pressed="tool === 'pan'"
+        @click="$emit('tool', tool === 'pan' ? 'select' : 'pan')"
+      >
+        <HandIcon :size="20" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+
+      <span class="board-sidebar_divider" aria-hidden="true" />
+
       <button
         v-for="entry in MAIN_ENTRIES"
         :key="entry.key"
@@ -33,6 +60,42 @@
         @click="shapesOpen = !shapesOpen"
       >
         <ShapesIcon :size="20" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+
+      <span class="board-sidebar_divider" aria-hidden="true" />
+
+      <!-- Plan-Elemente: Marker wie die anderen ziehen/klicken; Räume werden gezeichnet -->
+      <button
+        type="button"
+        class="board-sidebar_button"
+        title="Marker — ziehen oder klicken"
+        aria-label="Marker"
+        @pointerdown="startDrag($event, 'marker')"
+      >
+        <MapPinIcon :size="20" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        class="board-sidebar_button"
+        :class="{ 'is-active': tool === 'area' }"
+        title="Raum zeichnen (R) — Eckpunkte nacheinander klicken, auf den ersten Punkt oder Enter schließt ab"
+        aria-label="Raum zeichnen"
+        :aria-pressed="tool === 'area'"
+        @click="$emit('tool', tool === 'area' ? 'select' : 'area')"
+      >
+        <PentagonIcon :size="20" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+      <button
+        v-if="canGeo"
+        type="button"
+        class="board-sidebar_button"
+        :class="{ 'is-active': tool === 'geo' }"
+        title="Verorten (G) — Punkte im Plan und auf der Karte zuordnen, damit Umgebungskarte und Standort passen"
+        aria-label="Verorten"
+        :aria-pressed="tool === 'geo'"
+        @click="$emit('tool', tool === 'geo' ? 'select' : 'geo')"
+      >
+        <EarthIcon :size="20" :stroke-width="1.75" aria-hidden="true" />
       </button>
 
       <span class="board-sidebar_divider" aria-hidden="true" />
@@ -86,7 +149,7 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
-import { ImageIcon, ShapesIcon, StickyNoteIcon, TypeIcon } from '@lucide/vue'
+import { EarthIcon, HandIcon, ImageIcon, MapPinIcon, MousePointer2Icon, PentagonIcon, ShapesIcon, StickyNoteIcon, TypeIcon } from '@lucide/vue'
 import BoardShapeIcon from '@components/board/BoardShapeIcon.vue'
 import { BOARD_ITEM_TYPES } from '@utils/boardItems'
 
@@ -98,7 +161,13 @@ const MAIN_ENTRIES = BOARD_ITEM_TYPES
   .map(type => ({ key: type.key, label: type.label, icon: ICONS[type.key] }))
 const SHAPE_TYPES = BOARD_ITEM_TYPES.filter(type => type.group === 'shape')
 
-const emit = defineEmits(['create', 'image'])
+defineProps({
+  // 'select' | 'pan' (Board.vue)
+  tool: { type: String, default: 'select' },
+  // Verorten nur mit Rechten am Plan selbst (nicht als Event-Verwalter)
+  canGeo: { type: Boolean, default: true },
+})
+const emit = defineEmits(['create', 'image', 'tool'])
 
 const root = ref(null)
 const shapesOpen = ref(false)

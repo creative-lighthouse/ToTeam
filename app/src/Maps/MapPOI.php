@@ -2,14 +2,14 @@
 
 namespace App\Maps;
 
-use App\Maps\MapLayer;
 use App\Rooms\Room;
 use SilverStripe\ORM\DataObject;
 use SilverStripe\ORM\DB;
-use SilverStripe\Security\Permission;
 
 /**
- * Class \App\Maps\MapPOI
+ * Index einer Raum-Fläche auf einem Board (Board + BoardItemID), damit Fotos sie markieren
+ * können ({@see syncBoardAreas()}). Zeilen mit Parent sind Altdaten alter Lagepläne, die
+ * {@see SitePlanBoardMigration} liest (und danach löscht bzw. als Index umhängt).
  *
  * @property ?string $Title
  * @property ?string $MarkerText
@@ -37,15 +37,24 @@ class MapPOI extends DataObject
         "Active" => "Boolean",
         "Coordinates" => "Varchar(100)",
         "Type" => "Enum('marker,room,area', 'marker')",
-        // Nur bei Type "area" (Raum als Fläche auf einem Event-Lageplan): die Eckpunkte als
-        // JSON-Liste [[lat, lng], …] im Koordinatensystem des Plans; Coordinates ist dann der
-        // Mittelpunkt (für die Beschriftung)
+        // Altdaten: Eckpunkte einer Fläche auf einem alten Lageplan ([[lat, lng], …])
         "Shape" => "Text",
+        // Index einer Raum-Fläche auf einem Board (Element `area` in Map.BoardContent):
+        // die ID des Elements. Die Fläche selbst lebt im JSON; diese Zeile gibt es nur,
+        // damit Fotos sie markieren können (Photo.MapAreas) — {@see syncBoardAreas()}
+        "BoardItemID" => "Varchar(80)",
     ];
 
     private static $has_one = [
+        // Altdaten: Ebene eines alten Lageplans (Marker und Flächen vor SitePlanBoardMigration)
         "Parent" => MapLayer::class,
         "Room" => Room::class,
+        // Gesetzt bei Flächen-Index-Zeilen eines Boards (statt Parent)
+        "Board" => Map::class,
+    ];
+
+    private static $indexes = [
+        'BoardItem' => ['type' => 'index', 'columns' => ['BoardID', 'BoardItemID']],
     ];
 
     private static $field_labels = [
@@ -77,9 +86,6 @@ class MapPOI extends DataObject
         return $fields;
     }
 
-    /** Höchstens so viele Eckpunkte pro Fläche */
-    public const MAX_SHAPE_POINTS = 200;
-
     /** @return array<array{0: float, 1: float}> Eckpunkte einer Fläche (leer bei anderen Typen) */
     public function getShapePoints(): array
     {
@@ -94,47 +100,40 @@ class MapPOI extends DataObject
     }
 
     /**
-     * Eckpunkte setzen und den Mittelpunkt (Coordinates) daraus berechnen.
-     * @param array<array{0: float, 1: float}> $points
+     * Index der Raum-Flächen eines Boards nachziehen: je Element `area` eine Zeile
+     * (Titel = erste Textzeile, Coordinates = Mittelpunkt in Board-Pixeln "x,y"),
+     * verschwundene Flächen verlieren ihre Zeile samt Foto-Markierungen.
+     *
+     * @param array<int, array<string, mixed>> $items gesäuberte Board-Elemente
      */
-    public function setShapePoints(array $points): void
+    public static function syncBoardAreas(Map $board, array $items): void
     {
-        $points = array_map(fn (array $p) => [round((float) $p[0], 8), round((float) $p[1], 8)], array_values($points));
-        $this->Shape = json_encode($points);
-        $center = self::centroid($points);
-        $this->Coordinates = $center ? $center[0] . ',' . $center[1] : null;
-    }
+        $existing = [];
+        foreach (self::get()->filter('BoardID', $board->ID) as $row) {
+            $existing[(string) $row->BoardItemID] = $row;
+        }
 
-    /**
-     * Schwerpunkt eines Vielecks (für die Beschriftung). Bei entarteten Flächen der
-     * Mittelwert der Punkte.
-     * @param array<array{0: float, 1: float}> $points
-     * @return array{0: float, 1: float}|null
-     */
-    public static function centroid(array $points): ?array
-    {
-        $n = count($points);
-        if (!$n) {
-            return null;
+        foreach ($items as $item) {
+            if (($item['type'] ?? '') !== 'area') {
+                continue;
+            }
+            $id = (string) $item['id'];
+            $title = trim(strtok((string) ($item['text'] ?? ''), "\n") ?: '');
+            $row = $existing[$id] ?? self::create(['BoardID' => $board->ID, 'BoardItemID' => $id, 'Type' => 'area']);
+            unset($existing[$id]);
+            $centerX = round((float) $item['x'] + (float) $item['width'] / 2, 1);
+            $centerY = round((float) $item['y'] + (float) $item['height'] / 2, 1);
+            $row->Title = mb_substr($title !== '' ? $title : 'Raum', 0, 255);
+            $row->Description = (string) ($item['description'] ?? '');
+            $row->Coordinates = $centerX . ',' . $centerY;
+            if ($row->isChanged()) {
+                $row->write();
+            }
         }
-        $area = 0.0;
-        $cx = 0.0;
-        $cy = 0.0;
-        for ($i = 0; $i < $n; $i++) {
-            [$y1, $x1] = $points[$i];
-            [$y2, $x2] = $points[($i + 1) % $n];
-            $cross = $x1 * $y2 - $x2 * $y1;
-            $area += $cross;
-            $cx += ($x1 + $x2) * $cross;
-            $cy += ($y1 + $y2) * $cross;
+
+        foreach ($existing as $row) {
+            $row->delete();
         }
-        if (abs($area) < 1e-14) {
-            return [
-                round(array_sum(array_column($points, 0)) / $n, 8),
-                round(array_sum(array_column($points, 1)) / $n, 8),
-            ];
-        }
-        return [round($cy / (3 * $area), 8), round($cx / (3 * $area), 8)];
     }
 
     /** Gelöschter Raum: Fotos verlieren die Markierung (sonst zeigten sie einen Raum, den es nicht mehr gibt) */
@@ -144,52 +143,5 @@ class MapPOI extends DataObject
         if ($this->Type === 'area' && $this->ID) {
             DB::prepared_query('DELETE FROM "Photo_MapAreas" WHERE "MapPOIID" = ?', [$this->ID]);
         }
-    }
-
-    public function getDetailInfo()
-    {
-        return $this->Description;
-    }
-
-    public function getMarkerText()
-    {
-        $markerText = $this->getField('MarkerText');
-        if(!empty($markerText)) {
-            return $markerText;
-        }
-
-        if ($this->Type === 'room') {
-            $room = $this->Room();
-            if ($room && $room->exists() && $room->Title) {
-                return mb_strtoupper(mb_substr($room->Title, 0, 1));
-            }
-        }
-
-        return "42";
-    }
-
-    public function getMarkerColor()
-    {
-        return $this->Parent()->LayerColor;
-    }
-
-    public function canCreate($member = null, $context = [])
-    {
-        return Permission::checkMember($member, 'CREATE_MAPLAYERS');
-    }
-
-    public function canEdit($member = null, $context = [])
-    {
-        return Permission::checkMember($member, 'EDIT_MAPLAYERS');
-    }
-
-    public function canView($member = null, $context = [])
-    {
-        return Permission::checkMember($member, 'VIEW_MAPS');
-    }
-
-    public function canDelete($member = null, $context = [])
-    {
-        return Permission::checkMember($member, 'DELETE_MAPLAYERS');
     }
 }

@@ -1,0 +1,61 @@
+@use "../../base/variables" as *;
+
+// Ausgeliehenes Objekt auf dem Board: Spitze der Nadel = Position (left/top),
+// gegenskaliert um die Spitze — wie die Marker in BoardItem.scss
+.board-event-item {
+    position: absolute;
+    z-index: 2;
+    width: 32px;
+    height: 42px;
+    margin: -42px 0 0 -16px;
+    transform-origin: 16px 42px;
+    user-select: none;
+    touch-action: none;
+    cursor: pointer;
+
+    &.is-editable {
+        cursor: grab;
+    }
+}
+
+.board-event-item_pin {
+    display: block;
+    width: 32px;
+    height: 42px;
+    overflow: visible;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+
+    path {
+        stroke: var(--ColorWhite);
+        stroke-width: 2;
+    }
+}
+
+.board-event-item_text {
+    position: absolute;
+    top: 6px;
+    left: 0;
+    width: 32px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    pointer-events: none;
+}
+
+.board-event-item_title {
+    position: absolute;
+    top: 6px;
+    left: 34px;
+    max-width: 180px;
+    padding: 1px 6px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--ColorWhite);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    color: var(--ColorBlack);
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}

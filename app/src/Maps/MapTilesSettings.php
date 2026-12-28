@@ -49,6 +49,14 @@ class MapTilesSettings extends DataObject
 
     private static string $file_name = 'basemap.pmtiles';
 
+    /**
+     * Grobe Übersicht der ganzen Welt bis zu dieser Zoomstufe (6 ≈ 45 MB, 7 ≈ 190 MB, 0 = keine).
+     * Sie liegt unter den Detaildaten und füllt beim Herauszoomen die Fläche außerhalb des
+     * Bereichs, statt dort die graue Hintergrundfarbe mit harten Kachelkanten zu zeigen.
+     */
+    private static int $overview_max_zoom = 6;
+    private static string $overview_file_name = 'overview.pmtiles';
+
     /** Vorgaben, wenn im CMS nichts eingetragen ist — siehe app/_config/maps.yml */
     private static string $default_bbox = '';
     private static int $default_max_zoom = 15;
@@ -117,6 +125,11 @@ class MapTilesSettings extends DataObject
         return $this->getDirectoryPath() . DIRECTORY_SEPARATOR . static::config()->get('file_name');
     }
 
+    public function getOverviewFilePath(): string
+    {
+        return $this->getDirectoryPath() . DIRECTORY_SEPARATOR . static::config()->get('overview_file_name');
+    }
+
     public function isAvailable(): bool
     {
         return $this->TilesBuild && is_file($this->getFilePath());
@@ -157,6 +170,10 @@ class MapTilesSettings extends DataObject
             'AssetsURL' => $base,
             'MaxZoom'   => (int) $this->TilesMaxZoom,
             'BBox'      => $bbox,
+            // Weltweite Übersicht für außerhalb des Bereichs (utils/map.js), wenn vorhanden
+            'OverviewURL' => is_file($this->getOverviewFilePath())
+                ? $base . '/' . static::config()->get('overview_file_name') . '?v=' . $this->TilesBuild
+                : null,
         ];
     }
 
@@ -296,6 +313,10 @@ class MapTilesSettings extends DataObject
             $rows['Stand der Daten'] = date('d.m.Y', strtotime($this->TilesBuild)) . ' (OpenStreetMap via Protomaps)';
             $rows['Bereich'] = $this->TilesBBox . ', Zoom 0–' . $this->TilesMaxZoom;
             $rows['Dateigröße'] = self::formatBytes((int) $this->TilesSize);
+            if (is_file($this->getOverviewFilePath())) {
+                $rows['Weltweite Übersicht'] = 'Zoom 0–' . (int) static::config()->get('overview_max_zoom')
+                    . ', ' . self::formatBytes((int) filesize($this->getOverviewFilePath()));
+            }
             $rows['Heruntergeladen am'] = date('d.m.Y H:i', strtotime($this->TilesUpdated));
         } else {
             $rows['Kartendaten'] = 'Noch nicht heruntergeladen — „Speichern und jetzt aktualisieren“ startet den Download.';

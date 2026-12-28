@@ -165,6 +165,7 @@
                 @time-changed="handleTimeChanged"
                 @food-changed="handleFoodChanged"
                 @edit-appointment="onEditAppointment"
+                @reverted-to-poll="onAppointmentDeleted"
             />
 
             <!-- Platzhalter, solange ein per Link (eventID) geöffneter Termin noch lädt -->

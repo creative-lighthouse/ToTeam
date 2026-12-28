@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { apiPost, setAccessToken, refreshAccessToken } from '@utils/api'
+import { apiGet, apiPost, setAccessToken, refreshAccessToken } from '@utils/api'
 import { unregisterPushToken } from '@utils/push'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -59,6 +59,19 @@ export const useAuthStore = defineStore('auth', () => {
       isAuthenticated.value = false
     } finally {
       loading.value = false
+    }
+  }
+
+  /**
+   * Lädt die Daten des angemeldeten Nutzers neu (z. B. EnabledTotems, nachdem
+   * Totems oder Rollen geändert wurden), ohne das Access-Token zu erneuern.
+   */
+  async function refreshUser() {
+    try {
+      const response = await apiGet('/auth/check', false)
+      if (response?.authenticated && response.user) user.value = response.user
+    } catch (err) {
+      console.error('Refreshing user failed:', err)
     }
   }
 
@@ -236,6 +249,7 @@ export const useAuthStore = defineStore('auth', () => {
     hasMultipleOrganizations,
     // Actions
     checkAuth,
+    refreshUser,
     requestCode,
     verifyCode,
     loginWithPassword,

@@ -18,6 +18,7 @@ use SilverStripe\Control\HTTPResponse;
 class LinksApiController extends ApiController
 {
     private static $url_segment = 'api/v1/links';
+    private static $totem = 'links';
 
     private static $allowed_actions = [
         'index',

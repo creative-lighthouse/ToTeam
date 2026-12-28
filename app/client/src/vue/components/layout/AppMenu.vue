@@ -1,61 +1,35 @@
 <template>
     <!-- Steht im DOM nach dem Seiteninhalt (siehe App.vue), damit man per Tab zuerst im Inhalt landet -->
     <nav class="AppMenu" :class="uiStore.navStyle" aria-label="Hauptnavigation" @keydown.esc="onEscape" @keydown="onMenuKeydown" @focusout="onFocusOut">
-        <!-- Primary Menu -->
-        <ul class="primary_menu">
-            <li>
-                <button
-                    ref="profileToggle"
-                    type="button"
-                    class="nav_link nav_toggle"
-                    aria-label="Profilmenü"
-                    :aria-expanded="isProfileMenuOpen"
-                    aria-controls="app-menu-profile"
-                    @click="toggleProfileMenu"
+        <!-- Primary Menu: Dashboard, die selbst gewählten Punkte, Mehr. Rechtsklick → "Appbar anpassen" -->
+        <ul class="primary_menu" :class="{ 'primary_menu--dense': primaryItemsList.length > 4 }" @contextmenu.prevent="onContextMenu"
+            @pointerdown="onLongPressStart"
+            @pointermove="onLongPressMove"
+            @pointerup="cancelLongPress"
+            @pointercancel="cancelLongPress"
+            @click.capture="onClickCapture"
+        >
+            <li v-for="item in primaryItemsList" :key="item.key" :class="`primary_menu_${item.key}`">
+                <router-link
+                    :to="item.to"
+                    class="nav_link"
+                    :class="{ 'nav_link--active': isActive(item) }"
+                    :data-primary-item="item.key"
+                    :tabindex="primaryTabindex(item.key)"
+                    :aria-label="badgeLabel(item) || item.label"
+                    @click="closeAllMenus"
+                    @focus="onPrimaryFocus(item.key)"
                 >
-                    <div class="nav_icon nav_icon--profile">
-                        <AppAvatar
-                            :src="authStore.user?.Avatar"
+                    <div class="nav_icon">
+                        <img
+                            class="nav_image"
+                            :class="{ 'nav_image--inactive': !isActive(item) }"
+                            :src="isActive(item) ? item.icon : item.iconInactive"
                             alt=""
-                            img-class="profile_image"
-                        />
-                    </div>
-                </button>
-            </li>
-
-            <li v-if="authStore.hasTotem('announcements')">
-                <router-link to="/announcements" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Announcements' }" data-primary-item="announcements" :tabindex="primaryTabindex('announcements')" @click="closeAllMenus" @focus="onPrimaryFocus('announcements')">
-                    <div class="nav_icon">
-                        <img
-                        :src="$route.name === 'Announcements' ? nachrichtenTotem : nachrichtenTotemInactive"
-                        alt="Nachrichten"
-                        class="nav_image"
                         >
+                        <span v-if="badgeCount(item)" class="nav_badge" aria-hidden="true">{{ formatBadge(badgeCount(item)) }}</span>
                     </div>
-                </router-link>
-            </li>
-
-            <li>
-                <router-link to="/" class="nav_link nav_link--dashboard" :class="{ 'nav_link--active': $route.name === 'Dashboard' }" data-primary-item="dashboard" :tabindex="primaryTabindex('dashboard')" @click="closeAllMenus" @focus="onPrimaryFocus('dashboard')">
-                    <div class="nav_icon">
-                        <img
-                        class="nav_image"
-                        :src="$route.name === 'Dashboard' ? dashboardTotem : dashboardTotemInactive"
-                        alt="Dashboard"
-                        >
-                    </div>
-                </router-link>
-            </li>
-
-            <li v-if="authStore.hasTotem('calendar')">
-                <router-link to="/calendar" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Calendar' }" data-primary-item="calendar" :tabindex="primaryTabindex('calendar')" @click="closeAllMenus" @focus="onPrimaryFocus('calendar')">
-                    <div class="nav_icon">
-                        <img
-                        class="nav_image"
-                        :src="$route.name === 'Calendar' ? kalenderTotem : kalenderTotemInactive"
-                        alt="Kalender"
-                        >
-                    </div>
+                    <span class="nav_title" aria-hidden="true">{{ item.shortLabel }}</span>
                 </router-link>
             </li>
 
@@ -79,6 +53,7 @@
                             <span></span>
                         </div>
                     </div>
+                    <span class="nav_title" aria-hidden="true">Mehr</span>
                 </button>
             </li>
         </ul>
@@ -87,220 +62,132 @@
         <!-- Geschlossen: inert, damit Tab und Screenreader die ausgeblendeten Links überspringen -->
         <div id="app-menu-secondary" ref="secondaryMenu" class="secondarynav" :inert="!isSecondaryMenuOpen">
             <ul class="secondary_menu">
-                <li v-if="authStore.hasTotem('calendar')">
-                    <router-link data-secondary-item to="/events" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Events' }" @click="closeAllMenus">
+                <li v-for="item in secondaryItemsList" :key="item.key">
+                    <router-link data-secondary-item :to="item.to" class="nav_link" :class="{ 'nav_link--active': isActive(item) }" :aria-label="badgeLabel(item) || undefined" @click="closeAllMenus">
                         <div class="nav_icon">
-                            <img :src="kalenderTotem" alt="" class="nav_image">
+                            <img :src="item.icon" alt="" class="nav_image">
+                            <span v-if="badgeCount(item)" class="nav_badge" aria-hidden="true">{{ formatBadge(badgeCount(item)) }}</span>
                         </div>
-                        <p class="nav_title">Events <span class="nav_alpha">Alpha</span></p>
-                    </router-link>
-                </li>
-
-                <li v-if="authStore.hasTotem('food')">
-                    <router-link data-secondary-item to="/food" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Food' }" @click="closeAllMenus">
-                        <div class="nav_icon">
-                            <img :src="essenTotem" alt="" class="nav_image">
-                        </div>
-                        <p class="nav_title">Essen <span class="nav_alpha">Beta</span></p>
-                    </router-link>
-                </li>
-
-                <li v-if="authStore.hasTotem('links')">
-                    <router-link data-secondary-item to="/links" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Links' }" @click="closeAllMenus">
-                        <div class="nav_icon">
-                            <img :src="downloadsTotem" alt="" class="nav_image">
-                        </div>
-                        <p class="nav_title">Links & Downloads</p>
-                    </router-link>
-                </li>
-
-                <li v-if="authStore.hasTotem('map')">
-                    <router-link data-secondary-item to="/map" class="nav_link" :class="{ 'nav_link--active': ['Map', 'MapDetail', 'Board', 'MapLayerEdit'].includes($route.name) }" @click="closeAllMenus">
-                        <div class="nav_icon">
-                            <img :src="kartenTotem" alt="" class="nav_image">
-                        </div>
-                        <p class="nav_title">Pläne &amp; Boards <span class="nav_alpha">Alpha</span></p>
-                    </router-link>
-                </li>
-
-                <li v-if="authStore.hasTotem('tasks')">
-                    <router-link data-secondary-item to="/tasks" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Tasks' }" @click="closeAllMenus">
-                        <div class="nav_icon">
-                            <img :src="todosTotem" alt="" class="nav_image">
-                        </div>
-                        <p class="nav_title">Aufgaben</p>
-                    </router-link>
-                </li>
-
-                <li v-if="authStore.hasTotem('text')">
-                    <router-link data-secondary-item to="/text" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Text' || $route.name === 'TextPage' }" @click="closeAllMenus">
-                        <div class="nav_icon">
-                            <img :src="skriptTotem" alt="" class="nav_image">
-                        </div>
-                        <p class="nav_title">Texte</p>
-                    </router-link>
-                </li>
-
-                <li v-if="authStore.hasTotem('marketing')">
-                    <router-link data-secondary-item to="/marketing" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Marketing' }" @click="closeAllMenus">
-                        <div class="nav_icon">
-                            <img :src="marketingTotem" alt="" class="nav_image">
-                        </div>
-                        <p class="nav_title">Marketing <span class="nav_alpha">Beta</span></p>
-                    </router-link>
-                </li>
-
-                <li v-if="authStore.hasTotem('inventory')">
-                    <router-link data-secondary-item to="/inventory" :aria-label="pendingRentals ? `Inventar, ${pendingRentals === 1 ? '1 offener Antrag' : `${pendingRentals} offene Anträge`}` : undefined" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Inventory' || $route.name === 'InventoryRentals' }" @click="closeAllMenus">
-                        <div class="nav_icon">
-                            <img :src="inventarTotem" alt="" class="nav_image">
-                            <span v-if="pendingRentals" class="nav_badge" aria-hidden="true">{{ formatBadge(pendingRentals) }}</span>
-                        </div>
-                        <p class="nav_title">Inventar <span class="nav_alpha">Alpha</span></p>
-                    </router-link>
-                </li>
-
-                <li v-if="authStore.hasTotem('feedback')">
-                    <router-link data-secondary-item to="/feedback" class="nav_link" :class="{ 'nav_link--active': $route.name === 'OrgFeedback' }" @click="closeAllMenus">
-                        <div class="nav_icon">
-                            <img :src="kummerkastenTotem" alt="" class="nav_image">
-                        </div>
-                        <p class="nav_title">Feedback <span class="nav_alpha">Alpha</span></p>
-                    </router-link>
-                </li>
-
-                <li v-if="authStore.hasTotem('photos')">
-                    <router-link data-secondary-item to="/photos" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Photos' }" @click="closeAllMenus">
-                        <div class="nav_icon">
-                            <!-- Platzhalter, bis es ein eigenes Totem-Logo gibt -->
-                            <img :src="fotosTotem" alt="" class="nav_image">
-                        </div>
-                        <p class="nav_title">Fotos <span class="nav_alpha">Alpha</span></p>
-                    </router-link>
-                </li>
-
-                <li>
-                    <router-link data-secondary-item to="/money" :aria-label="pendingEntries ? `Geld, ${pendingEntries === 1 ? '1 Buchung zu genehmigen' : `${pendingEntries} Buchungen zu genehmigen`}` : undefined" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Money' || $route.name === 'MoneyAccountDetail' }" @click="closeAllMenus">
-                        <div class="nav_icon">
-                            <img :src="geldTotem" alt="" class="nav_image">
-                            <span v-if="pendingEntries" class="nav_badge" aria-hidden="true">{{ formatBadge(pendingEntries) }}</span>
-                        </div>
-                        <p class="nav_title">Geld</p>
-                    </router-link>
-                </li>
-
-                <li>
-                    <router-link data-secondary-item to="/organizations" :aria-label="pendingApplicants ? `Organisationen, ${pendingApplicants === 1 ? '1 offene Bewerbung' : `${pendingApplicants} offene Bewerbungen`}` : undefined" class="nav_link" :class="{ 'nav_link--active': $route.name === 'Organizations' }" @click="closeAllMenus">
-                        <div class="nav_icon">
-                            <img :src="organizationsTotem" alt="" class="nav_image">
-                            <span v-if="pendingApplicants" class="nav_badge" aria-hidden="true">{{ formatBadge(pendingApplicants) }}</span>
-                        </div>
-                        <p class="nav_title">Organisationen</p>
+                        <p class="nav_title">{{ item.label }} <span v-if="item.tag" class="nav_alpha">{{ item.tag }}</span></p>
                     </router-link>
                 </li>
             </ul>
         </div>
 
-        <!-- Profile Menu -->
-        <div id="app-menu-profile" ref="profileMenu" class="profilenav" :inert="!isProfileMenuOpen">
-            <div class="nav_profile_wrap">
-                <router-link to="/profile" class="nav_profile" @click="closeAllMenus">
-                    <div class="nav_icon nav_icon--profile">
-                        <AppAvatar
-                            :src="authStore.user?.Avatar"
-                            alt=""
-                            img-class="profile_image"
-                        />
-                    </div>
-                    <div class="nav_text">
-                        <p class="nav_title">{{ authStore.user?.FirstName }}</p>
-                        <p class="nav_subtitle">Profil ansehen →</p>
-                    </div>
-                </router-link>
-                <button type="button" @click="handleLogout" class="nav_logout" title="Abmelden" aria-label="Abmelden">
-                    <div class="nav_icon nav_icon--logout">
-                        <span class="icon-mask" :style="logoutIconStyle" aria-hidden="true"></span>
-                    </div>
-                </button>
-                <button type="button" @click="openFeedback" class="nav_feedback" title="Feedback geben" aria-label="Feedback geben">
-                    <div class="nav_icon nav_icon--settings">
-                        <img :src="actionFeedback" alt="" class="settings_image">
-                    </div>
-                </button>
-                <button type="button" @click="openSettings" class="nav_settings" title="Einstellungen" aria-label="Einstellungen">
-                    <div class="nav_icon nav_icon--settings">
-                        <img :src="actionSettings" alt="" class="settings_image">
-                    </div>
-                </button>
-            </div>
-            <p class="version_note"><i>ToTeam Vue</i> <kbd>BETA</kbd></p>
-        </div>
     </nav>
-
-    <SettingsModal ref="settingsModal" />
-    <FeedbackModal ref="feedbackModal" />
+    <AppBarCustomizeModal ref="customizeModal" />
 </template>
 
 <script setup>
-import { ref, computed, nextTick, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@stores/auth'
 import { useUiStore } from '@stores/ui'
 import { useInventoryStore } from '@stores/inventory'
 import { useMoneyStore } from '@stores/money'
-import { useOrganizationsStore } from '@stores/organizations'
-import AppAvatar from '@components/ui/AppAvatar.vue'
-import SettingsModal from '@components/layout/SettingsModal.vue'
-import FeedbackModal from '@components/layout/FeedbackModal.vue'
 
-// Import totem icons
-import dashboardTotem from '../../../../icons/totems/dashboard_totem.png'
-import dashboardTotemInactive from '../../../../icons/totems/dashboard_totem_inactive.png'
-import nachrichtenTotem from '../../../../icons/totems/nachrichten_totem.png'
-import nachrichtenTotemInactive from '../../../../icons/totems/nachrichten_totem_inactive.png'
-import kalenderTotem from '../../../../icons/totems/kalender_totem.png'
-import kalenderTotemInactive from '../../../../icons/totems/kalender_totem_inactive.png'
-import essenTotem from '../../../../icons/totems/essen_totem.png'
-import downloadsTotem from '../../../../icons/totems/downloads_totem.png'
-import todosTotem from '../../../../icons/totems/todos_totem.png'
-import skriptTotem from '../../../../icons/totems/skript_totem.png'
-import marketingTotem from '../../../../icons/totems/marketing_totem.png'
-import inventarTotem from '../../../../icons/totems/inventar_totem.png'
-import kummerkastenTotem from '../../../../icons/totems/kummerkasten_totem.png'
-import geldTotem from '../../../../icons/totems/geld_totem.png'
-import kartenTotem from '../../../../icons/totems/karten_totem.png'
-// TODO: eigenes Logo für das Foto-Totem
-import fotosTotem from '../../../../icons/totems/marketing_totem.png'
-import organizationsTotem from '../../../../icons/totems/organizations_totem.png'
-import actionLogout from '../../../../icons/actions/action_logout.svg'
-import actionSettings from '../../../../icons/actions/action_settings.svg'
-import actionFeedback from '../../../../icons/feedback_admin.svg'
+import AppBarCustomizeModal from '@components/layout/AppBarCustomizeModal.vue'
+import { APP_BAR_ITEMS, DASHBOARD_ITEM, pinnedAppBarItems } from '@utils/appBar'
 
-const logoutIconStyle = { maskImage: `url("${actionLogout}")`, WebkitMaskImage: `url("${actionLogout}")` }
 const router = useRouter()
 const authStore = useAuthStore()
 const uiStore = useUiStore()
 const inventoryStore = useInventoryStore()
 const moneyStore = useMoneyStore()
-const organizationsStore = useOrganizationsStore()
 
 // Offene Ausleih-Anträge, über die man entscheiden darf (der Server zählt nur die)
 const pendingRentals = computed(() => (authStore.hasTotem('inventory') ? inventoryStore.pendingRentals : 0))
+
 // Buchungen, die man noch genehmigen muss (MONEY_APPROVE_ENTRIES)
-const pendingEntries = computed(() => moneyStore.pendingEntries)
-// Bewerbungen, die man annehmen darf (ORG_MANAGE_MEMBERS)
-const pendingApplicants = computed(() => organizationsStore.pendingApplicants)
+const pendingEntries = computed(() => (authStore.hasTotem('money') ? moneyStore.pendingEntries : 0))
 
 function formatBadge(count) {
     return count > 9 ? '9+' : count
 }
+
+function badgeCount(item) {
+    if (item.badge === 'rentals') return pendingRentals.value
+    if (item.badge === 'entries') return pendingEntries.value
+    return 0
+}
+
+function badgeLabel(item) {
+    const n = badgeCount(item)
+    if (!n) return null
+    if (item.badge === 'rentals') return `${item.label}, ${n === 1 ? '1 offener Antrag' : `${n} offene Anträge`}`
+    return `${item.label}, ${n === 1 ? '1 Buchung zu genehmigen' : `${n} Buchungen zu genehmigen`}`
+}
+
+// ── Belegung ────────────────────────────────────────────────────────────────
+// Gewählte Punkte (pro Person, `AppBarItems`) in der Leiste, alle übrigen
+// verfügbaren im Mehr-Menü
+const pinnedItems = computed(() => pinnedAppBarItems(authStore.user?.AppBarItems, key => authStore.hasTotem(key)))
+const primaryItemsList = computed(() => [DASHBOARD_ITEM, ...pinnedItems.value])
+const secondaryItemsList = computed(() => {
+    const pinned = new Set(pinnedItems.value.map(item => item.key))
+    return APP_BAR_ITEMS.filter(item => !pinned.has(item.key) && authStore.hasTotem(item.totem))
+})
+
+function isActive(item) {
+    return item.routes.includes(router.currentRoute.value.name)
+}
+
+const customizeModal = ref(null)
+function openCustomize() {
+    closeAllMenus()
+    customizeModal.value?.open()
+}
+watch(() => uiStore.appBarCustomizeRequest, openCustomize)
+
+// ── Langes Drücken (Touch) ──────────────────────────────────────────────────
+// iOS kennt kein Kontextmenü-Ereignis bei langem Drücken, deshalb wird die
+// Dauer selbst gemessen. Android schickt zusätzlich `contextmenu` — das wird
+// dann ignoriert, und der Klick nach dem Loslassen navigiert nicht.
+const LONG_PRESS_MS = 500
+const LONG_PRESS_SLOP = 10 // px Bewegung, ab der es kein Drücken mehr ist
+let longPressTimer = null
+let longPressStart = null
+let longPressFiredAt = 0
+
+function onLongPressStart(event) {
+    if (event.pointerType === 'mouse') return
+    cancelLongPress()
+    longPressStart = { x: event.clientX, y: event.clientY }
+    longPressTimer = setTimeout(() => {
+        longPressTimer = null
+        longPressFiredAt = Date.now()
+        navigator.vibrate?.(10)
+        openCustomize()
+    }, LONG_PRESS_MS)
+}
+
+function onLongPressMove(event) {
+    if (!longPressTimer || !longPressStart) return
+    if (Math.hypot(event.clientX - longPressStart.x, event.clientY - longPressStart.y) > LONG_PRESS_SLOP) cancelLongPress()
+}
+
+function cancelLongPress() {
+    clearTimeout(longPressTimer)
+    longPressTimer = null
+    longPressStart = null
+}
+
+const justLongPressed = () => Date.now() - longPressFiredAt < 1000
+
+function onContextMenu() {
+    if (!justLongPressed()) openCustomize()
+}
+
+// Der Klick, der auf ein langes Drücken folgt, soll den Menüpunkt nicht öffnen
+function onClickCapture(event) {
+    if (!justLongPressed()) return
+    event.preventDefault()
+    event.stopPropagation()
+    longPressFiredAt = 0
+}
+
 const isSecondaryMenuOpen = ref(false)
-const isProfileMenuOpen = ref(false)
-const settingsModal = ref(null)
-const feedbackModal = ref(null)
-const profileToggle = ref(null)
 const secondaryToggle = ref(null)
-const profileMenu = ref(null)
 const secondaryMenu = ref(null)
 
 // ── Pfeiltasten-Navigation ──────────────────────────────────────────────────
@@ -308,7 +195,6 @@ const secondaryMenu = ref(null)
 // zwischen ihnen. Auf "Weitere Bereiche" klappt das Untermenü automatisch auf,
 // hoch/runter führt hinein und wechselt dort zwischen den Einträgen.
 
-const ROUTE_TO_PRIMARY = { Announcements: 'announcements', Dashboard: 'dashboard', Calendar: 'calendar' }
 const currentPrimary = ref(null)
 
 function primaryItems() {
@@ -321,7 +207,9 @@ function secondaryItems() {
 
 // Tab-Stopp: zuletzt fokussierter Hauptpunkt, sonst der zur aktuellen Seite, sonst Dashboard
 function primaryTabindex(key) {
-    const active = currentPrimary.value ?? ROUTE_TO_PRIMARY[router.currentRoute.value.name] ?? 'dashboard'
+    const active = currentPrimary.value
+        ?? primaryItemsList.value.find(isActive)?.key
+        ?? 'dashboard'
     return key === active ? 0 : -1
 }
 
@@ -402,14 +290,11 @@ async function focusFirstIn(menuEl) {
     menuEl?.querySelector('a[href], button')?.focus({ preventScroll: true })
 }
 
-// Esc schließt ein offenes Menü und bringt den Fokus zurück zu seinem Schalter
+// Esc schließt das Untermenü und bringt den Fokus zurück zu seinem Schalter
 function onEscape() {
     if (isSecondaryMenuOpen.value) {
         closeSecondaryMenu()
         secondaryToggle.value?.focus()
-    } else if (isProfileMenuOpen.value) {
-        closeProfileMenu()
-        profileToggle.value?.focus()
     }
 }
 
@@ -423,7 +308,6 @@ function toggleSecondaryMenu() {
     // Toggle body class like the original JavaScript does
     document.body.classList.toggle('secnav--open');
     isSecondaryMenuOpen.value = document.body.classList.contains('secnav--open');
-    closeProfileMenu(); // Ensure profile menu is closed when opening secondary menu
     openedByArrow = false;
     if (isSecondaryMenuOpen.value) focusFirstIn(secondaryMenu.value)
 }
@@ -431,7 +315,6 @@ function toggleSecondaryMenu() {
 function openSecondaryMenu() {
     document.body.classList.add('secnav--open');
     isSecondaryMenuOpen.value = true;
-    closeProfileMenu();
 }
 
 function closeSecondaryMenu() {
@@ -440,44 +323,13 @@ function closeSecondaryMenu() {
     openedByArrow = false;
 }
 
-function toggleProfileMenu() {
-    // Toggle body class like the original JavaScript does
-    document.body.classList.toggle('profilenav--open');
-    isProfileMenuOpen.value = document.body.classList.contains('profilenav--open');
-    closeSecondaryMenu();
-    if (isProfileMenuOpen.value) focusFirstIn(profileMenu.value)
-}
-
-function closeProfileMenu() {
-    document.body.classList.remove('profilenav--open');
-    isProfileMenuOpen.value = false;
-}
-
 function closeAllMenus() {
-    closeSecondaryMenu();
-    closeProfileMenu();
-}
-
-function openSettings() {
-    closeAllMenus()
-    settingsModal.value?.open()
-}
-
-function openFeedback() {
-    closeAllMenus()
-    feedbackModal.value?.open()
-}
-
-async function handleLogout() {
-    await authStore.logout()
     closeSecondaryMenu()
-    closeProfileMenu()
-    router.push({ name: 'Login' })
 }
 
 onUnmounted(() => {
-    // Clean up body class when component is destroyed
+    cancelLongPress()
+    // Body-Klasse beim Abbau entfernen
     closeSecondaryMenu()
-    closeProfileMenu()
 })
 </script>

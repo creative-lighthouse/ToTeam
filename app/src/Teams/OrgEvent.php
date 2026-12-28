@@ -152,6 +152,10 @@ class OrgEvent extends DataObject
     private static $many_many = [
         "AgeGroups" => OrgEventAgeGroup::class,
         "Images"    => Image::class,
+        // Pläne (Boards) anderer Herkunft, die dieses Event mitbenutzt — z.B. das Gelände
+        // der Organisation. Was nur für das Event gilt, liegt dort auf Ebenen mit
+        // `eventId` (BoardContent) bzw. in OrgEventItemPlacement. Eigene Pläne: SitePlans.
+        "Plans"     => \App\Maps\Map::class,
     ];
 
     // Seiten des Text-Totems (v.a. Skripte), die bei diesem Event gespielt werden —

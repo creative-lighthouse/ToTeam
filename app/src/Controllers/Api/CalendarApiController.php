@@ -9,6 +9,7 @@ use App\Calendar\AppointmentAgendaPoint;
 use App\Calendar\AppointmentParticipation;
 use App\Calendar\AppointmentParticipationStash;
 use App\Calendar\AppointmentType;
+use App\Calendar\SchedulingPoll;
 use App\Calendar\SchedulingPollOption;
 use App\Food\Meal;
 use App\Food\MealEater;
@@ -37,6 +38,7 @@ class CalendarApiController extends ApiController
     use AttachmentUploads;
 
     private static $url_segment = 'api/v1/calendar';
+    private static $totem = 'calendar';
 
     private static $allowed_actions = [
         'index',
@@ -114,6 +116,9 @@ class CalendarApiController extends ApiController
             ])
             ->distinct(true)
             ->sort('DateStart', 'ASC');
+
+        // Termine, die aus einer Terminfindung festgelegt wurden (lassen sich zurückverwandeln)
+        $sourcePollIDs = SchedulingPoll::sourcePollIDs($appointments->column('ID'));
 
         $events = [];
         foreach ($appointments as $appointment) {
@@ -292,6 +297,10 @@ class CalendarApiController extends ApiController
                 'IsInvited' => in_array($member->ID, $invitedMemberIDs, true),
                 'MembersWithoutResponse' => $membersWithoutResponse,
                 'CanRecordRsvp' => $canRecordRsvp,
+                // Aus einer Terminfindung festgelegt: "Zurück in Terminfindung" (CALENDAR_FINALIZE_POLLS)
+                'SourcePollID' => $sourcePollIDs[$appointment->ID] ?? null,
+                'CanRevertToPoll' => isset($sourcePollIDs[$appointment->ID])
+                    && $this->hasPermissionInAnyOrg($member, $appointmentOrgIDs, OrgPermissions::CALENDAR_FINALIZE_POLLS),
             ];
         }
 

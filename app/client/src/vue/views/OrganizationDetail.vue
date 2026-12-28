@@ -33,16 +33,6 @@
                     </div>
 
                     <div class="org-detail-header_actions">
-                        <span class="org-detail-count">{{ org.MemberCount }} {{ org.MemberCount === 1 ? 'Mitglied' : 'Mitglieder' }}</span>
-
-                        <AppButton
-                        v-if="org.CanManageMembers || org.CanManageRoles"
-                        :to="`/organizations/${org.Username}/manage`"
-                        variant="secondary"
-                        >
-                        Organisation verwalten
-                        </AppButton>
-
                         <AppButton
                         v-if="org.MembershipStatus === 'invited' || (!org.MembershipStatus && org.JoinMode !== 'invite_only')"
                         variant="primary"
@@ -56,22 +46,34 @@
                         {{ membershipLabel }}
                         </span>
 
-                        <!-- Selbst verlassen bzw. Bewerbung zurückziehen -->
-                        <AppButton
+                        <AppIconButton
+                        v-if="org.CanManageMembers || org.CanManageRoles"
+                        :to="orgPath(org, '/manage')"
+                        variant="neutral"
+                        aria-label="Organisation verwalten"
+                        title="Organisation verwalten"
+                        >
+                        <SettingsIcon aria-hidden="true" />
+                        </AppIconButton>
+
+                        <!-- Selbst verlassen bzw. Bewerbung zurückziehen (fragt vorher nach) -->
+                        <AppIconButton
                         v-if="org.MembershipStatus === 'member' || org.MembershipStatus === 'applicant'"
-                        variant="secondary"
+                        variant="danger"
                         :disabled="leaving"
+                        :aria-label="leaveLabel"
+                        :title="leaveLabel"
                         @click="handleLeave"
                         >
-                        {{ leaving ? '…' : (org.MembershipStatus === 'applicant' ? 'Bewerbung zurückziehen' : 'Organisation verlassen') }}
-                        </AppButton>
+                        <LogOutIcon aria-hidden="true" />
+                        </AppIconButton>
                     </div>
                 </div>
 
                 <p v-if="org.Description" class="org-detail-description"><AppLinkifiedText :text="org.Description" /></p>
 
                 <section v-if="org.Members?.length" class="org-detail-members">
-                    <h2 class="org-detail-members_title">Mitglieder</h2>
+                    <h2 class="org-detail-members_title">Mitglieder ({{ org.MemberCount ?? org.Members.length }})</h2>
                     <div class="org-detail-members_grid">
                         <RouterLink
                         v-for="m in org.Members"
@@ -104,7 +106,12 @@ import { usePageHeaderStore } from '@stores/pageHeader'
 import { apiGet, apiPost } from '@utils/api'
 import { useAuthStore } from '@stores/auth'
 import { useOrganizationsStore } from '@stores/organizations'
+import { LogOutIcon, SettingsIcon } from '@lucide/vue'
+import { orgPath } from '@utils/orgLinks'
+import { confirmDialog } from '@utils/confirm'
+import { toast } from '@utils/toast'
 import AppButton from '@components/ui/AppButton.vue'
+import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
@@ -115,6 +122,10 @@ const loading  = ref(true)
 const notFound = ref(false)
 const joining  = ref(false)
 const org      = ref(null)
+
+const leaveLabel = computed(() =>
+  org.value?.MembershipStatus === 'applicant' ? 'Bewerbung zurückziehen' : 'Organisation verlassen'
+)
 
 const membershipLabel = computed(() => {
   const labels = { member: 'Mitglied', applicant: 'Bewerbung ausstehend' }
@@ -146,18 +157,29 @@ const leaving = ref(false)
 async function handleLeave() {
   if (leaving.value || !org.value) return
   const isApplicant = org.value.MembershipStatus === 'applicant'
-  const question = isApplicant
-    ? `Bewerbung bei „${org.value.Title}“ zurückziehen?`
-    : `„${org.value.Title}“ wirklich verlassen?\n\nDu verlierst sofort den Zugriff auf alle Inhalte der Organisation. Um wieder beizutreten, musst du dich erneut bewerben oder eingeladen werden.`
-  if (!confirm(question)) return
+  const confirmed = await confirmDialog(isApplicant
+    ? {
+        title: 'Bewerbung zurückziehen?',
+        text: `Deine Bewerbung bei „${org.value.Title}“ wird gelöscht. Du kannst dich später erneut bewerben.`,
+        confirmLabel: 'Bewerbung zurückziehen',
+        danger: true,
+      }
+    : {
+        title: 'Organisation verlassen?',
+        text: `Du verlässt „${org.value.Title}“ und verlierst sofort den Zugriff auf alle Inhalte der Organisation.\n\nUm wieder beizutreten, musst du dich erneut bewerben oder eingeladen werden.`,
+        confirmLabel: 'Organisation verlassen',
+        danger: true,
+      })
+  if (!confirmed) return
 
   leaving.value = true
   try {
     const response = await apiPost(`/organizations/leave/${org.value.ID}`, {})
     if (!response.success) {
-      alert(response.error ?? 'Das hat nicht geklappt.')
+      toast.error('Das hat nicht geklappt', { text: response.error })
       return
     }
+    toast.success(isApplicant ? 'Bewerbung zurückgezogen' : `Du hast „${org.value.Title}“ verlassen`)
     if (!isApplicant) {
       org.value.MemberCount = Math.max(0, org.value.MemberCount - 1)
       // Totems, Berechtigungen und Organisationsliste passen nicht mehr
@@ -169,7 +191,7 @@ async function handleLeave() {
     org.value.CanManageMembers = false
     org.value.CanManageRoles = false
   } catch {
-    alert('Das hat nicht geklappt.')
+    toast.error('Das hat nicht geklappt')
   } finally {
     leaving.value = false
   }
@@ -191,10 +213,10 @@ async function handleJoin() {
         org.value.MemberCount++
       }
     } else {
-      alert(response.error ?? 'Fehler beim Beitreten.')
+      toast.error('Beitreten fehlgeschlagen', { text: response.error })
     }
   } catch {
-    alert('Fehler beim Beitreten.')
+    toast.error('Beitreten fehlgeschlagen')
   } finally {
     joining.value = false
   }

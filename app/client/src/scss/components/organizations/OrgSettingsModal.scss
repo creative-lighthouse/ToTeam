@@ -1,0 +1,336 @@
+@use "../../base/variables" as *;
+
+// Organisationseinstellungen (OrgSettingsModal): Logo & Bio, Totems, Speicher
+.org-settings-modal {
+    text-align: left;
+    width: 100%;
+    max-width: 600px;
+
+    .app-modal_body {
+        padding: 16px;
+        gap: 22px;
+    }
+}
+
+.org-settings-modal_section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    & + & {
+        padding-top: 18px;
+        border-top: 1px solid var(--ColorLightGray);
+    }
+}
+
+.org-settings-modal_title {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ColorGray);
+}
+
+.org-settings-modal_intro {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ColorDarkGray);
+}
+
+// ── Logo ───────────────────────────────────────────
+
+.org-settings-modal_logo-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.org-settings-modal_dropzone {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    border: 2px dashed var(--ColorLightGray);
+    border-radius: var(--BorderRadiusMedium);
+    color: var(--ColorDarkGray);
+    font-size: 14px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+
+    span {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    strong {
+        color: var(--ColorBlack);
+    }
+
+    small {
+        font-size: 12px;
+        color: var(--ColorGray);
+    }
+
+    svg {
+        flex-shrink: 0;
+        color: var(--ColorPrimary);
+    }
+
+    @include hover {
+        border-color: var(--ColorPrimary);
+    }
+
+    &.is-dragging {
+        border-color: var(--ColorPrimary);
+        background-color: var(--ColorPrimaryLight);
+    }
+
+    &:has(.file-input-hidden:focus-visible) {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 2px;
+    }
+
+    .file-input-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+    }
+}
+
+// Zwischenüberschriften im Profil (Logo, Coverbild)
+.org-settings-modal_subtitle {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ColorBlack);
+    margin-bottom: -4px;
+}
+
+// ── Coverbild ──────────────────────────────────────
+// Vorschau im Zuschnitt-Format (4:1) und zugleich Ablagefläche
+
+.org-settings-modal_cover {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4 / 1;
+    min-height: 90px;
+    border: 2px dashed var(--ColorLightGray);
+    border-radius: var(--BorderRadiusMedium);
+    overflow: hidden;
+    cursor: pointer;
+    color: var(--ColorDarkGray);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+
+    &.has-image {
+        border-style: solid;
+        border-color: transparent;
+    }
+
+    @include hover {
+        border-color: var(--ColorPrimary);
+    }
+
+    &.is-dragging {
+        border-color: var(--ColorPrimary);
+        background-color: var(--ColorPrimaryLight);
+    }
+
+    &:has(.file-input-hidden:focus-visible) {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 2px;
+    }
+
+    .file-input-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+    }
+}
+
+.org-settings-modal_cover-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.org-settings-modal_cover-hint {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 14px;
+    border-radius: var(--BorderRadiusMedium);
+    text-align: center;
+    font-size: 14px;
+
+    strong {
+        color: var(--ColorBlack);
+    }
+
+    small {
+        font-size: 12px;
+        color: var(--ColorGray);
+    }
+
+    svg {
+        color: var(--ColorPrimary);
+    }
+
+    // Mit Bild: Hinweis nur beim Überfahren/Ziehen, auf dunklem Schleier
+    .has-image & {
+        background-color: color-mix(in srgb, black 55%, transparent);
+        opacity: 0;
+        transition: opacity 0.15s ease;
+
+        strong, small, svg {
+            color: white;
+        }
+    }
+
+    .has-image.is-dragging &,
+    .has-image:has(.file-input-hidden:focus-visible) & {
+        opacity: 1;
+    }
+
+    @media (hover: hover) {
+        .has-image:hover & {
+            opacity: 1;
+        }
+    }
+
+    // Touch: kein Überfahren — Hinweis dauerhaft, damit klar ist, dass man tippen kann
+    @media (hover: none) {
+        .has-image & {
+            opacity: 1;
+        }
+    }
+}
+
+.org-settings-modal_cover-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: -4px;
+}
+
+// ── Totems ─────────────────────────────────────────
+
+.org-settings-modal_totems {
+    display: flex;
+    flex-direction: column;
+}
+
+.org-settings-modal_totem {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--ColorLightGray);
+    cursor: pointer;
+
+    &:last-child {
+        border-bottom: none;
+    }
+}
+
+.org-settings-modal_totem-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    small {
+        font-size: 12.5px;
+        line-height: 1.4;
+        color: var(--ColorGray);
+    }
+}
+
+.org-settings-modal_totem-label {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+// ── Speicher ───────────────────────────────────────
+
+.org-settings-modal_storage {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+
+    > div {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    @include media(max-smartphone) {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
+
+// ── Bio ────────────────────────────────────────────
+
+.org-settings-modal_bio {
+    margin: 4px 0 0;
+
+    textarea {
+        resize: vertical;
+        min-height: 90px;
+    }
+}
+
+.org-settings-modal_bio-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+
+    small {
+        font-weight: 400;
+        font-size: 12px;
+        color: var(--ColorGray);
+
+        &.is-over {
+            color: var(--ColorStatusBad);
+        }
+    }
+}
+
+// ── Benutzername ───────────────────────────────────
+
+.org-settings-modal_username {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    > span {
+        color: var(--ColorGray);
+        font-weight: 600;
+    }
+
+    input {
+        flex: 1;
+        min-width: 0;
+    }
+}
+
+.org-settings-modal_hint {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--ColorGray);
+}

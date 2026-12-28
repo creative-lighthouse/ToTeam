@@ -23,6 +23,7 @@ use SilverStripe\Security\Member;
 class StorageApiController extends ApiController
 {
     private static $url_segment = 'api/v1/storage';
+    private static $totem = 'inventory';
 
     private static $allowed_actions = [
         'index',

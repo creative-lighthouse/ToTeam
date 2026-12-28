@@ -172,47 +172,18 @@ button.text-page_badge {
     transition: padding-right 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.text-page--with-comments {
+.text-page--with-comments,
+.text-page--with-panel {
     @media (min-width: 1300px) {
         padding-right: 21rem;
     }
 }
 
-.text-page_save {
-    white-space: nowrap;
-    opacity: 0.6;
-
-    // Echtzeit verbunden
-    &--live {
-        color: var(--ColorStatusGood);
-        opacity: 1;
-
-        &::before {
-            content: "";
-            display: inline-block;
-            width: 7px;
-            height: 7px;
-            margin-right: 0.35rem;
-            border-radius: 50%;
-            background: currentColor;
-            vertical-align: 1px;
-        }
-    }
-
-    &--offline {
-        color: var(--ColorStatusWarning);
-        opacity: 1;
-    }
-
-    &--error,
-    &--conflict {
-        color: var(--ColorStatusBad);
-        opacity: 1;
-        font-weight: 600;
-    }
-
-    @include media(max-medium) {
-        display: none;
+// Pläne (Board …) füllen die Breite: dort macht die Seitenleiste immer Platz,
+// sonst lägen Zoom und Speicherstand unter ihr — auf Telefonen ist sie ein Blatt unten
+.text-page--plan.text-page--with-panel {
+    @include media(medium) {
+        padding-right: 21rem;
     }
 }
 
@@ -320,37 +291,66 @@ button.text-page_badge {
     }
 }
 
-.text-page_icon-picker {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(2.2rem, 1fr));
-    gap: 0.2rem;
-    max-width: 26rem;
-    margin-top: 0.5rem;
-    padding: 0.5rem;
-    border: 1px solid var(--ColorLightGray);
-    border-radius: 0.5rem;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
-}
-
-.text-page_icon-option {
+// Icon und Titel der aktuellen Seite in der Kopfzeile: anklickbar zum Ändern
+.text-page_crumb-btn {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    height: 2.2rem;
+    min-width: 0;
+    padding: 0.1rem 0.2rem;
     border: none;
-    border-radius: 0.375rem;
+    border-radius: 0.3rem;
     background: none;
-    color: var(--ColorBlack);
+    color: inherit;
+    font: inherit;
     cursor: pointer;
 
-    &:hover {
+    &:hover,
+    &[aria-expanded="true"] {
         background: var(--ColorVeryLightGray);
     }
+}
 
-    &--active {
-        background: var(--ColorPrimary);
-        color: var(--ColorWhite);
+// Gleicher Platz ohne Bearbeitungsrecht und beim Laden (views/Text.vue), nur nicht klickbar
+.text-page_crumb-btn.is-static {
+    // ist ein <span>: die Kürzungsregel für Pfad-Elemente (.text-page_crumb span) nicht anwenden
+    max-width: none;
+    overflow: visible;
+    cursor: default;
+
+    &:hover {
+        background: none;
     }
+}
+
+.text-page_crumb-title span {
+    max-width: 18rem;
+}
+
+.text-page_crumb-input {
+    min-width: 6rem;
+    max-width: 22rem;
+    padding: 0.1rem 0.3rem;
+    border: 1px solid var(--ColorPrimary);
+    border-radius: 0.3rem;
+    background: var(--ColorWhite);
+    color: var(--ColorBlack);
+    font: inherit;
+    outline: none;
+}
+
+// In der Kopfzeile: schwebt unter dem Titel über dem Inhalt
+.text-page_bar .text-page_icon-picker--bar {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    left: 1rem;
+    z-index: 2;
+    width: min(26rem, calc(100% - 2rem));
+    margin-top: 0;
+}
+
+// Ohne große Überschrift (Tabellen, Pläne): etwas Luft unter der Kopfzeile
+.text-page--no-head > .text-sheet-page {
+    padding-top: 1.25rem;
 }
 
 .text-page_edited {
@@ -515,4 +515,94 @@ button.text-page_badge {
     &.is-added { background: var(--DiffInsert); }
     &.is-changed { background: var(--DiffChange); }
     &.is-removed { background: var(--DiffDelete); }
+}
+
+// Seite in einem geschlossenen Notizbuch (Archiv)
+.text-page_archived {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    max-width: var(--TextColumn);
+    margin: 0.75rem auto 0;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: var(--BorderRadiusSmall);
+    background: var(--ColorVeryLightGray);
+    font-size: 0.9rem;
+
+    span {
+        flex: 1;
+        min-width: 12rem;
+    }
+}
+
+// Während eine Seite lädt (views/Text.vue): nur Kopfzeile und ein leiser Hinweis
+.text-page--loading .text-page_bar {
+    min-height: var(--TextBarHeight, 3rem);
+}
+
+.text-page_loading {
+    max-width: var(--TextColumn);
+    margin: 0 auto;
+    padding: 2.5rem clamp(1rem, 4vw, 3rem) 0;
+    opacity: 0.5;
+    // Erst bei längerem Laden zeigen, sonst blitzt der Text nur kurz auf
+    animation: text-page-loading-in 0.2s ease 0.4s both;
+}
+
+@keyframes text-page-loading-in {
+    from { opacity: 0; }
+}
+
+// Handy: Kopfzeile in zwei Zeilen, damit mehr vom Titel sichtbar bleibt.
+// Oben "Seiten" (views/Text.vue, Slot bar-start), Hinweise, Kommentare und das
+// Drei-Punkte-Menü; unten Pfad/Titel und der Modus-Umschalter. Die Aktionen
+// werden per display: contents direkt Teil der Kopfzeile und über order verteilt;
+// ::after erzwingt den Umbruch. --TextBarHeight (in TextPage.scss) wächst mit,
+// damit alles, was darunter klebt, weiter passt.
+@include media(max-medium) {
+    .text-page_bar {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        row-gap: 0.25rem;
+        column-gap: 0.4rem;
+        padding-top: 0.3rem;
+        padding-bottom: 0.3rem;
+
+        &::after {
+            content: "";
+            order: 5;
+            flex-basis: 100%;
+            height: 0;
+        }
+
+        > .text-sidebar-toggle--bar {
+            order: 0;
+            margin-right: auto;
+        }
+
+        .text-page_bar-actions {
+            display: contents;
+        }
+
+        .text-page_bar-actions > * {
+            order: 1;
+        }
+
+        .app-modal-menu {
+            order: 2;
+        }
+
+        .text-page_breadcrumbs {
+            order: 10;
+            flex: 1 1 0;
+            min-width: 0;
+        }
+
+        .text-mode-toggle {
+            order: 11;
+            flex: 0 0 auto;
+        }
+    }
 }

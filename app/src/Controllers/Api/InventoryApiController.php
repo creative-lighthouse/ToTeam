@@ -32,6 +32,7 @@ class InventoryApiController extends ApiController
     use AttachmentUploads;
 
     private static $url_segment = 'api/v1/inventory';
+    private static $totem = 'inventory';
 
     private static $allowed_actions = [
         'index',

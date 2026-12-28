@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Auth\JwtHelper;
 use App\History\HistoryEntry;
 use App\Teams\Organization;
+use App\Teams\TotemContext;
 use SilverStripe\Control\Controller;
 use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Control\HTTPResponse;
@@ -23,6 +24,23 @@ class ApiController extends Controller
     private static $allowed_actions = [
         'index'
     ];
+
+    /**
+     * Totem, zu dem dieser Controller gehört (Schlüssel aus OrgPermissions::TOTEMS).
+     * Während seiner Aktionen gelten Organisationen, in denen die Person das Totem
+     * nicht hat, als fremd ({@see \App\Teams\TotemContext}). null = keinem Totem.
+     * @config
+     */
+    private static $totem = null;
+
+    protected function handleAction($request, $action)
+    {
+        $totem = static::config()->get('totem');
+        if (!$totem) {
+            return parent::handleAction($request, $action);
+        }
+        return TotemContext::run($totem, fn () => parent::handleAction($request, $action));
+    }
     
     /**
      * CORS and JSON response setup

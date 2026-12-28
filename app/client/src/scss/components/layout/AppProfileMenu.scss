@@ -1,0 +1,388 @@
+@use "../../base/variables" as *;
+
+// Profilmenü oben rechts (layout/AppProfileMenu): Avatar-Schalter in der Kopfzeile
+// und das Dropdown darunter (per Teleport direkt in <body>).
+
+.AppProfileMenu_toggle {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 5px;
+    margin: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+    appearance: none;
+    transition: scale 0.1s ease-out;
+
+    &:active {
+        scale: 0.9;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: -2px;
+    }
+
+    .AppProfileMenu_avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        object-fit: cover;
+        display: block;
+        box-shadow: 0 0 0 2px var(--ColorWhite);
+        transition: box-shadow 0.15s ease;
+
+        &--placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--ColorPrimary);
+            color: var(--ColorWhite);
+            font-size: 13px;
+            font-weight: 700;
+        }
+    }
+
+    &.is-open .AppProfileMenu_avatar {
+        box-shadow: 0 0 0 2px var(--ColorPrimary);
+    }
+}
+
+// Offene Bewerbungen: Punkt am Avatar, die Zahl steht am Eintrag "Organisationen"
+.AppProfileMenu_dot {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: var(--ColorStatusBad);
+    border: 2px solid var(--ColorVeryLightGray);
+    pointer-events: none;
+}
+
+// Unsichtbare Fläche: Klick daneben schließt
+.AppProfileMenu_backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 140;
+}
+
+.AppProfileMenu {
+    position: fixed;
+    top: calc(var(--AppHeaderHeight) - 2px);
+    right: 10px;
+    z-index: 150;
+    width: 300px;
+    max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - var(--AppHeaderHeight) - 20px);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 8px;
+    box-sizing: border-box;
+    background-color: var(--ColorWhite);
+    border-radius: var(--BorderRadiusMedium);
+    box-shadow: var(--BoxShadowMenu);
+    transform-origin: top right;
+
+    a, button {
+        &:focus-visible {
+            outline: 2px solid var(--ColorPrimary);
+            outline-offset: -2px;
+        }
+    }
+}
+
+.AppProfileMenu_profile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    border-radius: var(--BorderRadiusSmall);
+    color: var(--ColorBlack);
+    text-decoration: none;
+
+    @include hover {
+        background-color: var(--ColorVeryLightGray);
+    }
+
+    .AppProfileMenu_profile-avatar {
+        width: 48px;
+        height: 48px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        object-fit: cover;
+        display: block;
+
+        &--placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--ColorPrimary);
+            color: var(--ColorWhite);
+            font-weight: 700;
+        }
+    }
+}
+
+.AppProfileMenu_profile-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    strong {
+        font-size: 16px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    small {
+        font-size: 12px;
+        color: var(--ColorGray);
+    }
+}
+
+.AppProfileMenu_list {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 4px 0 0;
+    border-top: 1px solid var(--ColorLightGray);
+}
+
+.AppProfileMenu_separator {
+    height: 1px;
+    margin: 4px 0;
+    background-color: var(--ColorLightGray);
+}
+
+.AppProfileMenu_item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 44px;
+    padding: 6px 10px;
+    margin: 0;
+    border: none;
+    border-radius: var(--BorderRadiusSmall);
+    background: none;
+    color: var(--ColorBlack);
+    font: inherit;
+    font-size: 15px;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+
+    @include hover {
+        background-color: var(--ColorVeryLightGray);
+    }
+
+    &:active {
+        background-color: var(--ColorLightGray);
+    }
+
+    &.is-active {
+        color: var(--ColorPrimary);
+        font-weight: 600;
+    }
+
+    &--logout {
+        color: var(--ColorStatusBad);
+
+        .AppProfileMenu_icon {
+            color: var(--ColorStatusBad);
+        }
+    }
+}
+
+.AppProfileMenu_icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    color: var(--ColorPrimary);
+
+    svg {
+        width: 20px;
+        height: 20px;
+    }
+
+    // Totem-Bild wie in der App-Leiste
+    &--totem img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+}
+
+.AppProfileMenu_label {
+    flex: 1;
+    min-width: 0;
+}
+
+.AppProfileMenu_badge {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    border-radius: 10px;
+    background-color: var(--ColorStatusBad);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.AppProfileMenu_footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    .AppProfileMenu_item {
+        flex: 1;
+        width: auto;
+    }
+}
+
+// Zeile mit zwei Bedienelementen (Einstellungen + Hell/Dunkel-Schalter)
+.AppProfileMenu_row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-right: 10px;
+
+    .AppProfileMenu_item {
+        flex: 1;
+        width: auto;
+    }
+}
+
+// Hell/Dunkel-Schalter: Daumen mit Sonne bzw. Mond gleitet über die Spur
+.AppProfileMenu_theme {
+    position: relative;
+    flex-shrink: 0;
+    width: 50px;
+    height: 28px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    border-radius: 999px;
+    background-color: var(--ColorLightGray);
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 2px;
+    }
+
+    .AppProfileMenu_theme-thumb {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background-color: #fff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+        transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.64, 1);
+
+        svg {
+            position: absolute;
+            inset: 4px;
+            width: 14px;
+            height: 14px;
+            transition: opacity 0.25s ease, transform 0.35s ease;
+        }
+    }
+
+    .AppProfileMenu_theme-sun {
+        color: #e8a317;
+    }
+
+    .AppProfileMenu_theme-moon {
+        color: #3f567c;
+        opacity: 0;
+        transform: rotate(-90deg) scale(0.5);
+    }
+
+    &.is-dark {
+        background-color: var(--ColorPrimary);
+
+        .AppProfileMenu_theme-thumb {
+            transform: translateX(22px);
+        }
+
+        .AppProfileMenu_theme-sun {
+            opacity: 0;
+            transform: rotate(90deg) scale(0.5);
+        }
+
+        .AppProfileMenu_theme-moon {
+            opacity: 1;
+            transform: none;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        &,
+        .AppProfileMenu_theme-thumb,
+        .AppProfileMenu_theme-thumb svg {
+            transition: none;
+        }
+    }
+}
+
+// Versionsnummer rechts neben "Abmelden", öffnet die Neuigkeiten
+.AppProfileMenu_version {
+    flex-shrink: 0;
+    padding: 6px 8px;
+    margin: 0;
+    border: none;
+    border-radius: var(--BorderRadiusSmall);
+    background: none;
+    color: var(--ColorGray);
+    font: inherit;
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+
+    @include hover {
+        color: var(--ColorPrimary);
+        text-decoration: underline;
+    }
+}
+
+.profile-menu-enter-active,
+.profile-menu-leave-active {
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.profile-menu-enter-from,
+.profile-menu-leave-to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .profile-menu-enter-active,
+    .profile-menu-leave-active {
+        transition: opacity 0.1s ease;
+    }
+
+    .profile-menu-enter-from,
+    .profile-menu-leave-to {
+        transform: none;
+    }
+}

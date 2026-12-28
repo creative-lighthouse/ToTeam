@@ -2,6 +2,7 @@
   <AppModal
     ref="modal"
     :class="`event-modal--${event.Status}`"
+    :menu="menu"
     @close="$emit('close')"
   >
     <template #header>
@@ -55,6 +56,9 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useOrganizationsStore } from '@stores/organizations'
+import { useEventsStore } from '@stores/events'
+import { confirmDialog } from '@utils/confirm'
+import { toast } from '@utils/toast'
 import AppModal from '@components/ui/AppModal.vue'
 import EventDialogHeader from './EventDialogHeader.vue'
 import EventInfo from './EventInfo.vue'
@@ -69,9 +73,38 @@ const props = defineProps({
   event: { type: Object, required: true }
 })
 
-const emit = defineEmits(['close', 'participation-changed', 'time-changed', 'notes-changed', 'ride-changed', 'food-changed', 'edit-appointment'])
+const emit = defineEmits(['close', 'participation-changed', 'time-changed', 'notes-changed', 'ride-changed', 'food-changed', 'edit-appointment', 'reverted-to-poll'])
 
 const orgsStore = useOrganizationsStore()
+const eventsStore = useEventsStore()
+
+// Selten gebraucht, daher im Drei-Punkte-Menü: aus einer Terminfindung festgelegt → zurückverwandeln
+const menu = computed(() => [
+  props.event.CanRevertToPoll && { label: 'Zurück in Terminfindung', onClick: revertToPoll, danger: true },
+])
+
+function plural(count, one, many) {
+  return count === 1 ? one : `${count} ${many}`
+}
+
+async function revertToPoll() {
+  const answers = (props.event.Participations ?? []).length
+  const confirmed = await confirmDialog({
+    title: 'Zurück in eine Terminfindung?',
+    text: `„${props.event.Title}“ wird wieder zur Terminfindung mit allen Optionen und Stimmen von damals; der feste Termin wird gelöscht.`
+      + (answers ? `\n\nDabei gehen ${plural(answers, 'eine Zu- oder Absage', 'Zu- und Absagen')} zu diesem Termin verloren.` : '')
+      + '\n\nÄnderungen am Termin seit dem Festlegen (z. B. Uhrzeit oder Beschreibung) werden nicht übernommen.',
+    confirmLabel: 'Zurückverwandeln',
+    danger: true,
+  })
+  if (!confirmed) return
+  try {
+    await eventsStore.revertToPoll(props.event.ID)
+    emit('reverted-to-poll')
+  } catch (err) {
+    toast.error('Zurückverwandeln nicht möglich', { text: err.message, duration: 8000 })
+  }
+}
 const modal = ref(null)
 const statusMessage = ref(null)
 

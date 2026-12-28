@@ -29,7 +29,6 @@
         <AppToggle v-model="prefs.NotifyEvents" label="Termine" field-class="settings-toggle" @update:model-value="savePrefs" />
         <AppToggle v-model="prefs.NotifyAnnouncements" label="Beiträge von Organisationen" field-class="settings-toggle" @update:model-value="savePrefs" />
         <AppToggle v-model="prefs.NotifyMeals" label="Essensvorschläge" field-class="settings-toggle" @update:model-value="savePrefs" />
-        <AppToggle v-model="prefs.NotifyMaps" label="Lagepläne" field-class="settings-toggle" @update:model-value="savePrefs" />
         <AppToggle v-model="prefs.NotifyApplications" label="Organisationen: Bewerbungen &amp; Einladungen" field-class="settings-toggle" @update:model-value="savePrefs" />
         <AppToggle v-model="prefs.NotifyInventory" label="Inventar-Ausleihen" field-class="settings-toggle" @update:model-value="savePrefs" />
         <AppToggle v-model="prefs.NotifyFeedback" label="Kommentare zu Feedback" field-class="settings-toggle" @update:model-value="savePrefs" />
@@ -40,7 +39,12 @@
     <section class="settings-section">
       <h3 class="settings-section_title">Erscheinungsbild</h3>
 
-      <AppToggle v-model="darkMode" label="Dark Mode" field-class="settings-toggle" @update:model-value="applyDarkMode" />
+      <AppToggle v-model="darkMode" label="Dark Mode" field-class="settings-toggle" />
+
+      <div class="settings-push">
+        <p class="settings-push_status">Welche Totems unten in der Appbar stehen</p>
+        <AppButton size="small" variant="secondary" @click="customizeAppBar">Appbar anpassen</AppButton>
+      </div>
     </section>
   </AppModal>
 </template>
@@ -50,7 +54,7 @@ import { ref, reactive, computed } from 'vue'
 import { apiGet, apiPost } from '@utils/api'
 import { useUiStore } from '@stores/ui'
 import { getPushPermission, enablePush, registerPushToken } from '@utils/push'
-import { isDarkMode, setDarkMode } from '@utils/theme'
+import { useDarkMode } from '@utils/theme'
 import AppModal from '@components/ui/AppModal.vue'
 import AppToggle from '@components/ui/AppToggle.vue'
 import AppButton from '@components/ui/AppButton.vue'
@@ -64,14 +68,13 @@ const prefs = reactive({
   NotifyEvents: true,
   NotifyAnnouncements: true,
   NotifyMeals: true,
-  NotifyMaps: true,
   NotifyApplications: true,
   NotifyInventory: true,
   NotifyFeedback: true,
 })
 
 // Das Theme setzt app.js schon vor dem Mounten, daher hier direkt lesbar
-const darkMode = ref(isDarkMode())
+const darkMode = useDarkMode()
 
 // ── Push auf diesem Gerät ──
 const pushPermission = ref(getPushPermission())
@@ -149,7 +152,6 @@ async function loadPrefs() {
     prefs.NotifyEvents = data.NotifyEvents
     prefs.NotifyAnnouncements = data.NotifyAnnouncements
     prefs.NotifyMeals = data.NotifyMeals
-    prefs.NotifyMaps = data.NotifyMaps
     prefs.NotifyApplications = data.NotifyApplications
     prefs.NotifyInventory = data.NotifyInventory
     prefs.NotifyFeedback = data.NotifyFeedback
@@ -168,8 +170,9 @@ async function savePrefs() {
   }
 }
 
-function applyDarkMode() {
-  setDarkMode(darkMode.value)
+function customizeAppBar() {
+  close()
+  uiStore.requestAppBarCustomize()
 }
 
 defineExpose({ open, close })

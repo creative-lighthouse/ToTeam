@@ -24,6 +24,7 @@ use SilverStripe\Security\Member;
 class FoodApiController extends ApiController
 {
     private static $url_segment = 'api/v1/food';
+    private static $totem = 'food';
 
     private static $allowed_actions = [
         'index',

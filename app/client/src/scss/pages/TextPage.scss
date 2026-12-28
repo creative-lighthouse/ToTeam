@@ -19,7 +19,8 @@ body .area_content .section.section--TextPage.section--TextPage {
 
     @include media(max-medium) {
         display: block;
-        margin-top: 0;
+        // Kopfzeile einer Seite hat hier zwei Zeilen (TextPageView.scss)
+        --TextBarHeight: 5rem;
     }
 }
 
@@ -37,19 +38,63 @@ body .area_content .section.section--TextPage.section--TextPage {
         overflow: hidden;
         font-size: 0.875rem;
 
+        // Handy: Schublade von links über dem Inhalt, mit dem Knopf "Seiten" ein- und ausgefahren.
+        // visibility mit Verzögerung, damit die eingefahrene Leiste nicht per Tab erreichbar ist.
         @include media(max-medium) {
-            display: none;
-            position: static;
-            height: auto;
-            padding-bottom: 0.75rem;
-            border-right: none;
-            border-bottom: 1px solid var(--ColorLightGray);
+            position: fixed;
+            top: var(--AppHeaderHeight);
+            left: 0;
+            z-index: 60;
+            width: min(85vw, 20rem);
+            height: calc(100dvh - var(--AppHeaderHeight));
+            border-right: 1px solid var(--ColorLightGray);
+            box-shadow: none;
+            transform: translateX(-100%);
+            visibility: hidden;
+            transition: transform 0.25s ease, visibility 0s linear 0.25s, box-shadow 0.25s ease;
         }
     }
 
     &.text-layout--sidebar-open .text-sidebar {
         @include media(max-medium) {
-            display: flex;
+            transform: translateX(var(--TextSidebarDrag, 0px));
+            visibility: visible;
+            box-shadow: 0 0 24px rgba(0, 0, 0, 0.25);
+            transition: transform 0.25s ease, visibility 0s, box-shadow 0.25s ease;
+        }
+    }
+
+    // Beim Wischen folgt die Leiste dem Finger
+    &.text-layout--sidebar-dragging .text-sidebar {
+        transition: none;
+    }
+
+    // Abgedunkelter Hintergrund hinter der offenen Schublade; Tippen schließt sie
+    .text-sidebar-backdrop {
+        display: none;
+
+        @include media(max-medium) {
+            display: block;
+            position: fixed;
+            inset: var(--AppHeaderHeight) 0 0 0;
+            z-index: 59;
+            background: rgba(0, 0, 0, 0.35);
+            opacity: 0;
+            pointer-events: none;
+            touch-action: none;
+            transition: opacity 0.25s ease;
+        }
+    }
+
+    &.text-layout--sidebar-open .text-sidebar-backdrop {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .text-sidebar,
+        .text-sidebar-backdrop {
+            transition: none !important;
         }
     }
 
@@ -68,6 +113,39 @@ body .area_content .section.section--TextPage.section--TextPage {
         @include media(max-medium) {
             display: inline-flex;
         }
+    }
+
+    // Kopf der Schublade (nur Handy): der Knopf liegt genau dort, wo außen "Seiten" steht
+    .text-sidebar_drawer-head {
+        display: none;
+
+        @include media(max-medium) {
+            display: block;
+            flex: 0 0 auto;
+            padding: 0 0 0.4rem 0.35rem;
+
+            .text-sidebar-toggle {
+                margin: 0;
+            }
+        }
+    }
+
+    // Variante in der Kopfzeile einer Seite: erste Zeile, ganz links
+    .text-sidebar-toggle--bar {
+        @include media(max-medium) {
+            flex: 0 0 auto;
+            margin: 0 0 0 -0.4rem;
+            padding: 0.25rem 0.6rem;
+            font-size: 0.85rem;
+
+            &[aria-expanded="true"] {
+                background: var(--ColorLightGray);
+            }
+        }
+    }
+
+    .text-sidebar-toggle.is-open {
+        background: var(--ColorLightGray);
     }
 
     // Organisationswechsel und Lupe (Suche im Modal, TextSearchModal) in einer Zeile —
@@ -100,10 +178,6 @@ body .area_content .section.section--TextPage.section--TextPage {
         max-height: 33dvh;
         overflow-y: auto;
         overscroll-behavior: contain;
-
-        @include media(max-medium) {
-            max-height: none;
-        }
     }
 
     .text-sidebar_scroll {
@@ -115,11 +189,6 @@ body .area_content .section.section--TextPage.section--TextPage {
         overflow-y: auto;
         padding: 0.4rem 0 100px; // unten frei für die schwebende Menüleiste
         overscroll-behavior: contain;
-
-        @include media(max-medium) {
-            overflow: visible;
-            padding-bottom: 0.75rem;
-        }
     }
 
     .text-sidebar_search-btn {
@@ -184,6 +253,14 @@ body .area_content .section.section--TextPage.section--TextPage {
         }
     }
 
+    // Überschrift ohne Aufklappen (Notizbücher): steht auf Höhe der Toggle-Überschriften
+    .text-sidebar_section-heading {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.1rem 0.2rem 0.1rem 0;
+        color: var(--ColorBlack);
+    }
+
     .text-sidebar_section-chevron {
         opacity: 0.5;
         transition: transform 0.15s ease;
@@ -226,8 +303,17 @@ body .area_content .section.section--TextPage.section--TextPage {
         gap: 0.15rem;
     }
 
+    // Archiv + Papierkorb: dicht untereinander, mit Abstand und Linie zum Seitenbaum
+    .text-sidebar_links {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        margin-top: 1rem;
+        padding-top: 0.5rem;
+        border-top: 1px solid var(--ColorVeryLightGray);
+    }
+
     .text-sidebar_link {
-        margin-top: 0.5rem;
         padding: 0.3rem 0.5rem;
         font: inherit;
     }

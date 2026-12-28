@@ -121,7 +121,7 @@
     <!-- Im Dialog statt nach body, sonst läge das Menü hinter dem Top Layer -->
     <ContextMenu ref="participantMenu" />
 
-    <template v-if="canManageContent && sortedOptions.length" #actions>
+    <template v-if="canFinalize && sortedOptions.length" #actions>
       <AppButton variant="primary" @click="openFinalize">Termin festlegen</AppButton>
     </template>
 
@@ -207,13 +207,21 @@ function toggle(option) {
 
 const finalizeModal = ref(null)
 function openFinalize() {
-  finalizeModal.value?.open({ pollId: props.event.PollID, options: sortedOptions.value })
+  finalizeModal.value?.open({ pollId: props.event.PollID, title: props.event.Title, options: sortedOptions.value })
 }
 
 const canManageContent = computed(() => {
   const orgIds = props.event.OrganizationIDs ?? []
   return orgsStore.organizations.some(o =>
     orgIds.includes(o.ID) && o.Permissions?.includes('CALENDAR_MANAGE')
+  )
+})
+
+// Termin festlegen ist ein eigenes Recht (CALENDAR_FINALIZE_POLLS), nicht Teil von "Termine verwalten"
+const canFinalize = computed(() => {
+  const orgIds = props.event.OrganizationIDs ?? []
+  return orgsStore.organizations.some(o =>
+    orgIds.includes(o.ID) && o.Permissions?.includes('CALENDAR_FINALIZE_POLLS')
   )
 })
 

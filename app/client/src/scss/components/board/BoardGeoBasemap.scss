@@ -1,0 +1,35 @@
+@use "../../base/variables" as *;
+
+// Umgebungskarte unter einem verorteten Board (BoardGeoBasemap.vue) — liegt unter der Bühne
+.board-geo-basemap {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+
+    // Größe und matrix3d setzt BoardGeoBasemap.vue; Ursprung oben links wie die Bühne
+    .board-geo-basemap_map {
+        position: absolute;
+        top: 0;
+        left: 0;
+        transform-origin: 0 0;
+    }
+
+    .board-geo-basemap_attribution {
+        position: absolute;
+        right: 16px;
+        bottom: 64px;
+        z-index: 1;
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.8);
+        color: #333;
+        font-size: 11px;
+    }
+}
+
+// Ohne Raster, wenn die Karte darunter liegt
+.board-viewport.has-basemap {
+    background-image: none !important;
+}

@@ -1,0 +1,69 @@
+@use "../../base/variables" as *;
+
+// Pille unten links im Bearbeitungsbereich (rechts neben der Seitenleiste), über dem
+// schwebenden Menüband — gleiche Höhe wie die Zoom-Leiste von Board und Sitzplan
+.text-save-status {
+    position: fixed;
+    z-index: 20;
+    left: calc(var(--TextSidebarWidth, 0px) + 16px);
+    bottom: 88px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 320px;
+    margin: 0;
+    padding: 6px 12px;
+    border-radius: var(--BorderRadiusLarge);
+    background: color-mix(in srgb, var(--ColorWhite) 92%, transparent);
+    box-shadow: var(--BoxShadowMenu);
+    color: var(--ColorGray);
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+
+    @include media(max-medium) {
+        left: 16px;
+    }
+}
+
+.text-save-status_dot {
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--ColorStatusGood);
+}
+
+.text-save-status--live {
+    color: var(--ColorStatusGood);
+    font-weight: 700;
+
+    .text-save-status_dot {
+        animation: text-save-pulse 2s ease-in-out infinite;
+    }
+}
+
+.text-save-status--pending .text-save-status_dot,
+.text-save-status--connecting .text-save-status_dot,
+.text-save-status--offline .text-save-status_dot {
+    background: var(--ColorStatusWarning);
+}
+
+.text-save-status--saving .text-save-status_dot {
+    background: var(--ColorPrimary);
+    animation: text-save-pulse 1s ease-in-out infinite;
+}
+
+.text-save-status--error,
+.text-save-status--conflict,
+.text-save-status--denied {
+    color: var(--ColorStatusBad);
+
+    .text-save-status_dot {
+        background: var(--ColorStatusBad);
+    }
+}
+
+@keyframes text-save-pulse {
+    50% { opacity: 0.25; }
+}

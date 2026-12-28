@@ -1,0 +1,397 @@
+@use "../../base/variables" as *;
+
+// Rollen & Berechtigungen (OrgRolesEditModal): Desktop zweigeteilt (Rollen links,
+// Rechte rechts), auf dem Handy Rollen-Dropdown oben. Nur die Rechte-Liste und die
+// Rollenliste scrollen — Titel und Suche bleiben stehen.
+.org-roles-edit-modal {
+    text-align: left;
+    width: 100%;
+    max-width: 960px;
+    height: 90dvh;
+
+    @include media(medium) {
+        height: min(760px, 90dvh);
+    }
+
+    .app-modal_body {
+        padding: 0;
+        gap: 0;
+        overflow: hidden;
+    }
+
+    .app-modal_error {
+        margin: 0 12px 12px;
+        flex-shrink: 0;
+    }
+}
+
+.org-roles-edit-modal_layout {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+
+    @include media(medium) {
+        display: grid;
+        grid-template-columns: 240px 1fr;
+    }
+}
+
+// ── Rollenliste (nur Desktop) ──────────────────────
+
+.org-roles-edit-modal_roles {
+    display: none;
+
+    @include media(medium) {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-height: 0;
+        padding: 12px;
+        border-right: 1px solid var(--ColorLightGray);
+        background-color: var(--ColorVeryLightGray);
+    }
+}
+
+.org-roles-edit-modal_role-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    scrollbar-width: thin;
+}
+
+.org-roles-edit-modal_role {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: var(--BorderRadiusSmall);
+    background: none;
+    color: var(--ColorBlack);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    @include hover {
+        background-color: var(--ColorLightGray);
+    }
+
+    &.is-active {
+        background-color: var(--ColorWhite);
+        border-color: var(--ColorPrimary);
+        box-shadow: inset 3px 0 0 var(--ColorPrimary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 1px;
+    }
+}
+
+.org-roles-edit-modal_role-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.org-roles-edit-modal_role-meta {
+    font-size: 12px;
+    color: var(--ColorGray);
+}
+
+// Ungespeicherte Änderungen
+.org-roles-edit-modal_dirty {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--ColorPrimary);
+    flex-shrink: 0;
+}
+
+.org-roles-edit-modal_add {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+// ── Rechte ─────────────────────────────────────────
+
+.org-roles-edit-modal_detail {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.org-roles-edit-modal_head {
+    flex-shrink: 0;
+    padding: 12px;
+    border-bottom: 1px solid var(--ColorLightGray);
+    // .modalform bringt ein Grid mit; hier genügt eine Spalte
+    display: flex !important;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.org-roles-edit-modal_head .field {
+    width: 100%;
+
+    input,
+    select {
+        width: 100%;
+        box-sizing: border-box;
+    }
+}
+
+.org-roles-edit-modal_picker {
+    width: 100%;
+
+    @include media(medium) {
+        display: none;
+    }
+}
+
+.org-roles-edit-modal_search {
+    margin-bottom: 0;
+    width: 100%;
+
+    .app-search-bar_input {
+        height: 38px;
+    }
+}
+
+.org-roles-edit-modal_permissions {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px 12px 16px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ColorGray) transparent;
+}
+
+.org-roles-edit-modal_hint,
+.org-roles-edit-modal_empty {
+    margin: 12px 0 0;
+    font-size: 13px;
+    color: var(--ColorGray);
+}
+
+.org-roles-edit-modal_hint {
+    padding: 10px 12px;
+    border-left: 3px solid var(--ColorPrimary);
+    border-radius: var(--BorderRadiusSmall);
+    background-color: var(--ColorVeryLightGray);
+    color: var(--ColorBlack);
+}
+
+// Trennlinie zwischen den Kategorien: aus der Textfarbe gemischt, damit sie im
+// dunklen Design hell (fast weiß) und im hellen auf weißem Grund trotzdem sichtbar ist
+.org-roles-edit-modal_category {
+    padding-top: 14px;
+
+    & + & {
+        margin-top: 10px;
+        border-top: 2px solid color-mix(in srgb, var(--ColorBlack) 22%, transparent);
+
+        body.theme--dark & {
+            border-top-color: color-mix(in srgb, var(--ColorBlack) 60%, transparent);
+        }
+    }
+}
+
+// Totem für die Organisation aus: Kategorie bzw. Totem-Zeile ausgegraut, Hinweis bleibt lesbar
+.org-roles-edit-modal_category.is-org-off .org-roles-edit-modal_permission,
+.org-roles-edit-modal_permission.is-org-off {
+    opacity: 0.45;
+}
+
+.org-roles-edit-modal_org-off {
+    margin: 2px 0 6px;
+    padding: 8px 10px;
+    border-left: 3px solid var(--ColorStatusWarning);
+    border-radius: var(--BorderRadiusSmall);
+    background-color: var(--ColorStatusWarningAccent);
+    color: var(--ColorBlack);
+    font-size: 12.5px;
+    line-height: 1.4;
+}
+
+// Administrator: übergreifend, über allen Kategorien
+.org-roles-edit-modal_admin {
+    margin-top: 12px;
+    padding: 2px 12px;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: var(--BorderRadiusMedium);
+    background-color: var(--ColorVeryLightGray);
+
+    .org-roles-edit-modal_permission {
+        border-bottom: none;
+        font-weight: 600;
+    }
+
+    &.is-on {
+        border-color: var(--ColorPrimary);
+    }
+}
+
+// Bei aktivem Administrator: alle übrigen Rechte ausgegraut und nicht bedienbar
+.org-roles-edit-modal_categories.is-disabled {
+    opacity: 0.4;
+    filter: grayscale(1);
+    pointer-events: none;
+    user-select: none;
+}
+
+.org-roles-edit-modal_category-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.org-roles-edit-modal_category-title {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ColorGray);
+}
+
+.org-roles-edit-modal_category-all {
+    border: none;
+    background: none;
+    padding: 2px 4px;
+    font: inherit;
+    font-size: 12px;
+    color: var(--ColorPrimary);
+    cursor: pointer;
+
+    @include hover {
+        text-decoration: underline;
+    }
+}
+
+.org-roles-edit-modal_permission {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--ColorLightGray);
+    font-size: 14px;
+
+    &:last-child {
+        border-bottom: none;
+    }
+
+    label {
+        cursor: pointer;
+    }
+
+    &.is-implied label {
+        cursor: default;
+    }
+}
+
+.org-roles-edit-modal_permission-name {
+    align-self: flex-start;
+}
+
+// Rechts: (?) direkt neben dem Schalter, in jeder Zeile an derselben Stelle.
+// Ohne Beschreibung bleibt der Platz frei, damit die Schalter bündig stehen.
+.org-roles-edit-modal_controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    min-width: calc(22px + 6px + 44px);
+    justify-content: flex-end;
+}
+
+// (?) neben der Bezeichnung
+.org-roles-edit-modal_help-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    color: var(--ColorGray);
+    cursor: pointer;
+    flex-shrink: 0;
+
+    @include hover {
+        color: var(--ColorPrimary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 1px;
+    }
+}
+
+.org-permission-help-modal {
+    text-align: left;
+    max-width: 440px;
+
+    .app-modal_body {
+        padding: 16px;
+        gap: 12px;
+    }
+}
+
+.org-permission-help-modal_where {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    margin: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background-color: var(--ColorVeryLightGray);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ColorDarkGray);
+}
+
+.org-permission-help-modal_text {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+.org-roles-edit-modal_permission-label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.org-roles-edit-modal_permission-note {
+    font-size: 12px;
+    color: var(--ColorGray);
+}
+
+// Löschen links in der Aktionsleiste
+.org-roles-edit-modal_delete {
+    margin-right: auto;
+}
