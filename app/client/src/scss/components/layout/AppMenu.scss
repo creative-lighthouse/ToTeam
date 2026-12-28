@@ -434,6 +434,19 @@
     }
 }
 
+// Mehr als fünf Punkte (eigene Belegung): Beschriftung und Pille etwas schmaler
+.AppMenu .primary_menu.primary_menu--dense {
+    padding: 0 4px;
+
+    .nav_link > .nav_title {
+        font-size: 10px;
+    }
+
+    .nav_icon::before {
+        inset: -4px -10px;
+    }
+}
+
 // Dark Mode: inaktive Totems (graue PNGs), Mehr-Button und Beschriftung reinweiß
 // statt hellgrau (der Filter färbt die PNGs ohnehin reinweiß, also hier dasselbe)
 .theme--dark .AppMenu .primary_menu {

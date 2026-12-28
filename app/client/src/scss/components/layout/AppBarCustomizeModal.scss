@@ -1,0 +1,259 @@
+@use "../../base/variables" as *;
+
+// "Appbar anpassen": oben eine Vorschau der Leiste, darunter die übrigen Totems
+.app-bar-customize-modal {
+    max-width: 560px;
+    text-align: left;
+
+    .app-bar-customize-modal_hint {
+        margin: 0 0 16px;
+        font-size: 14px;
+        color: var(--ColorGray);
+    }
+
+    // Vorschau: Pille wie die echte Leiste
+    .app-bar-customize-modal_bar {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 4px;
+        padding: 8px;
+        border-radius: 40px;
+        background-color: var(--ColorWhite);
+        box-shadow: var(--BoxShadowMenu);
+        transition: box-shadow 0.15s ease;
+
+        &.is-over {
+            box-shadow: var(--BoxShadowMenu), 0 0 0 2px var(--ColorPrimary);
+        }
+    }
+
+    .app-bar-customize-modal_tile {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        min-width: 0;
+        min-height: 64px;
+        padding: 6px 2px;
+        border-radius: 18px;
+        color: var(--ColorBlack);
+        user-select: none;
+        -webkit-user-select: none;
+
+        &.is-pinned,
+        &.is-pool {
+            cursor: grab;
+            // Ziehen statt Scrollen, sonst nimmt der Browser die Geste
+            touch-action: none;
+            transition: background-color 0.15s ease, box-shadow 0.15s ease;
+
+            @include hover {
+                background-color: var(--ColorLightGray);
+            }
+
+            &:focus-visible {
+                outline: 2px solid var(--ColorPrimary);
+                outline-offset: 1px;
+            }
+        }
+
+        // Während des Ziehens folgt die Kachel dem Zeiger; für elementFromPoint unsichtbar
+        &.is-dragging {
+            z-index: 10;
+            pointer-events: none;
+            cursor: grabbing;
+            background-color: var(--ColorWhite);
+            box-shadow: var(--BoxShadowMenu);
+        }
+
+        &.is-empty {
+            border: 2px dashed var(--ColorLightGray);
+        }
+
+        &.is-over {
+            background-color: var(--ColorLightGray);
+            box-shadow: inset 0 0 0 2px var(--ColorPrimary);
+        }
+
+        &.is-fixed {
+            opacity: 0.55;
+        }
+    }
+
+    .app-bar-customize-modal_icon {
+        width: 26px;
+        height: 26px;
+        flex-shrink: 0;
+        // Sonst zieht der Browser das Bild selbst (natives Drag) und bricht
+        // die Pointer-Events der Kachel ab
+        pointer-events: none;
+        -webkit-user-drag: none;
+    }
+
+    .app-bar-customize-modal_label {
+        max-width: 100%;
+        font-size: 11px;
+        line-height: 13px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .app-bar-customize-modal_lock {
+        position: absolute;
+        top: 4px;
+        right: 6px;
+        width: 11px;
+        height: 11px;
+        color: var(--ColorGray);
+    }
+
+    // Antippen nimmt eine Kachel heraus — das × zeigt es an
+    .app-bar-customize-modal_remove {
+        position: absolute;
+        top: 2px;
+        right: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background-color: var(--ColorGray);
+        color: var(--ColorWhite);
+
+        svg {
+            width: 11px;
+            height: 11px;
+            stroke-width: 3;
+        }
+    }
+
+    // Mehr-Symbol wie in der Leiste, nur nachgebaut
+    .app-bar-customize-modal_more {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        width: 26px;
+        height: 26px;
+        border: 2.5px solid var(--ColorGray);
+        border-radius: 50%;
+
+        span {
+            width: 3px;
+            height: 3px;
+            border-radius: 50%;
+            background-color: var(--ColorGray);
+        }
+    }
+
+    .app-bar-customize-modal_count {
+        margin: 10px 4px 0;
+        font-size: 13px;
+        color: var(--ColorGray);
+
+        &.is-full {
+            color: var(--ColorBlack);
+        }
+    }
+
+    .app-bar-customize-modal_title {
+        margin: 22px 0 8px;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--ColorGray);
+    }
+
+    .app-bar-customize-modal_pool {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+        gap: 6px;
+        min-height: 80px;
+        padding: 6px;
+        border-radius: var(--BorderRadiusMedium);
+        background-color: var(--ColorLightGray);
+        transition: box-shadow 0.15s ease;
+
+        &.is-over {
+            box-shadow: inset 0 0 0 2px var(--ColorPrimary);
+        }
+
+        .app-bar-customize-modal_tile {
+            background-color: var(--ColorWhite);
+
+            @include hover {
+                background-color: var(--ColorWhite);
+                box-shadow: 0 0 0 2px var(--ColorPrimary);
+            }
+
+            // Leiste voll: antippen tut nichts, ziehen ersetzt einen Platz
+            &.is-disabled {
+                opacity: 0.6;
+            }
+
+            &.is-dragging {
+                opacity: 1;
+            }
+        }
+
+        .app-bar-customize-modal_label {
+            font-size: 12px;
+            line-height: 14px;
+        }
+    }
+
+    .app-bar-customize-modal_empty {
+        grid-column: 1 / -1;
+        margin: auto;
+        font-size: 13px;
+        color: var(--ColorGray);
+    }
+
+    .app-bar-customize-modal_spacer {
+        flex: 1;
+    }
+
+    // Reicht der Platz nicht, rutschen die Knöpfe in eine zweite Zeile
+    .app-modal_actions {
+        flex-wrap: wrap;
+        row-gap: 8px;
+    }
+
+    // Schmale Bildschirme: sieben Spalten brauchen jeden Pixel
+    @media (max-width: 480px) {
+        .app-bar-customize-modal_bar {
+            gap: 1px;
+            padding: 6px 4px;
+        }
+
+        .app-bar-customize-modal_tile {
+            padding: 6px 0;
+            border-radius: 14px;
+        }
+
+        .app-bar-customize-modal_bar .app-bar-customize-modal_label {
+            font-size: 10px;
+            letter-spacing: -0.01em;
+        }
+
+        .app-bar-customize-modal_remove {
+            right: 0;
+        }
+    }
+}
+
+// Dark Mode: Mehr-Symbol weiß, wie in der echten Leiste
+.theme--dark .app-bar-customize-modal {
+    .app-bar-customize-modal_more {
+        border-color: #fff;
+
+        span {
+            background-color: #fff;
+        }
+    }
+}

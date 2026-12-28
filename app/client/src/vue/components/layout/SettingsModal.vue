@@ -40,6 +40,11 @@
       <h3 class="settings-section_title">Erscheinungsbild</h3>
 
       <AppToggle v-model="darkMode" label="Dark Mode" field-class="settings-toggle" @update:model-value="applyDarkMode" />
+
+      <div class="settings-push">
+        <p class="settings-push_status">Welche Totems unten in der Appbar stehen</p>
+        <AppButton size="small" variant="secondary" @click="customizeAppBar">Appbar anpassen</AppButton>
+      </div>
     </section>
   </AppModal>
 </template>
@@ -163,6 +168,11 @@ async function savePrefs() {
   } catch (err) {
     console.error('Could not save settings:', err)
   }
+}
+
+function customizeAppBar() {
+  close()
+  uiStore.requestAppBarCustomize()
 }
 
 function applyDarkMode() {

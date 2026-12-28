@@ -33,6 +33,7 @@ class SettingsApiController extends ApiController
                 'NotifyApplications'  => (bool) $member->NotifyApplications,
                 'NotifyInventory'     => (bool) $member->NotifyInventory,
                 'NotifyFeedback'      => (bool) $member->NotifyFeedback,
+                'AppBarItems'         => $member->getAppBarKeys(),
             ]);
         }
 
@@ -49,11 +50,17 @@ class SettingsApiController extends ApiController
                 }
             }
 
+            // Eigene Appbar: Liste von Punkten (bereinigt), null = Standard
+            if (array_key_exists('AppBarItems', $data)) {
+                $member->setAppBarKeys($data['AppBarItems']);
+                $changed = true;
+            }
+
             if ($changed) {
                 $member->write();
             }
 
-            return $this->successResponse([], 'Einstellungen gespeichert');
+            return $this->successResponse(['AppBarItems' => $member->getAppBarKeys()], 'Einstellungen gespeichert');
         }
 
         return $this->errorResponse('Method not allowed', 405);

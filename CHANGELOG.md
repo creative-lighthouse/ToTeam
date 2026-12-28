@@ -28,6 +28,7 @@ ToTeam ist erwachsen: Texte, Pläne und Tickets an einem Ort, und Organisationen
 - **Rollen & Rechte**: neue Rollenverwaltung mit Schaltern, Suche und Erklärung zu jedem Recht; Rollen können einzelne Totems ausblenden.
 - **Organisationseinstellungen**: Logo, Coverbild, Benutzername, Bio und die genutzten Totems an einer Stelle.
 - **Terminfindung**: vor dem Festlegen fragt ToTeam noch einmal nach, und ein festgelegter Termin lässt sich über das Menü im Termin wieder in die Terminfindung zurückverwandeln — mit allen bisherigen Stimmen.
+- **Eigene Appbar**: mit Rechtsklick auf die Leiste oder in den Einstellungen bis zu fünf Totems in die Appbar ziehen — Dashboard und Mehr bleiben immer drin.
 - **Neue Kopfzeile**: Benachrichtigungen links, Profilmenü oben rechts — und hier die Neuigkeiten zu jeder Version.
 
 ## 0.4.0 – 10.11.2026

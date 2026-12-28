@@ -46,6 +46,21 @@ use App\Teams\TotemContext;
  */
 class MemberExtension extends Extension
 {
+    /**
+     * Punkte, die man sich in die Appbar legen kann (= Einträge des Mehr-Menüs;
+     * "events" hängt am Totem "calendar"). Dashboard und Mehr stehen immer drin.
+     */
+    public const APP_BAR_ITEMS = [
+        'announcements', 'calendar', 'events', 'food', 'links', 'tasks',
+        'text', 'marketing', 'inventory', 'feedback', 'photos', 'money',
+    ];
+
+    /** Belegung, solange jemand nichts eingestellt hat */
+    public const APP_BAR_DEFAULT = ['announcements', 'text', 'calendar'];
+
+    /** Höchstens so viele frei gewählte Punkte (zusätzlich zu Dashboard und Mehr) */
+    public const APP_BAR_MAX = 5;
+
     private static $db = [
         "Joindate"         => "Date",
         "Username"         => "Varchar(50)",
@@ -68,6 +83,9 @@ class MemberExtension extends Extension
         // GuestOrganization. Taucht dort wie ein Mitglied auf; andere tragen seine
         // Zu-/Absagen ein. Beim Beitritt kann eine echte Person ihn übernehmen (GuestMerger).
         "IsGuest"            => "Boolean(0)",
+        // Eigene Belegung der Appbar als JSON-Liste von APP_BAR_ITEMS; leer = APP_BAR_DEFAULT.
+        // Zugriff über getAppBarKeys()/setAppBarKeys() (nicht get/setAppBarConfig, das sind die Feld-Accessoren)
+        "AppBarConfig"       => "Text",
     ];
 
     private static $defaults = [
@@ -344,6 +362,45 @@ class MemberExtension extends Extension
             return false;
         }
         return !in_array($key, $this->hiddenTotemsInOrg($org), true);
+    }
+
+    /**
+     * Gewählte Punkte der Appbar in ihrer Reihenfolge (ohne Dashboard und Mehr)
+     *
+     * @return string[]
+     */
+    public function getAppBarKeys(): array
+    {
+        $raw = $this->owner->AppBarConfig;
+        if ($raw === null || $raw === '') {
+            return self::APP_BAR_DEFAULT;
+        }
+        $keys = json_decode($raw, true);
+        return is_array($keys) ? self::cleanAppBarKeys($keys) : self::APP_BAR_DEFAULT;
+    }
+
+    /** @param mixed $keys Liste aus der API; null setzt auf die Standardbelegung zurück */
+    public function setAppBarKeys($keys): void
+    {
+        $this->owner->AppBarConfig = $keys === null
+            ? null
+            : json_encode(self::cleanAppBarKeys(is_array($keys) ? $keys : []));
+    }
+
+    /**
+     * Nur bekannte Punkte, jeder einmal, höchstens APP_BAR_MAX
+     *
+     * @return string[]
+     */
+    public static function cleanAppBarKeys(array $keys): array
+    {
+        $clean = [];
+        foreach ($keys as $key) {
+            if (is_string($key) && in_array($key, self::APP_BAR_ITEMS, true) && !in_array($key, $clean, true)) {
+                $clean[] = $key;
+            }
+        }
+        return array_slice($clean, 0, self::APP_BAR_MAX);
     }
 
     /**

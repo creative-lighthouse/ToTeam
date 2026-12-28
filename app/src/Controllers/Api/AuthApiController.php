@@ -417,6 +417,7 @@ class AuthApiController extends ApiController
             'DateOfBirth'       => $member->DateOfBirth,
             'Joindate'          => $member->Joindate,
             'EnabledTotems'     => $member->getEnabledTotems(),
+            'AppBarItems'       => $member->getAppBarKeys(),
             'OrganizationCount' => count($member->getOrganizationIDs()),
         ];
     }
