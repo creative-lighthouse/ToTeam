@@ -2,6 +2,7 @@
 
 namespace App\Tests\Text;
 
+use App\Text\TextPage;
 use App\Auth\JwtHelper;
 use App\Teams\Organization;
 use App\Teams\OrganizationMembership;
@@ -131,9 +132,26 @@ abstract class TextApiTestCase extends SapphireTest
         return $data;
     }
 
-    /** Legt eine Seite an und liefert die API-Darstellung */
+    /** Notizbuch, in das Seiten ohne Ziel kommen (auf oberster Ebene stehen nur Notizbücher) */
+    protected ?int $defaultNotebookID = null;
+
+    protected function defaultNotebookID(): int
+    {
+        if (!$this->defaultNotebookID || !TextPage::get()->byID($this->defaultNotebookID)) {
+            $this->defaultNotebookID = (int) $this->createPage('Testnotizbuch', 0, 'notebook')['ID'];
+        }
+        return $this->defaultNotebookID;
+    }
+
+    /**
+     * Legt eine Seite an und liefert die API-Darstellung. Ohne $parentID landet
+     * sie im Testnotizbuch, außer sie ist selbst ein Notizbuch.
+     */
     protected function createPage(string $title, int $parentID = 0, string $type = 'document', ?Member $as = null, ?array $content = null): array
     {
+        if (!$parentID && $type !== 'notebook') {
+            $parentID = $this->defaultNotebookID();
+        }
         $body = [
             'OrganizationID' => $this->org->ID,
             'ParentID'       => $parentID,
@@ -161,6 +179,22 @@ abstract class TextApiTestCase extends SapphireTest
     /** IDs der Seiten im Baum, den $as sieht */
     protected function treeIDs(Member $as): array
     {
-        return array_column($this->apiOk($as, 'GET', '?organization=' . $this->org->ID)['pages'], 'ID');
+        $ids = array_column($this->apiOk($as, 'GET', '?organization=' . $this->org->ID)['pages'], 'ID');
+        // Das Testnotizbuch ist nur Behälter, die Tests prüfen die Seiten darin
+        return array_values(array_diff($ids, [$this->defaultNotebookID]));
+    }
+
+    /** Ältere Seite auf oberster Ebene ohne Notizbuch (über die API nicht mehr anlegbar) */
+    protected function createLegacyRootPage(string $title, string $type = 'document'): TextPage
+    {
+        $page = TextPage::create([
+            'OrganizationID' => $this->org->ID,
+            'ParentID'       => 0,
+            'Title'          => $title,
+            'Type'           => $type,
+            'CreatedByID'    => $this->editor->ID,
+        ]);
+        $page->write();
+        return $page;
     }
 }

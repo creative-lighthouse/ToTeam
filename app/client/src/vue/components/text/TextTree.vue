@@ -16,18 +16,18 @@
 
     <!-- Ganz nach oben ziehen = oberste Ebene, ans Ende -->
     <div
-      v-if="canEdit && dragging && rootDrop"
+      v-if="canEdit && dragging?.Type === 'notebook' && rootDrop"
       class="text-tree-panel_root-drop"
       :class="{ 'text-tree-panel_root-drop--over': overZone === `root:${section}` }"
       :data-drop-zone="`root:${section}`"
-    >Auf oberste Ebene verschieben</div>
+    >Ans Ende verschieben</div>
   </nav>
 </template>
 
 <script setup>
 import { ref, computed, watch, provide } from 'vue'
 import { usePointerDrag } from '@utils/pointerDrag'
-import { useTextStore } from '@stores/text'
+import { useTextStore, LEGACY_ID } from '@stores/text'
 import TextTreeNode from '@components/text/TextTreeNode.vue'
 
 const props = defineProps({
@@ -80,7 +80,12 @@ watch(() => store.organizationId, loadExpanded, { immediate: true })
 
 // Die geöffnete Seite im Baum sichtbar machen
 watch(() => [props.activeId, store.pages.length], () => {
-  if (props.activeId) expand(store.ancestorIds(props.activeId))
+  if (!props.activeId) return
+  const ancestors = store.ancestorIds(props.activeId)
+  // Seite ohne Notizbuch: liegt unter "Legacy"
+  const root = store.byId.get(ancestors[0] ?? props.activeId)
+  if (root && root.Type !== 'notebook' && !(root.ParentID > 0)) ancestors.unshift(LEGACY_ID)
+  expand(ancestors)
 }, { immediate: true })
 
 // ── Drag & Drop: Kopfzeile oben/unten = davor/dahinter, Mitte = hinein ────────
@@ -96,11 +101,18 @@ function resolveTarget(page, zone, ratio) {
   if (!page || !match) return null
   const targetId = Number(match[1])
   if (targetId === page.ID || store.descendantIds(page.ID).has(targetId)) return null
+  // Auf "Legacy" selbst lässt sich nichts ablegen
+  if (targetId === LEGACY_ID) return null
+  const target = store.byId.get(targetId)
+  if (!target) return null
   const position = ratio < EDGE ? 'before' : ratio > 1 - EDGE ? 'after' : 'inside'
-  // Notizbücher bleiben auf der obersten Ebene
+  const newParent = position === 'inside' ? targetId : (target.ParentID || 0)
   if (page.Type === 'notebook') {
-    const target = store.byId.get(targetId)
-    if (position === 'inside' || (target?.ParentID || 0) !== 0) return null
+    // Notizbücher bleiben auf der obersten Ebene, zwischen anderen Notizbüchern
+    if (position === 'inside' || newParent !== 0 || target.Type !== 'notebook') return null
+  } else if (newParent === 0) {
+    // Oben stehen nur Notizbücher: ältere Seiten dort nur unter sich umsortieren
+    if ((page.ParentID || 0) !== 0 || target.Type === 'notebook') return null
   }
   return { targetId, position }
 }

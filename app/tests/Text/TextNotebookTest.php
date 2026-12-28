@@ -49,9 +49,31 @@ class TextNotebookTest extends TextApiTestCase
         $this->assertSame(400, $this->api($this->editor, 'POST', 'move/' . $notebook['ID'], ['ParentID' => $other['ID'], 'OrderedIDs' => [$notebook['ID']]])['_status']);
         $this->assertSame(400, $this->api($this->editor, 'POST', 'convert/' . $child['ID'], ['Type' => 'notebook'])['_status']);
 
-        // Dokument oben → Notizbuch und zurück
-        $this->assertSame('notebook', $this->apiOk($this->editor, 'POST', 'convert/' . $other['ID'], ['Type' => 'notebook'])['data']['page']['Type']);
-        $this->assertSame('document', $this->apiOk($this->editor, 'POST', 'convert/' . $other['ID'], ['Type' => 'document'])['data']['page']['Type']);
+        // Ältere Seite oben (Legacy) → Notizbuch; zurück geht nicht, oben stehen nur Notizbücher
+        $legacy = $this->createLegacyRootPage('Alt oben');
+        $this->assertSame('notebook', $this->apiOk($this->editor, 'POST', 'convert/' . $legacy->ID, ['Type' => 'notebook'])['data']['page']['Type']);
+        $this->assertSame(400, $this->api($this->editor, 'POST', 'convert/' . $legacy->ID, ['Type' => 'document'])['_status']);
+    }
+
+    public function testPagesBelongToNotebooks(): void
+    {
+        $notebook = $this->createPage('Regiebuch', 0, 'notebook');
+        $page = $this->createPage('Szene', $notebook['ID']);
+
+        // Neue Seiten nur in Notizbüchern
+        $root = $this->api($this->editor, 'POST', 'store', ['OrganizationID' => $this->org->ID, 'ParentID' => 0, 'Title' => 'Lose', 'Type' => 'document']);
+        $this->assertSame(400, $root['_status']);
+        $this->assertStringContainsString('Notizbuch', $root['error']);
+
+        // Nicht auf die oberste Ebene verschieben
+        $this->assertSame(400, $this->api($this->editor, 'POST', 'move/' . $page['ID'], ['ParentID' => 0, 'OrderedIDs' => [$page['ID']]])['_status']);
+
+        // Ältere Seiten oben bleiben umsortierbar und lassen sich in ein Notizbuch holen
+        $a = $this->createLegacyRootPage('Alt A');
+        $b = $this->createLegacyRootPage('Alt B');
+        $this->apiOk($this->editor, 'POST', 'move/' . $b->ID, ['ParentID' => 0, 'OrderedIDs' => [$notebook['ID'], $b->ID, $a->ID]]);
+        $this->apiOk($this->editor, 'POST', 'move/' . $a->ID, ['ParentID' => $notebook['ID'], 'OrderedIDs' => [$page['ID'], $a->ID]]);
+        $this->assertSame($notebook['ID'], (int) TextPage::get()->byID($a->ID)->ParentID);
     }
 
     public function testNotebookEvents(): void
@@ -82,11 +104,11 @@ class TextNotebookTest extends TextApiTestCase
     public function testHome(): void
     {
         $notebook = $this->createPage('Regiebuch', 0, 'notebook');
-        $first = $this->createPage('Alt', 0, 'document', null, self::doc('Erster Text'));
+        $first = $this->createPage('Alt', $notebook['ID'], 'document', null, self::doc('Erster Text'));
         $second = $this->createPage('Neu', $notebook['ID'], 'document', null, self::doc('Zweiter Text'));
         // LastEdited eindeutig machen
         \SilverStripe\ORM\DB::prepared_query('UPDATE "TextPage" SET "LastEdited" = ? WHERE "ID" = ?', ['2020-01-01 10:00:00', $first['ID']]);
-        $secret = $this->createPage('Geheim', 0, 'document', $this->admin);
+        $secret = $this->createPage('Geheim', 0, 'notebook', $this->admin);
         $this->apiOk($this->admin, 'PUT', 'visibility/' . $secret['ID'], ['RoleIDs' => [$this->adminRole->ID]]);
 
         $home = $this->apiOk($this->reader, 'GET', 'home?organization=' . $this->org->ID);
@@ -97,7 +119,7 @@ class TextNotebookTest extends TextApiTestCase
         $this->assertSame('Regiebuch', $neu['Path']);
         $this->assertSame('Zweiter Text', $neu['Excerpt']);
         $this->assertSame([$notebook['ID']], array_column($home['notebooks'], 'ID'));
-        $this->assertSame(1, $home['notebooks'][0]['PageCount']);
+        $this->assertSame(2, $home['notebooks'][0]['PageCount']);
 
         $this->assertSame(403, $this->api($this->outsider, 'GET', 'home?organization=' . $this->org->ID)['_status']);
     }

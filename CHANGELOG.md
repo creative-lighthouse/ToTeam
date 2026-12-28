@@ -28,6 +28,7 @@ ToTeam ist erwachsen: Texte, Pläne und Tickets an einem Ort, und Organisationen
 - **Rollen & Rechte**: neue Rollenverwaltung mit Schaltern, Suche und Erklärung zu jedem Recht; Rollen können einzelne Totems ausblenden.
 - **Organisationseinstellungen**: Logo, Coverbild, Benutzername, Bio und die genutzten Totems an einer Stelle.
 - **Terminfindung**: vor dem Festlegen fragt ToTeam noch einmal nach, und ein festgelegter Termin lässt sich über das Menü im Termin wieder in die Terminfindung zurückverwandeln — mit allen bisherigen Stimmen.
+- **Texte aufgeräumt**: Seiten gehören jetzt immer in ein Notizbuch (ältere Seiten stehen unter „Legacy“), und ein Rechtsklick oder langes Drücken auf Notizbücher und Seiten öffnet ein Menü zum Exportieren, Sperren, Schließen oder Löschen. Auf dem Handy fährt der Seitenbaum über „Seiten“ als Leiste von links herein, und die Kopfzeile einer Seite hat zwei Zeilen, damit mehr vom Titel zu sehen ist.
 - **Eigene Appbar**: mit Rechtsklick auf die Leiste oder in den Einstellungen bis zu fünf Totems in die Appbar ziehen — Dashboard und Mehr bleiben immer drin.
 - **Neue Kopfzeile**: Benachrichtigungen links, Profilmenü oben rechts — und hier die Neuigkeiten zu jeder Version.
 

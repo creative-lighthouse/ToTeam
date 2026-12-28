@@ -47,6 +47,13 @@ class TextApiController extends ApiController
     /** Seitentypen mit Fließtext-Editor — nur dort lassen sich Textstellen kommentieren */
     private const COMMENT_TYPES = ['document', 'script', 'notebook'];
 
+    /**
+     * Auf oberster Ebene stehen nur Notizbücher; alle anderen Seiten gehören in
+     * eins. Ältere Seiten ohne Notizbuch bleiben, wo sie sind (der Baum zeigt sie
+     * unter "Legacy"), es kommen nur keine neuen dazu.
+     */
+    private const ROOT_ERROR = 'Seiten gehören in ein Notizbuch. Wähle ein Notizbuch oder lege zuerst eins an.';
+
     private static $allowed_actions = [
         'index',
         'page',
@@ -444,6 +451,12 @@ class TextApiController extends ApiController
         if (!$access->canEditType($type)) {
             return $this->errorResponse('Keine Berechtigung für diesen Seitentyp', 403);
         }
+        if (!$parentID && $type !== 'notebook') {
+            return $this->errorResponse(self::ROOT_ERROR, 400);
+        }
+        if ($parentID && $type === 'notebook') {
+            return $this->errorResponse('Notizbücher stehen immer auf der obersten Ebene', 400);
+        }
 
         $page = TextPage::create([
             'OrganizationID' => $access->org->ID,
@@ -597,6 +610,12 @@ class TextApiController extends ApiController
             if ($access->isInSubtree((int) $page->ID, $parentID)) {
                 return $this->errorResponse('Eine Seite kann nicht unter sich selbst verschoben werden', 400);
             }
+            if ($page->Type === 'notebook') {
+                return $this->errorResponse('Notizbücher stehen immer auf der obersten Ebene', 400);
+            }
+        } elseif ($page->Type !== 'notebook' && (int) $page->ParentID !== 0) {
+            // Ältere Seiten auf oberster Ebene dürfen dort umsortiert werden, neue kommen nicht dazu
+            return $this->errorResponse(self::ROOT_ERROR, 400);
         }
 
         $parentChanged = (int) $page->ParentID !== $parentID;
@@ -668,6 +687,9 @@ class TextApiController extends ApiController
         }
         if ($type === 'notebook' && $page->ParentID) {
             return $this->errorResponse('Nur Seiten auf der obersten Ebene können Notizbücher werden', 400);
+        }
+        if ($page->Type === 'notebook' && $type !== 'notebook' && !$page->ParentID) {
+            return $this->errorResponse('Ein Notizbuch bleibt ein Notizbuch: auf der obersten Ebene stehen nur Notizbücher', 400);
         }
         if ($type === $page->Type) {
             return $this->successResponse(['page' => $this->formatPage($page, $access)]);
@@ -943,9 +965,32 @@ class TextApiController extends ApiController
             return $this->errorResponse($tooBig ? 'Die Datei ist zu groß für den Upload.' : 'Bitte eine Datei auswählen.', 400);
         }
 
+        // Ohne Ziel: in ein neues Notizbuch, benannt nach der Datei (Seiten gehören in ein Notizbuch)
+        $createdNotebook = null;
+        if (!$parentID) {
+            if (!$access->canEditType('notebook')) {
+                return $this->errorResponse('Keine Berechtigung, ein Notizbuch für den Import anzulegen', 403);
+            }
+            $title = trim(preg_replace('/[_-]+/', ' ', pathinfo((string) $file['name'], PATHINFO_FILENAME)));
+            $createdNotebook = TextPage::create([
+                'OrganizationID' => $access->org->ID,
+                'ParentID'       => 0,
+                'Title'          => mb_substr($title, 0, 255) ?: 'Import',
+                'Type'           => 'notebook',
+                'Icon'           => 'book-open',
+                'CreatedByID'    => $member->ID,
+                'LastEditedByID' => $member->ID,
+            ]);
+            $createdNotebook->write();
+            $createdNotebook->snapshot($member, true);
+            $parentID = (int) $createdNotebook->ID;
+        }
+
         try {
             $result = (new TextImporter($access, $member, $parentID))->import($file['tmp_name'], (string) $file['name']);
         } catch (\InvalidArgumentException $e) {
+            // Leeres Notizbuch nicht stehen lassen
+            $createdNotebook?->delete();
             return $this->errorResponse($e->getMessage(), 400);
         } finally {
             @unlink($file['tmp_name']);
@@ -1854,15 +1899,16 @@ class TextApiController extends ApiController
             'Title'          => 'Protokolle',
         ]);
         foreach ($candidates as $candidate) {
-            if ($access->canView($candidate) && !$access->isRestricted((int) $candidate->ID)) {
+            if ($access->canView($candidate) && !$access->isRestricted((int) $candidate->ID) && !$candidate->ClosedAt) {
                 return $candidate;
             }
         }
         $container = TextPage::create([
             'OrganizationID' => $access->org->ID,
             'Title'          => 'Protokolle',
-            'Type'           => 'document',
-            'Icon'           => 'folder',
+            // Neue Sammelstellen sind Notizbücher (ältere "Protokolle"-Seiten werden weiter genutzt)
+            'Type'           => 'notebook',
+            'Icon'           => 'book-open',
             'CreatedByID'    => $member->ID,
             'LastEditedByID' => $member->ID,
         ]);

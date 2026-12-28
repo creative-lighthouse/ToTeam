@@ -9,6 +9,10 @@ import { toast } from '@utils/toast'
  * siehe App\Controllers\Api\TextApiController. Nichts davon wird gecacht: Seiten
  * ändern sich oft und mehrere Leute arbeiten gleichzeitig daran.
  */
+/** ID des virtuellen Notizbuchs "Legacy" (ältere Seiten ohne Notizbuch) */
+export const LEGACY_ID = -1
+export const LEGACY_NODE = Object.freeze({ ID: LEGACY_ID, Title: 'Legacy', Type: 'notebook', Icon: 'archive', ParentID: 0, Virtual: true })
+
 export const useTextStore = defineStore('text', () => {
   const organizations = ref([])
   const organizationId = ref(null)
@@ -23,15 +27,20 @@ export const useTextStore = defineStore('text', () => {
   const byId = computed(() => new Map(pages.value.map(p => [p.ID, p])))
 
   function childrenOf(parentId) {
+    // "Legacy" ist kein echtes Notizbuch: darunter stehen die älteren Seiten auf oberster Ebene
+    if (parentId === LEGACY_ID) return childrenOf(0).filter(p => p.Type !== 'notebook')
     return pages.value
       .filter(p => (p.ParentID || 0) === (parentId || 0))
       .sort((a, b) => a.SortOrder - b.SortOrder || a.ID - b.ID)
   }
 
   const rootPages = computed(() => childrenOf(0))
-  // Notizbücher stehen in einem eigenen Abschnitt, die übrigen Seiten der obersten Ebene darunter
+  // Auf oberster Ebene stehen nur Notizbücher; ältere Seiten ohne Notizbuch
+  // zeigt der Baum unter dem virtuellen Notizbuch "Legacy" (LEGACY_NODE)
   const notebooks = computed(() => rootPages.value.filter(p => p.Type === 'notebook'))
   const plainRootPages = computed(() => rootPages.value.filter(p => p.Type !== 'notebook'))
+  /** Wurzeln des Seitenbaums: Legacy (falls nötig) über allen Notizbüchern */
+  const treeRoots = computed(() => (plainRootPages.value.length ? [LEGACY_NODE, ...notebooks.value] : notebooks.value))
   const favoritePages = computed(() => favorites.value.map(id => byId.value.get(id)).filter(Boolean))
 
   function descendantIds(id) {
@@ -402,6 +411,7 @@ export const useTextStore = defineStore('text', () => {
     favoritePages,
     notebooks,
     plainRootPages,
+    treeRoots,
     toggleFavorite,
     fetchHome,
     fetchPageEvents,

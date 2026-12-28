@@ -346,45 +346,11 @@ button.text-page_badge {
     z-index: 2;
     width: min(26rem, calc(100% - 2rem));
     margin-top: 0;
-    background: var(--ColorWhite);
 }
 
 // Ohne große Überschrift (Tabellen, Pläne): etwas Luft unter der Kopfzeile
 .text-page--no-head > .text-sheet-page {
     padding-top: 1.25rem;
-}
-
-.text-page_icon-picker {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(2.2rem, 1fr));
-    gap: 0.2rem;
-    max-width: 26rem;
-    margin-top: 0.5rem;
-    padding: 0.5rem;
-    border: 1px solid var(--ColorLightGray);
-    border-radius: 0.5rem;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
-}
-
-.text-page_icon-option {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 2.2rem;
-    border: none;
-    border-radius: 0.375rem;
-    background: none;
-    color: var(--ColorBlack);
-    cursor: pointer;
-
-    &:hover {
-        background: var(--ColorVeryLightGray);
-    }
-
-    &--active {
-        background: var(--ColorPrimary);
-        color: var(--ColorWhite);
-    }
 }
 
 .text-page_edited {
@@ -587,4 +553,56 @@ button.text-page_badge {
 
 @keyframes text-page-loading-in {
     from { opacity: 0; }
+}
+
+// Handy: Kopfzeile in zwei Zeilen, damit mehr vom Titel sichtbar bleibt.
+// Oben "Seiten" (views/Text.vue, Slot bar-start), Hinweise, Kommentare und das
+// Drei-Punkte-Menü; unten Pfad/Titel und der Modus-Umschalter. Die Aktionen
+// werden per display: contents direkt Teil der Kopfzeile und über order verteilt;
+// ::after erzwingt den Umbruch. --TextBarHeight (in TextPage.scss) wächst mit,
+// damit alles, was darunter klebt, weiter passt.
+@include media(max-medium) {
+    .text-page_bar {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        row-gap: 0.25rem;
+        column-gap: 0.4rem;
+        padding-top: 0.3rem;
+        padding-bottom: 0.3rem;
+
+        &::after {
+            content: "";
+            order: 5;
+            flex-basis: 100%;
+            height: 0;
+        }
+
+        > .text-sidebar-toggle--bar {
+            order: 0;
+            margin-right: auto;
+        }
+
+        .text-page_bar-actions {
+            display: contents;
+        }
+
+        .text-page_bar-actions > * {
+            order: 1;
+        }
+
+        .app-modal-menu {
+            order: 2;
+        }
+
+        .text-page_breadcrumbs {
+            order: 10;
+            flex: 1 1 0;
+            min-width: 0;
+        }
+
+        .text-mode-toggle {
+            order: 11;
+            flex: 0 0 auto;
+        }
+    }
 }

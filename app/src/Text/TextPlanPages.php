@@ -15,7 +15,7 @@ use SilverStripe\Security\Member;
  *
  * Wo eine Seite angelegt wird, die es noch nicht gibt (Plan über die Karten-API
  * oder die Event-Seite angelegt, oder ein alter Plan bei dev/build):
- *  - Pläne einer Organisation unter der Seite "Pläne" auf oberster Ebene,
+ *  - Pläne einer Organisation im Notizbuch "Pläne" (ältere Organisationen: Seite "Pläne"),
  *  - Pläne eines Events in das Notizbuch des Events (gibt es keins, wird eins
  *    mit dem Titel des Events angelegt).
  */
@@ -85,12 +85,14 @@ class TextPlanPages
     /** Sammelseite "Pläne" der Organisation (auf oberster Ebene, wird bei Bedarf angelegt) */
     public static function container(int $orgID, int $authorID = 0): TextPage
     {
+        // Ältere Sammelseiten sind Dokumente, neue Notizbücher (auf oberster Ebene stehen nur noch Notizbücher)
         $page = TextPage::live()->filter([
             'OrganizationID' => $orgID,
             'ParentID'       => 0,
             'Title'          => self::CONTAINER_TITLE,
-            'Type'           => 'document',
-        ])->first();
+            'Type'           => ['notebook', 'document'],
+            'ClosedAt'       => null,
+        ])->sort('Type', 'DESC')->first();
         if ($page) {
             return $page;
         }
@@ -98,7 +100,7 @@ class TextPlanPages
             'OrganizationID' => $orgID,
             'ParentID'       => 0,
             'Title'          => self::CONTAINER_TITLE,
-            'Type'           => 'document',
+            'Type'           => 'notebook',
             'Icon'           => 'map',
             'CreatedByID'    => $authorID,
             'LastEditedByID' => $authorID,

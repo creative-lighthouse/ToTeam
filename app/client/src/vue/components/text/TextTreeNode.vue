@@ -5,6 +5,7 @@
       'text-tree-node--dragging': drag.dragging.value?.ID === page.ID,
       'text-tree-node--drop-inside': dropPosition === 'inside',
       'text-tree-node--hidden': page.Hidden,
+      'text-tree-node--virtual': page.Virtual,
     }"
   >
     <div
@@ -20,10 +21,16 @@
       :aria-selected="page.ID === activeId"
       :aria-expanded="children.length ? isOpen : undefined"
       tabindex="0"
-      :title="page.Hidden ? 'Diesen Seitentyp darfst du nicht ansehen – nur die Seiten darunter' : undefined"
-      @pointerdown="editable && drag.start($event, page)"
+      :title="rowTitle"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="cancelLongPress"
+      @pointercancel="cancelLongPress"
       @click="open"
       @keydown.enter.prevent="open"
+      @contextmenu.prevent="onContextMenu"
+      @keydown.shift.f10.prevent="openMenuFromKeyboard"
+      @keydown.context-menu.prevent="openMenuFromKeyboard"
     >
       <button
         type="button"
@@ -92,9 +99,16 @@ const drag = inject('textTreeDrag')
 // Von views/Text.vue: Typ-Auswahl am "+" öffnen und Seite anlegen
 const createPage = inject('textCreatePage')
 
+const openMenu = inject('textTreeMenu', null)
+
 const children = computed(() => store.childrenOf(props.page.ID))
-// Platzhalter (Typ nicht sichtbar, aber Unterseiten): weder öffnen noch verschieben
-const editable = computed(() => props.canEdit && !props.page.Hidden)
+// Platzhalter (Typ nicht sichtbar, aber Unterseiten) und "Legacy": weder öffnen noch verschieben
+const editable = computed(() => props.canEdit && !props.page.Hidden && !props.page.Virtual)
+const rowTitle = computed(() => {
+  if (props.page.Virtual) return 'Ältere Seiten ohne Notizbuch – zieh sie in ein Notizbuch'
+  if (props.page.Hidden) return 'Diesen Seitentyp darfst du nicht ansehen – nur die Seiten darunter'
+  return undefined
+})
 const isOpen = computed(() => props.expandedIds.has(props.page.ID))
 const dropPosition = computed(() => {
   const target = drag.dropTarget.value
@@ -102,8 +116,8 @@ const dropPosition = computed(() => {
 })
 
 function open() {
-  if (drag.justDragged()) return
-  if (props.page.Hidden) {
+  if (drag.justDragged() || justLongPressed()) return
+  if (props.page.Hidden || props.page.Virtual) {
     emit('toggle', props.page.ID)
     return
   }
@@ -113,5 +127,50 @@ function open() {
 
 function create(event) {
   createPage(event.currentTarget, props.page.ID)
+}
+
+// ── Kontextmenü: Rechtsklick, langes Drücken (Touch) oder Kontextmenü-Taste ──
+const hasMenu = computed(() => !!openMenu && !props.page.Hidden && !props.page.Virtual)
+const LONG_PRESS_MS = 500
+const LONG_PRESS_SLOP = 10
+let pressTimer = null
+let pressStart = null
+let longPressedAt = 0
+const justLongPressed = () => Date.now() - longPressedAt < 800
+
+function onPointerDown(event) {
+  if (editable.value) drag.start(event, props.page)
+  if (event.pointerType === 'mouse' || !hasMenu.value) return
+  cancelLongPress()
+  pressStart = { x: event.clientX, y: event.clientY }
+  const row = event.currentTarget
+  pressTimer = setTimeout(() => {
+    pressTimer = null
+    if (drag.dragging.value) return
+    longPressedAt = Date.now()
+    navigator.vibrate?.(10)
+    openMenu(props.page, { clientX: pressStart.x, clientY: pressStart.y, row })
+  }, LONG_PRESS_MS)
+}
+
+function onPointerMove(event) {
+  if (pressTimer && Math.hypot(event.clientX - pressStart.x, event.clientY - pressStart.y) > LONG_PRESS_SLOP) cancelLongPress()
+}
+
+function cancelLongPress() {
+  clearTimeout(pressTimer)
+  pressTimer = null
+}
+
+function onContextMenu(event) {
+  // Android schickt nach langem Drücken zusätzlich contextmenu
+  if (!hasMenu.value || justLongPressed()) return
+  openMenu(props.page, { clientX: event.clientX, clientY: event.clientY, row: event.currentTarget })
+}
+
+function openMenuFromKeyboard(event) {
+  if (!hasMenu.value) return
+  const rect = event.currentTarget.getBoundingClientRect()
+  openMenu(props.page, { clientX: rect.left + 24, clientY: rect.bottom, row: event.currentTarget, fromKeyboard: true })
 }
 </script>

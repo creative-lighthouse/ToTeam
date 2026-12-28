@@ -1,6 +1,25 @@
 <template>
-  <div class="section section--TextPage" :class="{ 'text-layout--sidebar-open': sidebarOpen }">
-    <aside class="text-sidebar no-print" aria-label="Seiten">
+  <div
+    class="section section--TextPage"
+    :class="{ 'text-layout--sidebar-open': sidebarOpen, 'text-layout--sidebar-dragging': swipeX !== null }"
+    :style="swipeX ? { '--TextSidebarDrag': swipeX + 'px' } : null"
+  >
+    <aside
+      id="text-sidebar"
+      class="text-sidebar no-print"
+      aria-label="Seiten"
+      @keydown.esc="closeSidebar"
+      @touchstart.passive="onSwipeStart"
+      @touchmove="onSwipeMove"
+      @touchend="onSwipeEnd"
+      @touchcancel="onSwipeEnd"
+    >
+      <!-- Handy: derselbe Knopf an derselben Stelle wie außen, fährt die Leiste wieder ein -->
+      <div class="text-sidebar_drawer-head">
+        <button type="button" class="text-sidebar-toggle is-open" aria-controls="text-sidebar" aria-expanded="true" @click="closeSidebar">
+          <PanelLeftCloseIcon :size="16" /> Seiten
+        </button>
+      </div>
       <div class="text-sidebar_top">
         <TextOrgSwitcher @change="switchOrganization" />
         <button
@@ -40,14 +59,23 @@
 
       <!-- Nur dieser Teil scrollt: Notizbücher, Seiten, Papierkorb -->
       <div class="text-sidebar_scroll">
-        <!-- Notizbücher: Seiten der obersten Ebene, die weitere Seiten enthalten -->
-        <div v-if="store.notebooks.length || canCreate('notebook')" class="text-sidebar_section">
-          <button type="button" class="text-sidebar_section-toggle" :aria-expanded="!collapsed.notebooks" @click="toggleSection('notebooks')">
-            <ChevronRightIcon :size="12" class="text-sidebar_section-chevron" />
+        <!-- Notizbücher: auf oberster Ebene stehen nur Notizbücher, alle Seiten gehören in eins.
+             Ältere Seiten ohne Notizbuch zeigt der Baum unter "Legacy" ganz oben. -->
+        <div class="text-sidebar_section">
+          <span class="text-sidebar_section-heading">
             <span class="text-sidebar_section-title">Notizbücher</span>
-          </button>
-          <span v-if="canCreate('notebook')" class="text-sidebar_section-actions">
+          </span>
+          <span v-if="store.organization?.CanEdit" class="text-sidebar_section-actions">
             <button
+              v-if="canCreate('notebook')"
+              type="button"
+              class="text-sidebar_section-add"
+              aria-label="Importieren"
+              title="Importieren in ein neues Notizbuch (CSV, Markdown, Docmost, Notion, JSON)"
+              @click="importModal?.open(0)"
+            ><UploadIcon :size="14" /></button>
+            <button
+              v-if="canCreate('notebook')"
               type="button"
               class="text-sidebar_section-add"
               aria-label="Neues Notizbuch"
@@ -57,40 +85,9 @@
           </span>
         </div>
         <TextTree
-          v-show="!collapsed.notebooks"
           section="notebooks"
-          :roots="store.notebooks"
+          :roots="store.treeRoots"
           empty-text="Noch keine Notizbücher."
-          :active-id="store.currentPage?.ID ?? null"
-          @navigate="sidebarOpen = false"
-        />
-
-        <div class="text-sidebar_section">
-          <button type="button" class="text-sidebar_section-toggle" :aria-expanded="!collapsed.pages" @click="toggleSection('pages')">
-            <ChevronRightIcon :size="12" class="text-sidebar_section-chevron" />
-            <span class="text-sidebar_section-title">Seiten</span>
-          </button>
-          <span v-if="store.organization?.CanEdit" class="text-sidebar_section-actions">
-            <button
-              type="button"
-              class="text-sidebar_section-add"
-              aria-label="Importieren"
-              title="Importieren (CSV, Markdown, Docmost, Notion, JSON)"
-              @click="importModal?.open(0)"
-            ><UploadIcon :size="14" /></button>
-            <button
-              type="button"
-              class="text-sidebar_section-add"
-              aria-label="Neue Seite"
-              title="Neue Seite"
-              @click="createPage($event.currentTarget, 0)"
-            ><PlusIcon :size="14" /></button>
-          </span>
-        </div>
-        <TextTree
-          v-show="!collapsed.pages"
-          section="pages"
-          :roots="store.plainRootPages"
           :active-id="store.currentPage?.ID ?? null"
           @navigate="sidebarOpen = false"
         />
@@ -114,7 +111,17 @@
       </div>
     </aside>
 
-    <button type="button" class="text-sidebar-toggle no-print" @click="sidebarOpen = !sidebarOpen">
+    <div class="text-sidebar-backdrop no-print" aria-hidden="true" @click="closeSidebar" />
+
+    <!-- Ohne Kopfzeile einer Seite (Startseite, Archiv, Fehler) steht der Knopf für sich -->
+    <button
+      v-if="!hasPageBar"
+      type="button"
+      class="text-sidebar-toggle no-print"
+      aria-controls="text-sidebar"
+      :aria-expanded="sidebarOpen"
+      @click="toggleSidebar"
+    >
       <PanelLeftIcon :size="16" /> Seiten
     </button>
 
@@ -122,6 +129,13 @@
       <!-- Beim Laden bleibt die Kopfzeile stehen: Pfad und Titel kommen schon aus dem Baum -->
       <article v-if="pageLoading" class="text-page text-page--loading" aria-busy="true">
         <header class="text-page_bar no-print">
+          <button
+          type="button"
+          class="text-sidebar-toggle text-sidebar-toggle--bar"
+          aria-controls="text-sidebar"
+          :aria-expanded="sidebarOpen"
+          @click="toggleSidebar"
+        ><PanelLeftIcon :size="16" /> Seiten</button>
           <nav class="text-page_breadcrumbs" aria-label="Pfad">
             <span v-for="crumb in loadingCrumbs.slice(0, -1)" :key="crumb.ID" class="text-page_crumb">
               <TextPageIcon :icon="crumb.Icon" :type="crumb.Type" :size="13" />
@@ -146,7 +160,18 @@
         :initial-mode="newPageId === store.currentPage.ID || route.query.edit === '1' ? 'edit' : storedTextMode()"
         @create-child="(anchor) => createPage(anchor, store.currentPage.ID)"
         @import="id => importModal?.open(id)"
-      />
+      >
+        <!-- Handy: in der mitlaufenden Kopfzeile, so ist die Seitenleiste auch weiter unten erreichbar -->
+        <template #bar-start>
+          <button
+            type="button"
+            class="text-sidebar-toggle text-sidebar-toggle--bar"
+            aria-controls="text-sidebar"
+            :aria-expanded="sidebarOpen"
+            @click="toggleSidebar"
+          ><PanelLeftIcon :size="16" /> Seiten</button>
+        </template>
+      </TextPageView>
       <div v-else-if="!store.loading && !store.organizations.length" class="text-main_info">
         <p>Keine deiner Organisationen nutzt das Text-Totem.</p>
       </div>
@@ -155,6 +180,7 @@
     </main>
 
     <ContextMenu ref="typeMenu" />
+    <TextTreeContextMenu ref="treeMenu" />
     <TextTrashModal ref="trashModal" />
     <TextImportModal ref="importModal" />
     <TextSearchModal ref="searchModal" />
@@ -164,7 +190,7 @@
 <script setup>
 import { ref, computed, watch, provide, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArchiveIcon, PlusIcon, Trash2Icon, PanelLeftIcon, SearchIcon, UploadIcon, HouseIcon, ChevronRightIcon } from '@lucide/vue'
+import { ArchiveIcon, PlusIcon, Trash2Icon, PanelLeftIcon, PanelLeftCloseIcon, SearchIcon, UploadIcon, HouseIcon, ChevronRightIcon } from '@lucide/vue'
 import { useTextStore } from '@stores/text'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import { pageIcon } from '@utils/textIcons'
@@ -172,6 +198,7 @@ import { toast } from '@utils/toast'
 import AppButton from '@components/ui/AppButton.vue'
 import ContextMenu from '@components/ui/ContextMenu.vue'
 import TextTree from '@components/text/TextTree.vue'
+import TextTreeContextMenu from '@components/text/TextTreeContextMenu.vue'
 import TextOrgSwitcher from '@components/text/TextOrgSwitcher.vue'
 import TextPageIcon from '@components/text/TextPageIcon.vue'
 import TextPageView from '@components/text/TextPageView.vue'
@@ -189,10 +216,57 @@ const pageHeaderStore = usePageHeaderStore()
 pageHeaderStore.setHeader('Texte')
 
 const typeMenu = ref(null)
+const treeMenu = ref(null)
 const trashModal = ref(null)
 const importModal = ref(null)
 const searchModal = ref(null)
 const sidebarOpen = ref(false)
+// Hat der Hauptbereich gerade die Kopfzeile einer Seite? Dann sitzt der Seiten-Knopf darin.
+const hasPageBar = computed(() => pageLoading.value || (!pageError.value && !!store.currentPage))
+
+// Handy: Seitenleiste als Schublade von links
+function toggleSidebar() {
+  if (sidebarOpen.value) closeSidebar()
+  else {
+    sidebarOpen.value = true
+    // Fokus in die Leiste, damit Tastatur und Screenreader dort weitermachen
+    setTimeout(() => document.querySelector('#text-sidebar .text-sidebar-toggle')?.focus(), 0)
+  }
+}
+function closeSidebar() {
+  if (!sidebarOpen.value) return
+  const hadFocus = document.getElementById('text-sidebar')?.contains(document.activeElement)
+  sidebarOpen.value = false
+  if (hadFocus) document.querySelector('.section--TextPage > .text-sidebar-toggle, .text-main .text-sidebar-toggle--bar')?.focus()
+}
+
+// Nach links wischen schiebt die offene Leiste mit dem Finger hinaus
+const swipeX = ref(null)
+let swipeStart = null
+function onSwipeStart(event) {
+  if (!sidebarOpen.value || event.touches.length !== 1) return
+  const touch = event.touches[0]
+  swipeStart = { x: touch.clientX, y: touch.clientY, horizontal: null }
+}
+function onSwipeMove(event) {
+  if (!swipeStart) return
+  const touch = event.touches[0]
+  const dx = touch.clientX - swipeStart.x
+  const dy = touch.clientY - swipeStart.y
+  if (swipeStart.horizontal === null) {
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return
+    // Senkrecht = normal scrollen, dann für diese Berührung nicht mehr eingreifen
+    swipeStart.horizontal = Math.abs(dx) > Math.abs(dy) && dx < 0
+    if (!swipeStart.horizontal) { swipeStart = null; return }
+  }
+  event.preventDefault()
+  swipeX.value = Math.min(0, dx)
+}
+function onSwipeEnd() {
+  if (swipeX.value !== null && swipeX.value < -70) closeSidebar()
+  swipeX.value = null
+  swipeStart = null
+}
 const pageLoading = ref(false)
 const pageError = ref(null)
 // Gerade angelegte Seite: öffnet direkt im Bearbeiten-Modus
@@ -276,9 +350,15 @@ function createNotebook() {
 }
 
 function createPage(anchor, parentId = 0) {
+  // Auf oberster Ebene gibt es nur Notizbücher — dann gleich eins anlegen
+  if (!parentId) {
+    if (canCreate('notebook')) createNotebook()
+    else toast.info('Keine Berechtigung', { text: 'Du darfst keine Notizbücher anlegen.' })
+    return
+  }
   // Nur Typen, die man anlegen darf; Notizbücher nur auf der obersten Ebene
   const items = store.types
-    .filter(type => type.CanCreate && (!parentId || type.Key !== 'notebook'))
+    .filter(type => type.CanCreate && type.Key !== 'notebook')
     .map(type => ({
       label: type.Label,
       icon: pageIcon(type.Icon, type.Key),
@@ -291,6 +371,8 @@ function createPage(anchor, parentId = 0) {
   typeMenu.value?.open({ anchor }, items)
 }
 provide('textCreatePage', createPage)
+// Rechtsklick/langes Drücken auf eine Zeile im Baum
+provide('textTreeMenu', (page, position) => treeMenu.value?.open(page, position))
 
 // Strg+K / ⌘K öffnet die Suche (wie in Notion & Co.)
 function onKeydown(event) {

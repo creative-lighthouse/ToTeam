@@ -26,7 +26,7 @@
         <h2 class="text-home_section-title"><ClockIcon :size="16" /> Zuletzt bearbeitet</h2>
         <p v-if="!recent.length" class="text-home_hint">
           Noch keine Seiten.
-          <AppButton v-if="store.organization?.CanEdit" size="small" @click="$emit('create', $event.currentTarget)"><PlusIcon :size="14" /> Erste Seite anlegen</AppButton>
+          <AppButton v-if="store.organization?.CanEdit" size="small" @click="$emit('create', $event.currentTarget)"><PlusIcon :size="14" /> Notizbuch anlegen</AppButton>
         </p>
         <div v-else class="text-home_grid">
           <router-link v-for="page in recent" :key="page.ID" :to="`/text/${page.Hash}`" class="text-home_card">

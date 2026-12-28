@@ -2,6 +2,8 @@
   <article class="text-page" :class="[`text-page--${page.Type}`, { 'text-page--plan': isPlan, 'text-page--no-head': !showHead, 'text-page--with-panel': commentCtx.visible || versions.open || layersOpen }]">
     <!-- Kopfzeile: bleibt beim Scrollen oben stehen -->
     <header class="text-page_bar no-print">
+      <!-- Handy: Knopf für die Seitenleiste (kommt aus views/Text.vue) -->
+      <slot name="bar-start" />
       <nav class="text-page_breadcrumbs" aria-label="Pfad">
         <router-link v-for="crumb in page.Breadcrumbs" :key="crumb.ID" :to="`/text/${crumb.Hash}`" class="text-page_crumb">
           <TextPageIcon :icon="crumb.Icon" :size="13" />
@@ -98,46 +100,19 @@
           <span v-if="commentCount" class="text-page_comments-count">{{ commentCount }}</span>
         </button>
         <TextModeToggle :model-value="mode" :modes="modes" @update:model-value="selectMode" />
-        <!-- Auf dem Handy stehen Export und Import im Drei-Punkte-Menü -->
-        <button
-          v-if="page.ExportFormats?.length && !isPhone"
-          type="button"
-          class="text-page_bar-btn"
-          title="Exportieren"
-          aria-label="Exportieren"
-          @click="openExport($event.currentTarget)"
-        ><DownloadIcon :size="17" /></button>
-        <button
-          v-if="page.CanEditUnlocked && !isPhone"
-          type="button"
-          class="text-page_bar-btn"
-          title="Importieren (als Unterseiten)"
-          aria-label="Importieren"
-          @click="$emit('import', page.ID)"
-        ><UploadIcon :size="17" /></button>
+        <!-- Export und Import stehen im Drei-Punkte-Menü -->
         <AppModalMenu label="Seitenaktionen" :items="menuItems" />
         <ContextMenu ref="exportMenu" />
       </div>
 
-      <div
+      <TextIconPicker
         v-if="iconPicker === 'bar'"
         ref="barIconPicker"
-        class="text-page_icon-picker text-page_icon-picker--bar"
-        role="listbox"
-        aria-label="Icon auswählen"
-      >
-        <button
-          v-for="(component, key) in PAGE_ICONS"
-          :key="key"
-          type="button"
-          role="option"
-          class="text-page_icon-option"
-          :class="{ 'text-page_icon-option--active': key === page.Icon }"
-          :aria-selected="key === page.Icon"
-          :title="key"
-          @click="setIcon(key)"
-        ><component :is="component" :size="18" /></button>
-      </div>
+        class="text-page_icon-picker--bar"
+        :current="page.Icon"
+        :type="page.Type"
+        @select="setIcon"
+      />
     </header>
 
     <div v-if="autosave.conflict.value" class="text-page_conflict no-print" role="alert">
@@ -197,19 +172,7 @@
         >{{ title }}</h1>
       </div>
 
-      <div v-if="iconPicker === 'head'" class="text-page_icon-picker no-print" role="listbox" aria-label="Icon auswählen">
-        <button
-          v-for="(component, key) in PAGE_ICONS"
-          :key="key"
-          type="button"
-          role="option"
-          class="text-page_icon-option"
-          :class="{ 'text-page_icon-option--active': key === page.Icon }"
-          :aria-selected="key === page.Icon"
-          :title="key"
-          @click="setIcon(key)"
-        ><component :is="component" :size="18" /></button>
-      </div>
+      <TextIconPicker v-if="iconPicker === 'head'" :current="page.Icon" :type="page.Type" @select="setIcon" />
 
       <p class="text-page_edited">{{ editedText }}</p>
     </div>
@@ -312,13 +275,14 @@
 <script setup>
 import { ref, reactive, shallowReactive, computed, provide, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
-import { ArchiveIcon, LayersIcon, StarIcon, HistoryIcon, LockIcon, ClockIcon, EyeOffIcon, MessageSquareIcon, MessageSquarePlusIcon, EyeIcon, PencilIcon, CrosshairIcon, GraduationCapIcon, UsersIcon, DownloadIcon, UploadIcon, FileTextIcon, FileDownIcon, FileJsonIcon, SheetIcon, FileCodeIcon } from '@lucide/vue'
+import { ArchiveIcon, LayersIcon, StarIcon, HistoryIcon, LockIcon, ClockIcon, EyeOffIcon, MessageSquareIcon, MessageSquarePlusIcon, EyeIcon, PencilIcon, CrosshairIcon, GraduationCapIcon, UsersIcon, FileTextIcon, FileDownIcon, FileJsonIcon, SheetIcon, FileCodeIcon } from '@lucide/vue'
 import { apiDownload } from '@utils/api'
 import ContextMenu from '@components/ui/ContextMenu.vue'
 import { useTextStore } from '@stores/text'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import { usePageAutosave } from '@utils/textEditor/usePageAutosave'
-import { PAGE_ICONS } from '@utils/textIcons'
+import { defaultPageIcon } from '@utils/textIcons'
+import TextIconPicker from '@components/text/TextIconPicker.vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModalMenu from '@components/ui/AppModalMenu.vue'
 import TextPageIcon from '@components/text/TextPageIcon.vue'
@@ -329,7 +293,6 @@ import TextVisibilityModal from '@components/text/TextVisibilityModal.vue'
 import TextLockModal from '@components/text/TextLockModal.vue'
 import TextCommentsPanel from '@components/text/TextCommentsPanel.vue'
 import { rememberTextMode } from '@utils/textEditor/textMode'
-import { useMediaQuery } from '@utils/useMediaQuery'
 import { toast } from '@utils/toast'
 import TextVersionsPanel from '@components/text/TextVersionsPanel.vue'
 import TextBoardLayersPanel from '@components/text/TextBoardLayersPanel.vue'
@@ -363,7 +326,6 @@ const PLAN_TYPES = ['board', 'seating']
 const store = useTextStore()
 const pageHeaderStore = usePageHeaderStore()
 // Wie der Breakpoint max-medium (700px)
-const isPhone = useMediaQuery('(max-width: 700px)')
 const router = useRouter()
 const body = ref(null)
 const visibilityModal = ref(null)
@@ -685,7 +647,7 @@ function toggleIconPicker(where) {
 // Auswahl in der Kopfzeile: Klick daneben oder Esc schließt sie
 const barIconPicker = ref(null)
 function onOutsidePointer(event) {
-  if (barIconPicker.value?.contains(event.target) || event.target.closest?.('.text-page_crumb--current')) return
+  if (barIconPicker.value?.$el?.contains(event.target) || event.target.closest?.('.text-page_crumb--current')) return
   iconPicker.value = null
 }
 function onPickerKey(event) {
@@ -714,7 +676,9 @@ function onTitleInput() {
   autosave.queue({ Title: value })
 }
 
+/** key = null ("Standard") setzt auf das Icon des Seitentyps zurück */
 function setIcon(key) {
+  key = key || defaultPageIcon(props.page.Type)
   props.page.Icon = key
   const entry = store.byId.get(props.page.ID)
   if (entry) entry.Icon = key
@@ -817,15 +781,15 @@ const menuButtonAnchor = () => document.querySelector('.text-page_bar .app-modal
 
 const menuItems = computed(() => [
   props.page.CanEditUnlocked && { label: 'Unterseite anlegen', onClick: () => emit('create-child', menuButtonAnchor()) },
-  // Handy: statt eigener Knöpfe in der Kopfzeile
-  isPhone.value && props.page.ExportFormats?.length && { label: 'Exportieren…', onClick: () => setTimeout(() => openExport(menuButtonAnchor())) },
-  isPhone.value && props.page.CanEditUnlocked && { label: 'Importieren…', onClick: () => emit('import', props.page.ID) },
+  props.page.ExportFormats?.length && { label: 'Exportieren…', onClick: () => setTimeout(() => openExport(menuButtonAnchor())) },
+  props.page.CanEditUnlocked && { label: 'Importieren…', onClick: () => emit('import', props.page.ID) },
   props.page.CanLock && { label: 'Sperren…', onClick: () => lockModal.value?.open(props.page) },
   props.page.Lock?.CanManage && { label: 'Sperre ändern…', onClick: () => lockModal.value?.open(props.page) },
   props.page.CanEditUnlocked && { label: 'Sichtbarkeit…', onClick: () => visibilityModal.value?.open(props.page) },
   props.page.CanEdit && props.page.Type === 'document' && { label: 'In Skript umwandeln', onClick: () => convert('script') },
   props.page.CanEdit && props.page.Type === 'document' && !props.page.ParentID && { label: 'In Notizbuch umwandeln', onClick: () => convert('notebook') },
-  props.page.CanEdit && ['script', 'notebook'].includes(props.page.Type) && { label: 'In Dokument umwandeln', onClick: () => convert('document') },
+  // Notizbücher bleiben Notizbücher (oben stehen nur Notizbücher)
+  props.page.CanEdit && props.page.Type === 'script' && { label: 'In Dokument umwandeln', onClick: () => convert('document') },
   props.page.CanClose && !props.page.Closed && { label: 'Notizbuch schließen', onClick: () => setClosed(true) },
   props.page.CanClose && props.page.Closed && { label: 'Notizbuch wieder öffnen', onClick: () => setClosed(false) },
   { label: isPlan.value ? 'Verlauf' : 'Versionen', onClick: () => (versions.open ? closeVersions() : openVersions()) },

@@ -38,7 +38,8 @@ class TextPlansArchiveTest extends TextApiTestCase
         $this->assertSame(404, $this->api($sheetReader, 'GET', 'page/' . $doc['ID'])['_status']);
         $this->apiOk($sheetReader, 'GET', 'page/' . $sheet['ID']);
         $tree = array_column($this->apiOk($sheetReader, 'GET', '')['pages'], 'Title');
-        $this->assertSame(['Einkaufsliste'], $tree);
+        // Das Testnotizbuch (Typ nicht sichtbar) steht nur als Platzhalter darüber
+        $this->assertSame(['Einkaufsliste'], array_values(array_diff($tree, ['Testnotizbuch'])));
 
         // Ohne irgendein Text-Recht kein Totem
         $this->assertSame([], $this->apiOk($nobody, 'GET', '')['organizations']);

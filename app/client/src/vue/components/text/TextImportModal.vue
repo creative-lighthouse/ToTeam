@@ -3,7 +3,7 @@
     <div v-if="!result" class="text-import-modal_body">
       <p class="text-import-modal_target">
         <FolderInputIcon :size="16" />
-        {{ parent ? `Als Unterseiten von „${parent.Title}“` : 'Auf die oberste Ebene' }}
+        {{ parent ? `Als Unterseiten von „${parent.Title}“` : 'In ein neues Notizbuch, benannt nach der Datei' }}
       </p>
 
       <label
