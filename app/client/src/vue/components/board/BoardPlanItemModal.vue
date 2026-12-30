@@ -46,7 +46,7 @@
 
     <template v-if="item && editing" #actions>
       <AppIconButton variant="danger" aria-label="Löschen" title="Löschen" @click="remove">
-        <span class="icon-mask" :style="trashStyle" aria-hidden="true" />
+        <Trash2Icon aria-hidden="true" />
       </AppIconButton>
       <AppButton type="submit" form="board-plan-item-form" variant="primary" :disabled="!isMarker && !form.text.trim()">Übernehmen</AppButton>
     </template>
@@ -54,14 +54,13 @@
 </template>
 
 <script setup>
+import { Trash2Icon } from '@lucide/vue'
 import { ref, reactive, computed } from 'vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
 
-const trashStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const props = defineProps({
   // Räume der Organisation des Boards { ID, Title }

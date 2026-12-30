@@ -258,9 +258,9 @@ function close() {
   modal.value?.close()
 }
 
-function requestClose() {
+async function requestClose() {
   if (saving.value) return
-  if (dirty.value && !confirm('Die Änderungen sind noch nicht gespeichert. Trotzdem schließen?')) return
+  if (dirty.value && !await confirmDialog({ title: 'Ungespeicherte Änderungen verwerfen?', text: 'Die Änderungen sind noch nicht gespeichert.', confirmLabel: 'Verwerfen', danger: true })) return
   close()
 }
 

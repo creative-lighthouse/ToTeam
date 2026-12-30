@@ -43,22 +43,6 @@ a {
     text-decoration: none;
 }
 
-.icon-button{
-    display: inline-block;
-    height: 30px;
-    width: 30px;
-
-    .button-icon{
-        height: 100%;
-        width: 100%;
-        object-fit: contain;
-    }
-
-    &:hover {
-        opacity: 0.8;
-    }
-}
-
 .button {
     background-color: var(--ColorPrimary);
     color: var(--ColorWhite);

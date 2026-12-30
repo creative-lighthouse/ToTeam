@@ -13,18 +13,15 @@
             <AppButton v-if="myFoods.length" variant="secondary" @click="suggestionsModal?.open()">
               Meine Vorschläge ({{ myFoods.length }})
             </AppButton>
-            <AppButton v-if="suggestEvents.length" variant="primary" @click="suggestModal?.open()">
-              + Vorschlagen
+            <AppButton v-if="suggestEvents.length" variant="primary" aria-label="Essen vorschlagen" @click="suggestModal?.open()">
+              + Neu
             </AppButton>
           </div>
         </div>
 
-        <div v-if="loading && !loaded" class="section_infobox"><p>Lade Essensplan…</p></div>
+        <AppState v-if="loading && !loaded" kind="loading">Lade Essensplan…</AppState>
 
-        <div v-else-if="loadError" class="section_infobox error">
-          <p>Fehler: {{ loadError }}</p>
-          <AppButton variant="primary" @click="load">Erneut versuchen</AppButton>
-        </div>
+        <AppState v-else-if="loadError" kind="error" @retry="load">Fehler beim Laden: {{ loadError }}</AppState>
 
         <template v-else>
           <section class="food-group">
@@ -38,7 +35,7 @@
             </p>
 
             <div v-for="day in upcomingDays" :key="day.date" class="food-day">
-              <h3 class="food-day_title">{{ formatMealDay(day.date) }}</h3>
+              <h3 class="food-day_title">{{ formatDay(day.date) }}</h3>
               <ul class="food-list">
                 <li v-for="meal in day.meals" :key="meal.id">
                   <MealCard :meal="meal" :hide-org-logo="!authStore.hasMultipleOrganizations" />
@@ -47,21 +44,20 @@
             </div>
           </section>
 
-
-          <AppCollapse
+          <AppDisclosure
             v-if="filteredPast.length"
             :title="`Vergangene Mahlzeiten (${filteredPast.length})`"
-            class="food-archive"
+            class="food-archive app-disclosure--card"
           >
             <div v-for="day in pastDays" :key="day.date" class="food-day">
-              <h3 class="food-day_title">{{ formatMealDay(day.date) }}</h3>
+              <h3 class="food-day_title">{{ formatDay(day.date) }}</h3>
               <ul class="food-list">
                 <li v-for="meal in day.meals" :key="meal.id">
                   <MealCard :meal="meal" :hide-org-logo="!authStore.hasMultipleOrganizations" />
                 </li>
               </ul>
             </div>
-          </AppCollapse>
+          </AppDisclosure>
         </template>
       </template>
 
@@ -91,21 +87,22 @@
 </template>
 
 <script setup>
+import { UtensilsIcon, ClipboardListIcon } from '@lucide/vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import { useAuthStore } from '@stores/auth'
 import { apiGet } from '@utils/api'
-import { formatMealDay, groupMealsByDay } from '@utils/food'
+import { groupMealsByDay } from '@utils/food'
 import AppButton from '@components/ui/AppButton.vue'
-import AppCollapse from '@components/ui/AppCollapse.vue'
+import AppDisclosure from '@components/ui/AppDisclosure.vue'
 import MealCard from '@components/food/MealCard.vue'
 import FoodPlanner from '@components/food/FoodPlanner.vue'
 import FoodEventSuggestModal from '@components/food/FoodEventSuggestModal.vue'
 import FoodSuggestionsModal from '@components/food/FoodSuggestionsModal.vue'
 import AppTabNav from '@components/ui/AppTabNav.vue'
-import FoodIcon from '../../../icons/actions/action_food.svg'
-import PlanFoodIcon from '../../../icons/actions/action_planfood.svg'
+import { formatDay } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
 usePageHeaderStore().setHeader('Essen', '')
 
@@ -114,10 +111,9 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 const TABS = [
-  { id: 'overview', label: 'Übersicht', icon: FoodIcon },
-  { id: 'plan', label: 'Planen', icon: PlanFoodIcon },
+  { id: 'overview', label: 'Übersicht', icon: UtensilsIcon },
+  { id: 'plan', label: 'Planen', icon: ClipboardListIcon },
 ]
-
 
 // ── Daten ────────────────────────────────────────────────────────────────────
 
@@ -173,7 +169,6 @@ const filteredUpcoming = computed(() => applyFilter(upcomingMeals.value))
 const filteredPast = computed(() => applyFilter(pastMeals.value))
 const upcomingDays = computed(() => groupMealsByDay(filteredUpcoming.value))
 const pastDays = computed(() => groupMealsByDay(filteredPast.value))
-
 
 // ── Vorschlagen ──────────────────────────────────────────────────────────────
 

@@ -50,7 +50,7 @@
             class="member-picker_chip-remove"
             :aria-label="`${m.Name} entfernen`"
             @click="toggle(m.ID)"
-          >×</button>
+          >✕</button>
         </span>
       </div>
 

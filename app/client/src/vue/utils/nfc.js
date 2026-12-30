@@ -1,5 +1,5 @@
 // NFC-Tags lesen (Web NFC — nur Chrome auf Android, nur über HTTPS).
-// Schreiben siehe components/ui/WriteNFCModal.vue.
+// Schreiben siehe components/ui/NfcWriteModal.vue.
 
 import { ref, onBeforeUnmount } from 'vue'
 

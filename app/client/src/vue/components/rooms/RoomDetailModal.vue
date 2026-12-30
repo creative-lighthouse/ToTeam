@@ -1,6 +1,6 @@
 <template>
   <AppModal ref="modal" class="room-detail-modal" :title="room?.Title || 'Raum'" @close="close">
-    <div v-if="loading" class="room-detail-modal_loading">Lade Raum…</div>
+    <AppState v-if="loading" kind="loading">Lade Raum…</AppState>
 
     <template v-else-if="room">
       <div class="room-detail-modal_head">
@@ -9,7 +9,7 @@
         </p>
         <div v-if="room.CanEdit" class="room-detail-modal_toolbar">
           <AppIconButton variant="neutral" aria-label="Teilen" title="Öffentlichen Link teilen" @click="openShare">
-            <span class="icon-mask" :style="shareIconStyle" />
+            <QrCodeIcon class="icon-mask" aria-hidden="true" />
           </AppIconButton>
           <AppIconButton
             v-if="nfcSupported"
@@ -19,7 +19,10 @@
             :disabled="nfcLoading"
             @click="openNfc"
           >
-            <span class="icon-mask" :style="nfcIconStyle" />
+            <NfcIcon class="icon-mask" aria-hidden="true" />
+          </AppIconButton>
+          <AppIconButton variant="primary" aria-label="Raum bearbeiten" title="Bearbeiten" @click="edit">
+            <PencilIcon aria-hidden="true" />
           </AppIconButton>
         </div>
       </div>
@@ -96,19 +99,28 @@
       </template>
     </template>
 
-    <template v-if="room && (room.CanDelete || room.CanEdit || canReserve)" #actions>
-      <AppButton v-if="room.CanDelete" variant="danger" @click="remove">Löschen</AppButton>
-      <AppButton v-if="room.CanEdit" :variant="canReserve ? 'secondary' : 'primary'" @click="edit">Bearbeiten</AppButton>
+    <template v-if="room && (room.CanDelete || canReserve)" #actions>
+      <AppIconButton
+        v-if="room.CanDelete"
+        variant="danger"
+        class="room-detail-modal_delete"
+        aria-label="Raum löschen"
+        title="Löschen"
+        @click="remove"
+      >
+        <Trash2Icon aria-hidden="true" />
+      </AppIconButton>
       <AppButton v-if="canReserve" variant="primary" @click="emit('reserve', room)">Reservieren</AppButton>
     </template>
   </AppModal>
 
   <AppLightbox ref="lightbox" />
   <ShareLinkModal ref="shareModal" />
-  <WriteNFCModal ref="nfcModal" />
+  <NfcWriteModal ref="nfcModal" />
 </template>
 
 <script setup>
+import { PencilIcon, Trash2Icon, NfcIcon, QrCodeIcon } from '@lucide/vue'
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useRoomsStore } from '@stores/rooms'
@@ -117,13 +129,15 @@ import AppLightbox from '@components/ui/AppLightbox.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import ShareLinkModal from '@components/ui/ShareLinkModal.vue'
 import InventoryDamageList from '@components/inventory/InventoryDamageList.vue'
-import WriteNFCModal, { isNfcWriteSupported } from '@components/ui/WriteNFCModal.vue'
-import actionQrcode from '../../../../icons/actions/action_qrcode.svg'
-import actionNfc from '../../../../icons/actions/action_nfc.svg'
+import NfcWriteModal, { isNfcWriteSupported } from '@components/ui/NfcWriteModal.vue'
 import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
-import { formatDateRange, formatFieldValue, formatFileSize } from '@utils/inventory'
+import { formatDateRange, formatFieldValue } from '@utils/inventory'
+import { confirmDialog } from '@utils/confirm'
+import { toast } from '@utils/toast'
+import { formatFileSize } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
 const props = defineProps({
   // Zeigt "Reservieren" (sofern der Raum reservierbar ist und die Berechtigung
@@ -141,8 +155,6 @@ const shareModal = ref(null)
 const nfcModal = ref(null)
 const nfcLoading = ref(false)
 
-const shareIconStyle = { maskImage: `url("${actionQrcode}")`, WebkitMaskImage: `url("${actionQrcode}")` }
-const nfcIconStyle = { maskImage: `url("${actionNfc}")`, WebkitMaskImage: `url("${actionNfc}")` }
 
 // Web NFC nur in Chrome auf Android — auf iOS/Desktop bleibt der Button unsichtbar
 const nfcSupported = isNfcWriteSupported()
@@ -165,7 +177,7 @@ async function openNfc() {
   try {
     const response = await store.shareRoom(room.value.ID)
     if (!response.success) {
-      alert(response.error || 'Link konnte nicht erstellt werden.')
+      toast.error('Fehler', { text: response.error || 'Link konnte nicht erstellt werden.' })
       return
     }
     nfcModal.value?.open({ title: room.value.Title, url: response.data.url })
@@ -223,13 +235,13 @@ function edit() {
 
 async function remove() {
   if (!room.value) return
-  if (!confirm(`Raum "${room.value.Title}" wirklich löschen?`)) return
+  if (!await confirmDialog({ title: `Raum „${room.value.Title}“ wirklich löschen?`, confirmLabel: 'Löschen', danger: true })) return
   const response = await store.deleteRoom(room.value.ID)
   if (response.success) {
     emit('deleted', room.value.ID)
     close()
   } else {
-    alert(response.error || 'Fehler beim Löschen des Raums.')
+    toast.error('Fehler', { text: response.error || 'Fehler beim Löschen des Raums.' })
   }
 }
 

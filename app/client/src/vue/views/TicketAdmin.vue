@@ -1,11 +1,13 @@
 <template>
   <div class="section section--TicketAdminPage">
     <div class="section_content">
-      <div v-if="loading" class="section_infobox"><p>Lade Buchungen…</p></div>
-      <div v-else-if="error" class="section_infobox error">
+      <AppState v-if="loading" kind="loading">Lade Buchungen…</AppState>
+      <AppState v-else-if="error" kind="error">
         <p>{{ error }}</p>
-        <AppButton :to="{ name: 'EventDetail', params: { segment: route.params.segment } }" variant="secondary">Zum Event</AppButton>
-      </div>
+        <template #actions>
+          <AppButton :to="{ name: 'EventDetail', params: { segment: route.params.segment } }" variant="secondary">Zum Event</AppButton>
+        </template>
+      </AppState>
 
       <template v-else-if="overview">
         <div class="ticket-admin_bar">
@@ -17,8 +19,15 @@
             size="small"
             :to="plan.PageHash ? `/text/${plan.PageHash}` : { name: 'SeatingPlan', params: { id: plan.ID } }"
           >Sitzplan „{{ plan.Title }}“ bearbeiten</AppButton>
-          <AppButton v-if="overview.plans.length && overview.CanManagePlans" variant="secondary" size="small" @click="seatingCreateModal?.open()">+ Sitzplan</AppButton>
-          <AppButton v-if="overview.plans.length" variant="primary" size="small" @click="showForm?.open()">+ Vorstellung</AppButton>
+          <AppButton
+            v-if="overview.plans.length"
+            variant="primary"
+            size="small"
+            :aria-haspopup="overview.CanManagePlans ? 'menu' : undefined"
+            :aria-label="overview.CanManagePlans ? 'Neu: Vorstellung oder Sitzplan anlegen' : 'Vorstellung anlegen'"
+            @click="onCreate"
+          >+ Neu</AppButton>
+          <ContextMenu ref="createMenu" />
           <AppButton
             v-if="overview.shows.length && overview.CanCheckIn"
             variant="secondary"
@@ -33,15 +42,19 @@
           <button type="button" class="ticket-admin_link-reset" @click="resetLink">{{ linkReset ? 'Neuer Link erzeugt' : 'Neuen Link erzeugen' }}</button>
         </p>
 
-        <div v-if="!overview.plans.length" class="section_infobox">
+        <AppState v-if="!overview.plans.length">
           <p>Für dieses Event gibt es noch keinen Sitzplan. Lege einen an oder kopiere einen vorbereiteten Saal, dann kannst du Vorstellungen dafür freigeben.</p>
-          <AppButton v-if="overview.CanManagePlans" variant="primary" @click="seatingCreateModal?.open()">Sitzplan hinzufügen</AppButton>
-        </div>
+          <template #actions>
+            <AppButton v-if="overview.CanManagePlans" variant="primary" @click="seatingCreateModal?.open()">Sitzplan hinzufügen</AppButton>
+          </template>
+        </AppState>
 
-        <div v-else-if="!overview.shows.length" class="section_infobox">
+        <AppState v-else-if="!overview.shows.length">
           <p>Noch keine Vorstellungen. Lege für jeden Termin, an dem Gäste Plätze buchen sollen, eine Vorstellung an.</p>
-          <AppButton variant="primary" @click="showForm?.open()">+ Vorstellung</AppButton>
-        </div>
+          <template #actions>
+            <AppButton variant="primary" @click="showForm?.open()">+ Vorstellung</AppButton>
+          </template>
+        </AppState>
 
         <template v-else>
           <ul class="ticket-admin_shows" aria-label="Vorstellungen">
@@ -79,7 +92,7 @@
                       :title="linkCopied ? 'Link kopiert' : 'Buchungslink kopieren'"
                       @click="copyBookingLink"
                     >
-                      <span class="icon-mask" :style="iconStyle(linkCopied ? actionCheck : actionShare)" aria-hidden="true" />
+                      <component :is="linkCopied ? CheckIcon : Share2Icon" class="icon-mask" aria-hidden="true" />
                     </AppIconButton>
                     <AppIconButton
                       variant="neutral"
@@ -88,7 +101,7 @@
                       :class="{ 'ticket-admin_toggle--closed': !state.show.BookingOpen }"
                       @click="toggleOpen"
                     >
-                      <span class="icon-mask" :style="iconStyle(actionEye)" aria-hidden="true" />
+                      <EyeIcon class="icon-mask" aria-hidden="true" />
                     </AppIconButton>
                     <AppIconButton
                       variant="neutral"
@@ -96,7 +109,7 @@
                       title="Vorstellung bearbeiten"
                       @click="showForm?.open(state.show)"
                     >
-                      <span class="icon-mask" :style="iconStyle(actionEdit)" aria-hidden="true" />
+                      <PencilIcon aria-hidden="true" />
                     </AppIconButton>
                   </div>
                 </div>
@@ -162,7 +175,7 @@
               <section class="ticket-admin_list-card ticket-admin_classes-card">
                 <div class="ticket-admin_list-head">
                   <h2 class="hl3">Preisklassen</h2>
-                  <AppButton variant="secondary" size="small" @click="priceClassModal?.open(null, priceClasses.map(entry => entry.Color))">+ Preisklasse</AppButton>
+                  <AppButton variant="secondary" size="small" @click="priceClassModal?.open(null, priceClasses.map(entry => entry.Color))" aria-label="Preisklasse anlegen">+ Neu</AppButton>
                 </div>
                 <p v-if="!priceClasses.length" class="ticket-admin_hint">
                   Noch keine. Mit Preisklassen (z.B. Parkett, Loge) siehst du und sehen Gäste, welcher Platz in welchem Bereich liegt — optional mit Preis.
@@ -173,7 +186,7 @@
                       <span class="price-class-dot" :class="`has-class-${entry.Color}`" aria-hidden="true" />
                       <span class="ticket-admin_class-title">{{ entry.Title }}</span>
                       <span class="ticket-admin_class-meta">{{ classSeatCounts[entry.ID] ?? 0 }} Plätze</span>
-                      <span class="ticket-admin_class-price">{{ entry.Price !== null ? formatPrice(entry.Price) : 'ohne Preis' }}</span>
+                      <span class="ticket-admin_class-price">{{ entry.Price !== null ? formatCurrency(entry.Price) : 'ohne Preis' }}</span>
                     </button>
                   </li>
                 </ul>
@@ -189,7 +202,7 @@
                     <input v-model="showCancelled" type="checkbox" /> stornierte zeigen
                   </label>
                 </div>
-                <input v-model="search" class="input ticket-admin_search" type="search" placeholder="Name, E-Mail, Buchungsnummer oder Platz" />
+                <AppSearchBar v-model="search" class="ticket-admin_search app-search-bar--framed" placeholder="Name, E-Mail, Buchungsnummer oder Platz" />
                 <p v-if="!filteredBookings.length" class="ticket-admin_hint">Keine Buchungen{{ search ? ' gefunden' : '' }}.</p>
                 <ul class="ticket-admin_bookings">
                   <li v-for="booking in filteredBookings" :key="booking.ID">
@@ -244,6 +257,7 @@
 </template>
 
 <script setup>
+import { PencilIcon, EyeIcon, CheckIcon, Share2Icon } from '@lucide/vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { toast } from '@utils/toast'
 import { useRoute, useRouter } from 'vue-router'
@@ -252,18 +266,19 @@ import { useTicketsStore } from '@stores/tickets'
 import { useOrgEventsStore } from '@stores/orgEvents'
 import OrgEventSeatingCreateModal from '@components/events/OrgEventSeatingCreateModal.vue'
 import AppButton from '@components/ui/AppButton.vue'
+import AppSearchBar from '@components/ui/AppSearchBar.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
-import actionShare from '../../../icons/actions/action_share.svg'
-import actionCheck from '../../../icons/actions/action_check.svg'
-import actionEye from '../../../icons/actions/action_eye.svg'
-import actionEdit from '../../../icons/actions/action_edit.svg'
 import SeatingViewer from '@components/seating/SeatingViewer.vue'
 import TicketShowFormModal from '@components/tickets/TicketShowFormModal.vue'
 import TicketManualBookingModal from '@components/tickets/TicketManualBookingModal.vue'
 import TicketBookingDetailModal from '@components/tickets/TicketBookingDetailModal.vue'
 import TicketPriceClassModal from '@components/tickets/TicketPriceClassModal.vue'
-import { formatPrice, seatClassColors } from '@utils/priceClasses'
+import { seatClassColors } from '@utils/priceClasses'
 import { seatDisplay } from '@utils/seatingItems'
+import { confirmDialog } from '@utils/confirm'
+import { formatCurrency } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
+import ContextMenu from '@components/ui/ContextMenu.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -287,6 +302,19 @@ const showCancelled = ref(false)
 const linkCopied = ref(false)
 const seatingCreateModal = ref(null)
 const showForm = ref(null)
+const createMenu = ref(null)
+
+/** "+ Neu": nur mit Sitzplan-Rechten gibt es eine Auswahl, sonst direkt eine Vorstellung */
+function onCreate(event) {
+  if (!overview.value?.CanManagePlans) {
+    showForm.value?.open()
+    return
+  }
+  createMenu.value?.open({ anchor: event.currentTarget }, [
+    { label: 'Vorstellung', onClick: () => showForm.value?.open() },
+    { label: 'Sitzplan', onClick: () => seatingCreateModal.value?.open() },
+  ])
+}
 const manualModal = ref(null)
 const detailModal = ref(null)
 const priceClassModal = ref(null)
@@ -376,7 +404,6 @@ const filteredBookings = computed(() => {
       .some(value => String(value ?? '').toLowerCase().includes(term)))
 })
 
-const iconStyle = icon => ({ maskImage: `url("${icon}")`, WebkitMaskImage: `url("${icon}")` })
 
 /** Kachel der Vorstellung: "01.01.26 19:00" */
 function shortWhen(show) {
@@ -404,7 +431,7 @@ function bookingUrl(show) {
 const linkReset = ref(false)
 
 async function resetLink() {
-  if (!confirm('Neuen Buchungslink erzeugen? Der bisherige Link funktioniert dann nicht mehr.')) return
+  if (!await confirmDialog({ title: 'Neuen Buchungslink erzeugen?', text: 'Der bisherige Link funktioniert dann nicht mehr.', confirmLabel: 'Neu erzeugen', danger: true })) return
   try {
     overview.value.BookingLink = await store.resetBookingLink(event.value.ID)
     linkReset.value = true
@@ -519,7 +546,7 @@ async function copyBookingLink() {
     linkCopied.value = true
     setTimeout(() => { linkCopied.value = false }, 2000)
   } catch {
-    window.prompt('Buchungslink:', url)
+    toast.error('Link konnte nicht kopiert werden', { text: url, duration: 0 })
   }
 }
 

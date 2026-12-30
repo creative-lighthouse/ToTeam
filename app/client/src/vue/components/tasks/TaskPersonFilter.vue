@@ -1,11 +1,12 @@
 <template>
-  <div class="person-filter">
+  <div class="person-filter" @keydown.esc="close">
     <AppIconButton
       :variant="modelValue ? 'primary' : 'neutral'"
       aria-label="Aufgaben nach Person filtern"
+      :aria-expanded="open"
       @click.stop="toggleOpen"
     >
-      <span class="icon-mask" :style="personSearchIconStyle"></span>
+      <UserSearchIcon class="icon-mask" aria-hidden="true" />
     </AppIconButton>
 
     <div v-if="open" class="person-filter_backdrop" @click="close"></div>
@@ -34,12 +35,12 @@
 </template>
 
 <script setup>
+import { UserSearchIcon } from '@lucide/vue'
 import { ref, onMounted } from 'vue'
 import { useTasksStore } from '@stores/tasks'
 import { useAuthStore } from '@stores/auth'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import MemberPicker from '@components/ui/MemberPicker.vue'
-import PersonSearchIcon from '../../../../icons/person_search.svg'
 
 // Gefilterte Person (Member-ID) — Übersicht: Filter im tasks-Store, Detailseite: lokaler Filter
 defineProps({
@@ -50,7 +51,6 @@ const emit = defineEmits(['update:modelValue'])
 const store = useTasksStore()
 const authStore = useAuthStore()
 
-const personSearchIconStyle = { maskImage: `url("${PersonSearchIcon}")`, WebkitMaskImage: `url("${PersonSearchIcon}")` }
 
 const open = ref(false)
 

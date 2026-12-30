@@ -1,0 +1,110 @@
+@use "../../base/variables" as *;
+
+// Aufklappbereich (AppDisclosure.vue)
+// Auf weißem Grund (Modal) bekommt die Karten-Variante einen Rahmen
+.app-modal .app-disclosure.app-disclosure--card {
+    border: 1px solid var(--ColorLightGray);
+}
+
+.app-disclosure {
+    .app-disclosure_heading {
+        margin: 0;
+        font: inherit;
+    }
+
+    .app-disclosure_toggle {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        padding: 4px 0;
+        border: none;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+
+        &:disabled {
+            cursor: default;
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--ColorPrimary);
+            outline-offset: 2px;
+            border-radius: var(--BorderRadiusSmall);
+        }
+    }
+
+    .app-disclosure_title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        flex-shrink: 0;
+    }
+
+    // Zusammenfassung in einer Zeile neben dem Titel (z. B. Balken + Betrag)
+    .app-disclosure_summary {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .app-disclosure_chevron {
+        flex: 0 0 auto;
+        margin-left: auto;
+        color: var(--ColorGray);
+        transition: transform 0.2s ease;
+    }
+
+    // Höhe ohne feste Maximalhöhe animieren: Grid-Zeile von 0fr auf 1fr
+    .app-disclosure_content {
+        display: grid;
+        grid-template-rows: 0fr;
+        transition: grid-template-rows 0.2s ease;
+    }
+
+    .app-disclosure_inner {
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    &.app-disclosure--open {
+        > .app-disclosure_heading .app-disclosure_chevron {
+            transform: rotate(180deg);
+        }
+
+        > .app-disclosure_content {
+            grid-template-rows: 1fr;
+        }
+    }
+
+    &.app-disclosure--expanded > .app-disclosure_content > .app-disclosure_inner {
+        overflow: visible;
+    }
+
+    // Eigenständige Karte mit Innenabstand (Archive, Hilfetexte)
+    &.app-disclosure--card {
+        background-color: var(--ColorWhite);
+        border-radius: var(--BorderRadiusMedium);
+
+        > .app-disclosure_heading .app-disclosure_toggle {
+            padding: 14px 16px;
+            border-radius: var(--BorderRadiusMedium);
+        }
+
+        > .app-disclosure_content > .app-disclosure_inner > .app-disclosure_body {
+            padding: 0 16px 16px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .app-disclosure_content,
+        .app-disclosure_chevron {
+            transition: none;
+        }
+    }
+}

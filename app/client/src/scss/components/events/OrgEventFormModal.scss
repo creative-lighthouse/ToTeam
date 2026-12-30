@@ -3,8 +3,6 @@
 // Event anlegen/bearbeiten (OrgEventFormModal.vue)
 .org-event-form-modal {
     text-align: left;
-    max-width: 520px;
-    max-height: 90dvh;
 
     .org-event-form-modal_hint {
         margin: 0;
@@ -115,7 +113,7 @@
             position: absolute;
             top: 2px;
             right: 2px;
-            background-color: rgba(255, 255, 255, 0.85);
+            background-color: color-mix(in srgb, var(--ColorWhite) 85%, transparent);
         }
     }
 }

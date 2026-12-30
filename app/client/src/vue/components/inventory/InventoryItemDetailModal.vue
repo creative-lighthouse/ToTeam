@@ -1,6 +1,6 @@
 <template>
   <AppModal ref="modal" class="inventory-item-detail-modal" :title="item?.Title || 'Objekt'" @close="close">
-    <div v-if="loading" class="inventory-item-detail-modal_loading">Lade Objekt…</div>
+    <AppState v-if="loading" kind="loading">Lade Objekt…</AppState>
 
     <template v-else-if="item">
       <div class="inventory-item-detail-modal_head">
@@ -12,10 +12,10 @@
         <!-- Im Inhalt statt in der Aktionsleiste, damit diese auf dem Handy nicht überläuft -->
         <div class="inventory-item-detail-modal_toolbar">
           <AppIconButton variant="neutral" aria-label="Verlauf" title="Verlauf" @click="historyModal?.open()">
-            <span class="icon-mask" :style="historyIconStyle" />
+            <HistoryIcon class="icon-mask" aria-hidden="true" />
           </AppIconButton>
           <AppIconButton v-if="item.CanEdit" variant="neutral" aria-label="Teilen" title="Öffentlichen Link teilen" @click="openShare">
-            <span class="icon-mask" :style="shareIconStyle" />
+            <QrCodeIcon class="icon-mask" aria-hidden="true" />
           </AppIconButton>
           <AppIconButton
             v-if="item.CanEdit && nfcSupported"
@@ -25,7 +25,10 @@
             :disabled="nfcLoading"
             @click="openNfc"
           >
-            <span class="icon-mask" :style="nfcIconStyle" />
+            <NfcIcon class="icon-mask" aria-hidden="true" />
+          </AppIconButton>
+          <AppIconButton v-if="item.CanEdit" variant="primary" aria-label="Objekt bearbeiten" title="Bearbeiten" @click="emit('edit', item)">
+            <PencilIcon aria-hidden="true" />
           </AppIconButton>
         </div>
       </div>
@@ -109,7 +112,7 @@
       <p v-else class="inventory-item-detail-modal_empty">Noch keine Ausleihen.</p>
     </template>
 
-    <template v-if="item && (item.CanDelete || item.CanEdit || canRent)" #actions>
+    <template v-if="item && (item.CanDelete || canRent)" #actions>
       <AppIconButton
         v-if="item.CanDelete"
         variant="danger"
@@ -118,16 +121,15 @@
         title="Löschen"
         @click="remove"
       >
-        <span class="icon-mask" :style="trashIconStyle" />
+        <Trash2Icon aria-hidden="true" />
       </AppIconButton>
-      <AppButton v-if="item.CanEdit" variant="secondary" @click="emit('edit', item)">Bearbeiten</AppButton>
       <AppButton v-if="canRent" variant="primary" @click="emit('rent', item)">{{ item.IsMine ? 'Verleihen' : 'Ausleihen' }}</AppButton>
     </template>
   </AppModal>
 
   <ShareLinkModal ref="shareModal" />
   <AppLightbox ref="lightbox" />
-  <WriteNFCModal ref="nfcModal" />
+  <NfcWriteModal ref="nfcModal" />
 
   <HistoryModal
     v-if="item"
@@ -138,10 +140,11 @@
 </template>
 
 <script setup>
+import { PencilIcon, Trash2Icon, HistoryIcon, NfcIcon, QrCodeIcon } from '@lucide/vue'
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useInventoryStore } from '@stores/inventory'
-import { formatDateRange, formatFieldValue, formatFileSize } from '@utils/inventory'
+import { formatDateRange, formatFieldValue } from '@utils/inventory'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppLightbox from '@components/ui/AppLightbox.vue'
@@ -150,22 +153,18 @@ import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
 import HistoryModal from '@components/history/HistoryModal.vue'
-import actionHistory from '../../../../icons/actions/action_history.svg'
-import actionQrcode from '../../../../icons/actions/action_qrcode.svg'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
-import actionNfc from '../../../../icons/actions/action_nfc.svg'
-import WriteNFCModal, { isNfcWriteSupported } from '@components/ui/WriteNFCModal.vue'
+import NfcWriteModal, { isNfcWriteSupported } from '@components/ui/NfcWriteModal.vue'
 import ShareLinkModal from '@components/ui/ShareLinkModal.vue'
 import InventoryDamageList from '@components/inventory/InventoryDamageList.vue'
+import { confirmDialog } from '@utils/confirm'
+import { toast } from '@utils/toast'
+import { formatFileSize, formatNumber } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
 const emit = defineEmits(['edit', 'deleted', 'rent', 'show-group'])
 const router = useRouter()
 const store = useInventoryStore()
 
-const historyIconStyle = { maskImage: `url("${actionHistory}")`, WebkitMaskImage: `url("${actionHistory}")` }
-const shareIconStyle = { maskImage: `url("${actionQrcode}")`, WebkitMaskImage: `url("${actionQrcode}")` }
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
-const nfcIconStyle = { maskImage: `url("${actionNfc}")`, WebkitMaskImage: `url("${actionNfc}")` }
 
 // Web NFC nur in Chrome auf Android — auf iOS/Desktop bleibt der Button unsichtbar
 const nfcSupported = isNfcWriteSupported()
@@ -188,7 +187,7 @@ async function openNfc() {
   try {
     const response = await store.shareItem(item.value.ID)
     if (!response.success) {
-      alert(response.error || 'Link konnte nicht erstellt werden.')
+      toast.error('Fehler', { text: response.error || 'Link konnte nicht erstellt werden.' })
       return
     }
     item.value = { ...item.value, ShareURL: response.data.url }
@@ -204,7 +203,7 @@ const loading = ref(false)
 const facts = computed(() => {
   if (!item.value) return []
   const mileage = item.value.Kind === 'vehicle' && item.value.Mileage
-    ? [{ label: 'Kilometerstand', value: `${new Intl.NumberFormat('de-DE').format(item.value.Mileage)} km` }]
+    ? [{ label: 'Kilometerstand', value: `${formatNumber(item.value.Mileage)} km` }]
     : []
   return [
     ...mileage,
@@ -243,9 +242,8 @@ function close() {
   modal.value?.close()
 }
 
-const kmFormat = new Intl.NumberFormat('de-DE')
 function formatKm(km) {
-  return `${kmFormat.format(km)} km`
+  return `${formatNumber(km)} km`
 }
 
 // Nach "behoben": Detail und Liste neu laden (der Zustand kann sich geändert haben)
@@ -267,13 +265,13 @@ function openRental(rental) {
 
 async function remove() {
   if (!item.value) return
-  if (!confirm(`„${item.value.Title}“ wirklich aus dem Inventar löschen?`)) return
+  if (!await confirmDialog({ title: `„${item.value.Title}“ wirklich aus dem Inventar löschen?`, confirmLabel: 'Löschen', danger: true })) return
   const response = await store.deleteItem(item.value.ID)
   if (response.success) {
     emit('deleted', item.value.ID)
     close()
   } else {
-    alert(response.error || 'Fehler beim Löschen des Objekts.')
+    toast.error('Fehler', { text: response.error || 'Fehler beim Löschen des Objekts.' })
   }
 }
 

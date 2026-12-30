@@ -6,18 +6,19 @@
 
     <!-- LIST VIEW — grouped by status, each group collapsible -->
     <div v-if="viewMode === 'list'" class="task-board_list">
-      <div v-for="col in TASK_STATES" :key="col.value" class="task-board_group">
-        <button
-          type="button"
-          class="task-board_group-header"
-          :aria-expanded="!collapsedGroups.has(col.value)"
-          @click="emit('toggle-group', col.value)"
-        >
-          <svg class="task-board_group-chevron" :class="{ 'task-board_group-chevron--collapsed': collapsedGroups.has(col.value) }" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      <AppDisclosure
+        v-for="col in TASK_STATES"
+        :key="col.value"
+        class="task-board_group"
+        :open="!collapsedGroups.has(col.value)"
+        :heading-level="3"
+        @update:open="emit('toggle-group', col.value)"
+      >
+        <template #title>
           <span class="task-board_group-title">{{ col.label }}</span>
           <span class="task-board_count">{{ byState[col.value].length }}</span>
-        </button>
-        <div v-show="!collapsedGroups.has(col.value)" class="task-board_group-body">
+        </template>
+        <div class="task-board_group-body">
           <TaskCard
             v-for="task in byState[col.value]"
             :key="task.ID"
@@ -26,7 +27,7 @@
             @click="emit('open', task)"
           />
         </div>
-      </div>
+      </AppDisclosure>
     </div>
 
     <!-- KANBAN VIEW — Karten per Drag & Drop in eine andere Spalte = Status ändern -->
@@ -66,6 +67,7 @@ import { computed } from 'vue'
 import { TASK_STATES, groupTasksByState } from '@utils/taskFilters'
 import TaskCard from '@components/tasks/TaskCard.vue'
 import TaskTable from '@components/tasks/TaskTable.vue'
+import AppDisclosure from '@components/ui/AppDisclosure.vue'
 
 const props = defineProps({
   // bereits gefilterte Aufgaben

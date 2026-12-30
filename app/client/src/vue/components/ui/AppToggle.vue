@@ -19,6 +19,7 @@
         role="switch"
         class="toggle-switch_input"
         :checked="modelValue"
+        :disabled="disabled"
         @change="$emit('update:modelValue', $event.target.checked)"
       >
       <span class="toggle-switch_track"></span>
@@ -31,6 +32,7 @@ defineProps({
   modelValue: { type: Boolean, default: false },
   label: { type: String, required: true },
   fieldClass: { type: String, default: 'field toggle-field' },
+  disabled: { type: Boolean, default: false },
 })
 
 defineEmits(['update:modelValue'])

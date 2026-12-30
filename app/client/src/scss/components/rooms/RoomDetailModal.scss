@@ -2,14 +2,6 @@
 
 .room-detail-modal {
     text-align: left;
-    max-width: 480px;
-    max-height: 90dvh;
-
-    .room-detail-modal_loading {
-        padding: 32px 20px;
-        text-align: center;
-        color: var(--ColorGray);
-    }
 
     .room-detail-modal_org {
         margin: 0;
@@ -97,7 +89,6 @@
 }
 
 .room-detail-modal {
-
     .room-detail-modal_images {
         list-style: none;
         margin: 0;
@@ -157,7 +148,6 @@
 }
 
 .room-detail-modal {
-
     .room-detail-modal_head {
         display: flex;
         align-items: center;
@@ -169,4 +159,9 @@
         gap: 4px;
         margin-left: auto;
     }
+}
+
+// Löschen links in der Aktionsleiste (wie in allen Detail-Modals)
+.room-detail-modal_delete {
+    margin-right: auto;
 }

@@ -1,0 +1,78 @@
+@use "../../base/variables" as *;
+
+// Lade-, Fehler- und Leerzustand (AppState.vue)
+.app-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 16px;
+    padding: 24px 16px;
+    border-radius: var(--BorderRadiusMedium);
+    background-color: var(--ColorWhite);
+    box-shadow: var(--BoxShadowLight);
+    color: var(--ColorGray);
+    text-align: center;
+
+    .app-state_text {
+        max-width: var(--WidthMedium);
+
+        > p {
+            margin: 0;
+        }
+
+        > p + p {
+            margin-top: 6px;
+        }
+    }
+
+    .app-state_actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+
+        .app-button {
+            margin: 0;
+        }
+    }
+
+    &--error {
+        color: var(--ColorStatusBadText);
+
+        .app-state_text {
+            color: var(--ColorBlack);
+        }
+    }
+
+    .app-state_spinner {
+        width: 22px;
+        height: 22px;
+        border: 3px solid var(--ColorLightGray);
+        border-top-color: var(--ColorPrimary);
+        border-radius: 50%;
+        animation: app-state-spin 0.8s linear infinite;
+
+        @media (prefers-reduced-motion: reduce) {
+            animation-duration: 2.4s;
+        }
+    }
+}
+
+// In Modals und Karten ohne eigene Fläche
+.app-modal .app-state {
+    margin: 0;
+    padding: 16px 8px;
+    background: none;
+    box-shadow: none;
+}
+
+@keyframes app-state-spin {
+    to { transform: rotate(360deg); }
+}
+
+// Auf weißen Flächen (Texte-Totem) ohne eigene Karte
+.text-layout .app-state {
+    background: none;
+    box-shadow: none;
+}

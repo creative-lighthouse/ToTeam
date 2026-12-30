@@ -15,12 +15,13 @@
       @click="onClick"
     >
     <span class="app-select-checkbox_box" aria-hidden="true">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10" /></svg>
+      <CheckIcon :size="16" :stroke-width="3" aria-hidden="true" />
     </span>
   </label>
 </template>
 
 <script setup>
+import { CheckIcon } from '@lucide/vue'
 defineProps({
   checked: { type: Boolean, default: false },
   label: { type: String, required: true },

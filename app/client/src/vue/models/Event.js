@@ -76,19 +76,6 @@ export class Event {
     this.UpdatedAt = data.UpdatedAt || null
   }
 
-  /**
-   * Formatiert das Datum im deutschen Format
-   */
-  getFormattedDate() {
-    if (!this.DateStart) return ''
-    const date = new Date(this.DateStart)
-    return new Intl.DateTimeFormat('de-DE', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    }).format(date)
-  }
 
   /**
    * Gibt zurück ob der Event mehrere Tage umfasst

@@ -17,7 +17,6 @@ export const useMoneyStore = defineStore('money', () => {
   // Suche/Filter/Sortierung laufen auf dem Server, damit sie alle Buchungen erfassen.
   const ENTRIES_PAGE_SIZE = 30
   const entries = ref([])
-  const entriesTotal = ref(0)
   const entriesHasMore = ref(false)
   const entriesLoading = ref(false)
   const entriesError = ref(null)
@@ -71,12 +70,10 @@ export const useMoneyStore = defineStore('money', () => {
     entriesAccountId = Number(accountId)
     entriesQuery = { ...query }
     entries.value = []
-    entriesTotal.value = 0
     entriesHasMore.value = false
     const result = await requestEntries(0, ENTRIES_PAGE_SIZE)
     if (!result) return
     entries.value = result.loaded
-    entriesTotal.value = result.total
     entriesHasMore.value = result.hasMore
   }
 
@@ -86,7 +83,6 @@ export const useMoneyStore = defineStore('money', () => {
     if (!result) return
     const known = new Set(entries.value.map(e => e.ID))
     entries.value = [...entries.value, ...result.loaded.filter(e => !known.has(e.ID))]
-    entriesTotal.value = result.total
     entriesHasMore.value = result.hasMore
   }
 
@@ -97,7 +93,6 @@ export const useMoneyStore = defineStore('money', () => {
     const result = await requestEntries(0, Math.max(entries.value.length, ENTRIES_PAGE_SIZE))
     if (!result) return
     entries.value = result.loaded
-    entriesTotal.value = result.total
     entriesHasMore.value = result.hasMore
   }
 
@@ -106,7 +101,6 @@ export const useMoneyStore = defineStore('money', () => {
     entriesAccountId = null
     entriesQuery = {}
     entries.value = []
-    entriesTotal.value = 0
     entriesHasMore.value = false
     entriesLoading.value = false
   }
@@ -379,14 +373,12 @@ export const useMoneyStore = defineStore('money', () => {
     error,
     pendingEntries,
     entries,
-    entriesTotal,
     entriesHasMore,
     entriesLoading,
     entriesError,
     entriesVersion,
     loadEntries,
     loadMoreEntries,
-    refreshEntries,
     resetEntries,
     fetchPendingCount,
     fetchOverview,

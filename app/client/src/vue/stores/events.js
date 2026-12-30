@@ -105,32 +105,6 @@ export const useEventsStore = defineStore('events', () => {
   }
 
   /**
-   * Lädt Events für mehrere Monate
-   * @param {number} startYear - Start Jahr
-   * @param {number} startMonth - Start Monat
-   * @param {number} endYear - End Jahr
-   * @param {number} endMonth - End Monat
-   */
-  async function fetchEventRange(startYear, startMonth, endYear, endMonth) {
-    const promises = []
-    let year = startYear
-    let month = startMonth
-
-    while (year < endYear || (year === endYear && month <= endMonth)) {
-      promises.push(fetchEvents(year, month))
-
-      if (month === 12) {
-        month = 1
-        year++
-      } else {
-        month++
-      }
-    }
-
-    await Promise.all(promises)
-  }
-
-  /**
    * Findet einen Event anhand seiner ID
    * @param {number} eventId
    * @returns {Event|undefined}
@@ -604,14 +578,6 @@ export const useEventsStore = defineStore('events', () => {
     await clearCacheForEndpoint('/calendar')
   }
 
-  /**
-   * Leert alle Events (z.B. für Logout)
-   */
-  function clearEvents() {
-    events.value = []
-    error.value = null
-  }
-
   /** Wirft bei einer Fehlerantwort, damit das Formular den Fehler zeigt statt still zu schließen */
   function ensureSuccess(response, fallback) {
     if (!response?.success) throw new Error(response?.error || fallback)
@@ -799,7 +765,6 @@ export const useEventsStore = defineStore('events', () => {
     upcomingEvents,
     // Actions
     fetchEvents,
-    fetchEventRange,
     getEventById,
     changeParticipation,
     changeParticipationFor,
@@ -813,7 +778,6 @@ export const useEventsStore = defineStore('events', () => {
     addAgendaPoint,
     updateAgendaPoint,
     deleteAgendaPoint,
-    clearEvents,
     createAbsence,
     updateAbsence,
     deleteAbsence,

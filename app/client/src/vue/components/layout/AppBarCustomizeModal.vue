@@ -77,49 +77,48 @@
     </div>
 
     <template #actions>
-      <AppButton variant="secondary" size="small" :disabled="isDefault || saving" @click="reset">Standard</AppButton>
-      <span class="app-bar-customize-modal_spacer"></span>
-      <AppButton variant="secondary" :disabled="saving" @click="close">Abbrechen</AppButton>
-      <AppButton :disabled="saving || !isChanged" @click="save">{{ saving ? 'Speichert…' : 'Speichern' }}</AppButton>
+      <AppButton variant="secondary" size="small" :disabled="isDefault" @click="reset">Standard</AppButton>
+      <AppSaveState :state="saver.state.value" :error="saver.error.value" hint="" />
+      <AppButton variant="primary" @click="done">Fertig</AppButton>
     </template>
   </AppModal>
 </template>
 
 <script setup>
-import { ref, computed, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { LockIcon, XIcon } from '@lucide/vue'
 import AppModal from '@components/ui/AppModal.vue'
 import AppButton from '@components/ui/AppButton.vue'
+import AppSaveState from '@components/ui/AppSaveState.vue'
+import { useDirectSave } from '@utils/useDirectSave'
 import { useAuthStore } from '@stores/auth'
 import { apiPost } from '@utils/api'
-import { toast } from '@utils/toast'
 import { APP_BAR_ITEMS, APP_BAR_DEFAULT, APP_BAR_MAX, DASHBOARD_ITEM, appBarItem, pinnedAppBarItems } from '@utils/appBar'
 
 const authStore = useAuthStore()
 
 const modal = ref(null)
 const draft = ref([]) // Schlüssel der Punkte in der Leiste, in Reihenfolge
-const initial = ref([])
-const saving = ref(false)
 
 const available = computed(() => APP_BAR_ITEMS.filter(item => authStore.hasTotem(item.totem)))
 const availableKeys = computed(() => available.value.map(item => item.key))
 const slots = computed(() => Array.from({ length: APP_BAR_MAX }, (_, i) => appBarItem(draft.value[i]) ?? null))
 const poolItems = computed(() => available.value.filter(item => !draft.value.includes(item.key)))
 const isFull = computed(() => draft.value.length >= APP_BAR_MAX)
-const isChanged = computed(() => draft.value.join() !== initial.value.join())
 const defaultKeys = computed(() => APP_BAR_DEFAULT.filter(key => availableKeys.value.includes(key)))
 const isDefault = computed(() => draft.value.join() === defaultKeys.value.join())
 
 function open() {
   const keys = pinnedAppBarItems(authStore.user?.AppBarItems, key => authStore.hasTotem(key)).map(item => item.key)
+  opening = true
   draft.value = [...keys]
-  initial.value = [...keys]
+  saver.reset()
   modal.value?.open()
 }
 
 function close() {
   cancelDrag()
+  saver.flush()
   modal.value?.close()
 }
 
@@ -162,19 +161,26 @@ function reset() {
   draft.value = [...defaultKeys.value]
 }
 
-async function save() {
-  saving.value = true
-  try {
-    const response = await apiPost('/settings', { AppBarItems: draft.value })
-    if (response?.success === false) throw new Error(response.error)
-    if (authStore.user) authStore.user.AppBarItems = response?.data?.AppBarItems ?? [...draft.value]
-    toast.success('Appbar gespeichert')
-    close()
-  } catch (err) {
-    toast.error('Appbar konnte nicht gespeichert werden', { text: err?.message })
-  } finally {
-    saving.value = false
+// Jede Änderung landet direkt in der Appbar (und dahinter sofort sichtbar).
+// Während des Ziehens wird noch nicht gespeichert, erst nach dem Loslassen.
+let opening = false
+const saver = useDirectSave(async () => {
+  const keys = [...draft.value]
+  const response = await apiPost('/settings', { AppBarItems: keys })
+  if (response?.success === false) throw new Error(response.error || 'Appbar konnte nicht gespeichert werden.')
+  if (authStore.user) authStore.user.AppBarItems = response?.data?.AppBarItems ?? keys
+})
+
+watch(draft, () => {
+  if (opening) {
+    opening = false
+    return
   }
+  saver.schedule()
+})
+
+async function done() {
+  if (await saver.flush()) close()
 }
 
 // ── Ziehen ──────────────────────────────────────────────────────────────────

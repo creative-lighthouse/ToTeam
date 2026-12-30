@@ -6,10 +6,8 @@
   -->
   <AppModal ref="modal" class="seating-plan-copy-modal" title="Sitzplan kopieren" @close="close">
     <form id="seating-plan-copy-form" class="modalform" @submit.prevent="submit">
-      <p v-if="loading" class="seating-plan-copy-modal_hint">Lade Events und Organisationen…</p>
-      <p v-else-if="!events.length && !organizations.length" class="seating-plan-copy-modal_hint">
-        Du darfst in keinem Event und keiner Organisation Sitzpläne anlegen.
-      </p>
+      <AppState v-if="loading" kind="loading">Lade Events und Organisationen…</AppState>
+      <AppState v-else-if="!events.length && !organizations.length">Du darfst in keinem Event und keiner Organisation Sitzpläne anlegen.</AppState>
       <template v-else>
         <label class="field">
           Kopieren nach *
@@ -55,6 +53,7 @@ import { apiGet } from '@utils/api'
 import { useTicketsStore } from '@stores/tickets'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
+import AppState from '@components/ui/AppState.vue'
 
 const props = defineProps({
   // { id, title, eventId } des Plans, der kopiert wird

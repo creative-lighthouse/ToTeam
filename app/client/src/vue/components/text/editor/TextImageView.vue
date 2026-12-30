@@ -41,6 +41,7 @@
 <script setup>
 import { computed, inject } from 'vue'
 import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
+import { promptDialog } from '@utils/prompt'
 
 const props = defineProps(nodeViewProps)
 const ctx = inject('textEditorContext', {})
@@ -49,8 +50,13 @@ const WIDTHS = [25, 50, 75, 100]
 
 const image = computed(() => ctx.images?.[props.node.attrs.imageId] ?? null)
 
-function editAlt() {
-  const alt = window.prompt('Bildbeschreibung (für Screenreader und die Suche):', props.node.attrs.alt || '')
+async function editAlt() {
+  const alt = await promptDialog({
+    title: 'Bildbeschreibung',
+    label: 'Beschreibung',
+    value: props.node.attrs.alt || '',
+    text: 'Wird von Screenreadern vorgelesen und bei der Suche berücksichtigt.',
+  })
   if (alt !== null) props.updateAttributes({ alt: alt.trim() || null })
 }
 </script>

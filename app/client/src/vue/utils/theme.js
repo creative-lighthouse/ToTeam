@@ -17,10 +17,6 @@ export function useDarkMode() {
   })
 }
 
-export function isDarkMode() {
-  return document.body.classList.contains('theme--dark')
-}
-
 export function setDarkMode(enabled) {
   darkModeState.value = !!enabled
   document.body.classList.toggle('theme--dark', !!enabled)

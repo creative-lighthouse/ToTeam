@@ -36,7 +36,7 @@
       </span>
 
       <AppIconButton v-if="post.CanDelete && !compact" variant="ghost" aria-label="Beitrag löschen" title="Löschen" @click="emit('delete', post)">
-        <span class="icon-mask" :style="trashIconStyle" aria-hidden="true" />
+        <Trash2Icon aria-hidden="true" />
       </AppIconButton>
     </header>
 
@@ -68,6 +68,7 @@
 </template>
 
 <script setup>
+import { Trash2Icon } from '@lucide/vue'
 import { orgPath } from '@utils/orgLinks'
 import { computed } from 'vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
@@ -76,9 +77,8 @@ import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
 import OrgEventCard from '@components/events/OrgEventCard.vue'
 import { useRouter } from 'vue-router'
 import { renderFeedContent } from '@utils/feedContent'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
+import { formatDateTime, formatRelative } from '@utils/format'
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const props = defineProps({
   // aus GET /announcements/feed (AnnouncementsApiController::formatPost())
@@ -116,20 +116,13 @@ const authorLink = computed(() => {
 const scheduled = computed(() => props.post.Status === 'scheduled')
 
 const expiryText = computed(() => (props.post.ExpiryDate
-  ? new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(props.post.ExpiryDate))
+  ? formatDateTime(props.post.ExpiryDate, 'short')
   : null))
 
 const absoluteDate = computed(() =>
-  new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(props.post.SortDate))
+  formatDateTime(props.post.SortDate)
 )
 
-// "gerade eben", "vor 5 Min.", "vor 3 Std.", danach das Datum
-const relativeDate = computed(() => {
-  const minutes = Math.floor((Date.now() - new Date(props.post.SortDate).getTime()) / 60000)
-  if (minutes < 1) return 'gerade eben'
-  if (minutes < 60) return `vor ${minutes} Min.`
-  if (minutes < 24 * 60) return `vor ${Math.floor(minutes / 60)} Std.`
-  return new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
-    .format(new Date(props.post.SortDate))
-})
+// "gerade eben", "vor 5 Min.", "gestern" …, ab einer Woche das Datum
+const relativeDate = computed(() => formatRelative(props.post.SortDate))
 </script>

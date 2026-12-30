@@ -410,7 +410,6 @@ export const useTextStore = defineStore('text', () => {
     favorites,
     favoritePages,
     notebooks,
-    plainRootPages,
     treeRoots,
     toggleFavorite,
     fetchHome,

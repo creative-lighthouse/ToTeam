@@ -78,9 +78,6 @@
 
     // Eingeklappter Bereich: Vergangene Mahlzeiten
     .food-archive {
-        background-color: var(--ColorWhite);
-        border-radius: var(--BorderRadiusMedium);
-
         & + & {
             margin-top: 12px;
         }

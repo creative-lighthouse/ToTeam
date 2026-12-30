@@ -64,7 +64,7 @@
             <label for="time-end">Bis</label>
             <input id="time-end" type="time" v-model="timeEnd" aria-label="Endzeit" @change="saveTime">
             <AppIconButton v-if="event.UserParticipation?.CustomTimeframe" variant="danger" aria-label="Zeit entfernen" :disabled="submitting" @click="clearTime">
-              <span class="icon-mask" :style="trashIconStyle" />
+              <Trash2Icon aria-hidden="true" />
             </AppIconButton>
           </div>
         </fieldset>
@@ -128,13 +128,12 @@
 </template>
 
 <script setup>
+import { Trash2Icon } from '@lucide/vue'
 import { computed } from 'vue'
 import { useEventParticipation } from './useEventParticipation'
 import AppButtonGroup from '@components/ui/AppButtonGroup.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
-import actionTrash from '../../../../../icons/actions/action_trash.svg'
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const props = defineProps({
   event: { type: Object, required: true }

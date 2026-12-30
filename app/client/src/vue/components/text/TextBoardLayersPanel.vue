@@ -289,6 +289,7 @@ import ContextMenu from '@components/ui/ContextMenu.vue'
 import { BOARD_COLORS, boardType } from '@utils/boardItems'
 import { usePointerDrag } from '@utils/pointerDrag'
 import { itemBadgeStyle, itemMarkerText } from '@utils/eventItems'
+import { confirmDialog } from '@utils/confirm'
 
 /**
  * Ebenen eines Boards rechts neben der Seite (gleicher Platz wie Kommentare und
@@ -456,11 +457,14 @@ function openMenu(anchor, layer) {
     (layer.eventId || props.controller.layers.filter(entry => !entry.eventId).length > 1) && {
       label: 'Ebene löschen',
       danger: true,
-      onClick: () => {
-        const question = count
-          ? `Ebene „${layer.title}“ mit ${count === 1 ? 'einem Element' : `${count} Elementen`} löschen?`
-          : `Ebene „${layer.title}“ löschen?`
-        if (confirm(question)) props.controller.remove(layer)
+      onClick: async () => {
+        const ok = await confirmDialog({
+          title: `Ebene „${layer.title}“ löschen?`,
+          text: count ? `${count === 1 ? 'Ein Element' : `${count} Elemente`} darauf ${count === 1 ? 'wird' : 'werden'} mitgelöscht.` : '',
+          confirmLabel: 'Löschen',
+          danger: true,
+        })
+        if (ok) props.controller.remove(layer)
       },
     },
   ].filter(Boolean))

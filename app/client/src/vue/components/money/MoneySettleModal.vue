@@ -40,7 +40,7 @@
 
     <template #actions>
       <AppButton v-if="canSettle" variant="secondary" :disabled="saving" @click="close">Abbrechen</AppButton>
-      <AppButton v-else variant="secondary" @click="close">Schließen</AppButton>
+      <AppButton v-else variant="secondary" @click="close">Fertig</AppButton>
       <AppButton v-if="canSettle" type="submit" form="money-settle-form" variant="primary" :disabled="saving || !form.Amount || !!amountError">
         {{ saving ? 'Speichern…' : 'Erfassen' }}
       </AppButton>
@@ -54,6 +54,7 @@ import { useMoneyStore } from '@stores/money'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import AppSegmentedToggle from '@components/ui/AppSegmentedToggle.vue'
+import { formatCurrency, formatDate } from '@utils/format'
 
 const props = defineProps({
   // Wer nicht begleichen darf (z.B. die einreichende Person selbst), darf das Modal
@@ -109,15 +110,6 @@ function open(entryToSettle) {
 
 function close() {
   modal.value?.close()
-}
-
-function formatCurrency(value) {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value || 0)
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return ''
-  return new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(dateStr))
 }
 
 async function submit() {

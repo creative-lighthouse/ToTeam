@@ -27,7 +27,7 @@
             title="Statistiken"
             @click="router.push({ name: 'MarketingStatistics' })"
           >
-            <span class="icon-mask" :style="statisticsIconStyle" />
+            <ChartBarIcon class="icon-mask" aria-hidden="true" />
           </AppIconButton>
           <AppIconButton
             variant="neutral"
@@ -35,7 +35,7 @@
             title="Karte"
             @click="router.push({ name: 'MarketingMap' })"
           >
-            <span class="icon-mask" :style="mapIconStyle" />
+            <MapIcon class="icon-mask" aria-hidden="true" />
           </AppIconButton>
           <AppIconButton
             v-if="store.canManageSizes"
@@ -44,7 +44,7 @@
             title="Plakat-Größen verwalten"
             @click="openSizeManager"
           >
-            <span class="icon-mask" :style="sizesIconStyle" />
+            <TagsIcon class="icon-mask" aria-hidden="true" />
           </AppIconButton>
           <AppButton variant="primary" title="Neuer Eintrag" aria-label="Neuer Eintrag" @click="entryModal?.open()">
             + Neu
@@ -52,18 +52,11 @@
         </div>
       </div>
 
-      <div v-if="store.loading" class="section_infobox">
-        <p>Lade Einträge…</p>
-      </div>
+      <AppState v-if="store.loading" kind="loading">Lade Einträge…</AppState>
 
-      <div v-else-if="store.error" class="section_infobox error">
-        <p>Fehler: {{ store.error }}</p>
-        <AppButton variant="primary" @click="store.fetchDistributions(true)">Erneut versuchen</AppButton>
-      </div>
+      <AppState v-else-if="store.error" kind="error" @retry="store.fetchDistributions(true)">Fehler beim Laden: {{ store.error }}</AppState>
 
-      <div v-else-if="store.filteredDistributions.length === 0" class="section_infobox">
-        <p>Noch keine Verteil-Einträge vorhanden.</p>
-      </div>
+      <AppState v-else-if="store.filteredDistributions.length === 0">Noch keine Verteil-Einträge vorhanden.</AppState>
 
       <div v-else class="marketing-list">
         <div v-for="entry in store.filteredDistributions" :key="entry.ID" class="marketing-list-row">
@@ -77,7 +70,7 @@
             />
           </div>
 
-          <span class="marketing-list-row_date">{{ formatDate(entry.DistributedAt) }}</span>
+          <span class="marketing-list-row_date">{{ formatDate(entry.DistributedAt, 'short') }}</span>
           <span class="marketing-list-row_quantity">{{ entry.Quantity }}×</span>
           <span
             v-if="entry.PosterSize"
@@ -95,7 +88,7 @@
               :title="entry.CoordinatesSource === 'Address' ? 'Auf Karte öffnen (aus dem Ort ermittelt, ungefähr)' : 'Auf Karte öffnen'"
               @click="openMap(entry)"
             >
-              <span class="icon-mask" :style="locationIconStyle" />
+              <MapPinIcon class="icon-mask" aria-hidden="true" />
             </AppIconButton>
           </div>
 
@@ -107,7 +100,7 @@
               title="Bearbeiten"
               @click="entryModal?.open(entry)"
             >
-              <span class="icon-mask" :style="editIconStyle" />
+              <PencilIcon aria-hidden="true" />
             </AppIconButton>
             <AppIconButton
               v-if="entry.CanDelete"
@@ -116,7 +109,7 @@
               title="Löschen"
               @click="removeEntry(entry)"
             >
-              <span class="icon-mask" :style="trashIconStyle" />
+              <Trash2Icon aria-hidden="true" />
             </AppIconButton>
           </div>
 
@@ -135,6 +128,7 @@
 </template>
 
 <script setup>
+import { PencilIcon, Trash2Icon, ChartBarIcon, MapIcon, MapPinIcon, TagsIcon } from '@lucide/vue'
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMarketingStore } from '@stores/marketing'
@@ -144,19 +138,10 @@ import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import MarketingEntryModal from '@components/marketing/MarketingEntryModal.vue'
 import MarketingSizeManagerModal from '@components/marketing/MarketingSizeManagerModal.vue'
-import actionEdit from '../../../icons/actions/action_edit.svg'
-import actionTrash from '../../../icons/actions/action_trash.svg'
-import actionLocation from '../../../icons/actions/action_location.svg'
-import actionStatistics from '../../../icons/actions/action_statistics.svg'
-import actionMap from '../../../icons/actions/action_map.svg'
-import actionPages from '../../../icons/actions/action_pages.svg'
+import { confirmDialog } from '@utils/confirm'
+import { formatDate } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
-const editIconStyle = { maskImage: `url("${actionEdit}")`, WebkitMaskImage: `url("${actionEdit}")` }
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
-const locationIconStyle = { maskImage: `url("${actionLocation}")`, WebkitMaskImage: `url("${actionLocation}")` }
-const sizesIconStyle = { maskImage: `url("${actionPages}")`, WebkitMaskImage: `url("${actionPages}")` }
-const mapIconStyle = { maskImage: `url("${actionMap}")`, WebkitMaskImage: `url("${actionMap}")` }
-const statisticsIconStyle = { maskImage: `url("${actionStatistics}")`, WebkitMaskImage: `url("${actionStatistics}")` }
 
 const router = useRouter()
 const store = useMarketingStore()
@@ -187,13 +172,8 @@ function openSizeManager() {
 }
 
 async function removeEntry(entry) {
-  if (!confirm(`Eintrag "${entry.Location || 'Erfasste Position'}" wirklich löschen?`)) return
+  if (!await confirmDialog({ title: `Eintrag „${entry.Location || 'Erfasste Position'}“ wirklich löschen?`, confirmLabel: 'Löschen', danger: true })) return
   await store.deleteDistribution(entry.ID)
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return ''
-  return new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' }).format(new Date(dateStr))
 }
 
 function openMap(entry) {

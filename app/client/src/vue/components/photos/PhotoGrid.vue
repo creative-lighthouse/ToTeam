@@ -28,6 +28,7 @@
 </template>
 
 <script setup>
+import { formatDate } from '@utils/format'
 defineProps({
   // Kurzform aus der API: ID, Title, ThumbURL, TakenAt, Created
   photos: { type: Array, required: true },
@@ -37,8 +38,4 @@ defineProps({
 
 const emit = defineEmits(['open'])
 
-function formatDate(value) {
-  if (!value) return ''
-  return new Date(value.replace(' ', 'T')).toLocaleDateString('de-DE')
-}
 </script>

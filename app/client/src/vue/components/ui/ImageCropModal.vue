@@ -40,7 +40,7 @@
     <template #actions>
       <AppButton variant="secondary" :disabled="saving" @click="cancel">Abbrechen</AppButton>
       <AppButton variant="primary" :disabled="saving" @click="save">
-        {{ saving ? 'Wird gespeichert …' : (uploadUrl ? 'Speichern' : 'Übernehmen') }}
+        {{ saving ? 'Speichern…' : (uploadUrl ? 'Speichern' : 'Übernehmen') }}
       </AppButton>
     </template>
   </AppModal>

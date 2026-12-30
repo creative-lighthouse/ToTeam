@@ -25,7 +25,7 @@
       >
         <img v-if="entry.Thumbnail" :src="entry.Thumbnail" :alt="entry.Title" class="inventory-storage-contents_thumb" loading="lazy">
         <span v-else class="inventory-storage-contents_thumb inventory-storage-contents_thumb--icon" aria-hidden="true">
-          <span class="icon-mask" :style="kindIconStyle(entry.kind)" />
+          <component :is="kindIcon(entry.kind)" class="icon-mask" aria-hidden="true" />
         </span>
         <span v-if="entry.InventoryNumber" class="inventory-storage-contents_number">{{ entry.InventoryNumber }}</span>
         <span class="inventory-storage-contents_title">{{ entry.Title }}</span>
@@ -37,9 +37,7 @@
 
 <script setup>
 import { computed, inject } from 'vue'
-import actionInventory from '../../../../icons/actions/action_inventory.svg'
-import actionCar from '../../../../icons/actions/action_car.svg'
-import actionRoom from '../../../../icons/actions/action_room.svg'
+import { PackageIcon, CarIcon, DoorOpenIcon } from '@lucide/vue'
 
 const props = defineProps({
   items: { type: Array, default: () => [] },
@@ -55,9 +53,8 @@ const emit = defineEmits(['open-item', 'open-room'])
 // Drag & Drop aus dem InventoryStorageTab: start, dragging, enabled
 const drag = inject('storageDrag', null)
 
-const maskStyle = icon => ({ maskImage: `url("${icon}")`, WebkitMaskImage: `url("${icon}")` })
-const KIND_ICONS = { item: maskStyle(actionInventory), vehicle: maskStyle(actionCar), room: maskStyle(actionRoom) }
-const kindIconStyle = kind => KIND_ICONS[kind] ?? KIND_ICONS.item
+const KIND_ICONS = { item: PackageIcon, vehicle: CarIcon, room: DoorOpenIcon }
+const kindIcon = kind => KIND_ICONS[kind] ?? KIND_ICONS.item
 
 // Objekte/Fahrzeuge (nach Nummer), dann Räume
 const entries = computed(() => [

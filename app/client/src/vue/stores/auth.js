@@ -135,7 +135,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   /**
    * Alternative to the code flow: email + password, for members who've set
-   * one (see EditProfileModal's password section / ProfileApiController::setPassword()).
+   * one (see ProfileEditModal's password section / ProfileApiController::setPassword()).
    */
   async function loginWithPassword(email, password) {
     try {

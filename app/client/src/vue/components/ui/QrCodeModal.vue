@@ -1,7 +1,7 @@
 <template>
-  <AppModal ref="modal" class="qrcode-modal" title="Profil-QR-Code" @close="close">
-    <canvas ref="canvasEl" class="qrcode-modal_canvas"></canvas>
-    <p class="qrcode-modal_url">{{ profileUrl }}</p>
+  <AppModal ref="modal" class="qr-code-modal" title="Profil-QR-Code" @close="close">
+    <canvas ref="canvasEl" class="qr-code-modal_canvas"></canvas>
+    <p class="qr-code-modal_url">{{ profileUrl }}</p>
     <AppButton variant="primary" @click="share">{{ shareLabel }}</AppButton>
   </AppModal>
 </template>

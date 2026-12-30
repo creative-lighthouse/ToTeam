@@ -21,7 +21,7 @@
           title="Bearbeiten"
           @click="startEdit"
         >
-          <span class="icon-mask" :style="iconStyle(actionEdit)" aria-hidden="true" />
+          <PencilIcon aria-hidden="true" />
         </AppIconButton>
       </div>
 
@@ -59,30 +59,31 @@
       </template>
       <template v-else-if="booking && !cancelled">
         <AppIconButton variant="danger" aria-label="Buchung stornieren" title="Buchung stornieren" :disabled="busy" @click="cancelBooking">
-          <span class="icon-mask" :style="iconStyle(actionTrash)" aria-hidden="true" />
+          <Trash2Icon aria-hidden="true" />
         </AppIconButton>
         <AppButton v-if="booking.Email" variant="secondary" :disabled="busy" @click="resend">Ticket erneut senden</AppButton>
         <AppButton variant="primary" @click="close">Fertig</AppButton>
       </template>
-      <AppButton v-else variant="primary" @click="close">Schließen</AppButton>
+      <AppButton v-else variant="primary" @click="close">Fertig</AppButton>
     </template>
   </AppModal>
 </template>
 
 <script setup>
+import { PencilIcon, Trash2Icon } from '@lucide/vue'
 import { ref, computed } from 'vue'
 import { useTicketsStore } from '@stores/tickets'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import TicketPriceGroups from '@components/tickets/TicketPriceGroups.vue'
-import actionEdit from '../../../../icons/actions/action_edit.svg'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
+import { confirmDialog } from '@utils/confirm'
+import { toast } from '@utils/toast'
+import { formatDateTime } from '@utils/format'
 
 // changed: neuer Stand der Verwaltung (bookings/…), close: Dialog zu (Hervorhebung aufheben)
 const emit = defineEmits(['changed', 'close'])
 const store = useTicketsStore()
-const iconStyle = icon => ({ maskImage: `url("${icon}")`, WebkitMaskImage: `url("${icon}")` })
 
 const modal = ref(null)
 const booking = ref(null)
@@ -103,11 +104,6 @@ const menu = computed(() => booking.value ? [
   { label: 'Ticket-Link kopieren', onClick: copyLink },
   { label: 'Ticket öffnen', onClick: () => window.open(booking.value.TicketURL, '_blank', 'noopener') },
 ] : [])
-
-function formatDateTime(iso) {
-  if (!iso) return ''
-  return new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
-}
 
 function open(entry) {
   booking.value = entry
@@ -156,7 +152,7 @@ async function save() {
 
 async function cancelBooking() {
   const seats = booking.value.Seats.length === 1 ? 'Der Platz wird' : `Die ${booking.value.Seats.length} Plätze werden`
-  if (!confirm(`Buchung ${booking.value.Code} stornieren? ${seats} sofort wieder frei.`)) return
+  if (!await confirmDialog({ title: `Buchung ${booking.value.Code} stornieren?`, text: `${seats} sofort wieder frei.`, confirmLabel: 'Stornieren', danger: true })) return
   await run(() => store.cancelBooking(booking.value.ID, notify.value && !!booking.value.Email))
 }
 
@@ -169,7 +165,7 @@ async function copyLink() {
     await navigator.clipboard.writeText(booking.value.TicketURL)
     message.value = 'Link kopiert.'
   } catch {
-    window.prompt('Ticket-Link:', booking.value.TicketURL)
+    toast.error('Link konnte nicht kopiert werden', { text: booking.value.TicketURL, duration: 0 })
   }
 }
 

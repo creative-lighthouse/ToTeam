@@ -9,7 +9,7 @@
           :aria-pressed="type === 'BugReport'"
           @click="type = 'BugReport'"
         >
-          <img :src="iconBug" alt="" class="feedback-type_icon">
+          <BugIcon class="feedback-type_icon" aria-hidden="true" />
           <span>Bug melden</span>
         </button>
         <button
@@ -19,7 +19,7 @@
           :aria-pressed="type === 'FeatureRequest'"
           @click="type = 'FeatureRequest'"
         >
-          <img :src="iconFeature" alt="" class="feedback-type_icon">
+          <LightbulbIcon class="feedback-type_icon" aria-hidden="true" />
           <span>Feature wünschen</span>
         </button>
       </div>
@@ -41,7 +41,7 @@
       <p v-if="error" class="feedback-error">{{ error }}</p>
 
       <AppButton type="button" variant="primary" :disabled="sending || !canSubmit" @click="submitFeedback">
-        {{ sending ? 'Wird gesendet...' : 'Feedback senden' }}
+        {{ sending ? 'Wird gesendet…' : 'Feedback senden' }}
       </AppButton>
     </template>
 
@@ -55,14 +55,13 @@
 </template>
 
 <script setup>
+import { BugIcon, LightbulbIcon } from '@lucide/vue'
 import { ref, computed } from 'vue'
 import confetti from 'canvas-confetti'
 import { apiPost } from '@utils/api'
 import AppModal from '@components/ui/AppModal.vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppToggle from '@components/ui/AppToggle.vue'
-import iconBug from '../../../../icons/feedback_admin.svg'
-import iconFeature from '../../../../icons/featurerequest.svg'
 
 const modal = ref(null)
 const type = ref('BugReport')

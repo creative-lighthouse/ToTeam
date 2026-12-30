@@ -1,5 +1,4 @@
 @use "glightbox/dist/css/glightbox.css";
-@use 'swiper/swiper-bundle.css';
 
 @use "base/variables" as *;
 @use "base/fonts.scss";
@@ -12,6 +11,7 @@
 @use "components/ui/AppButton.scss";
 @use "components/ui/AppIconButton.scss";
 @use "base/icon-mask.scss";
+@use "base/status-icon.scss";
 @use "components/ui/AppButtonGroup.scss";
 @use "components/ui/AppOrgLogo.scss";
 
@@ -23,11 +23,11 @@
 @use "base/dialog.scss";
 @use "components/organizations/ApplicantsModal.scss";
 @use "components/ui/QrCodeModal.scss";
-@use "components/ui/WriteNFCModal.scss";
-@use "components/ui/ScanNFCModal.scss";
+@use "components/ui/NfcWriteModal.scss";
+@use "components/ui/NfcScanModal.scss";
 @use "components/ui/AppLightbox.scss";
 @use "components/ui/ShareLinkModal.scss";
-@use "components/profile/EditProfileModal.scss";
+@use "components/profile/ProfileEditModal.scss";
 @use "components/profile/ProfileEventsCard.scss";
 @use "components/layout/SettingsModal.scss";
 @use "components/layout/AppBarCustomizeModal.scss";
@@ -36,6 +36,7 @@
 @use "components/calendar/event-dialog/EventDialogSkeleton.scss";
 @use "components/ui/AppModal.scss";
 @use "components/ui/AppConfirmModal.scss";
+@use "components/ui/AppPromptModal.scss";
 
 @use "pages/DashboardPage.scss";
 
@@ -103,7 +104,6 @@
 @use "components/food/MealFormModal.scss";
 @use "components/food/FoodSuggestModal.scss";
 @use "components/ui/AppFileUpload.scss";
-@use "components/ui/AppCollapse.scss";
 @use "components/ui/AppCountButton.scss";
 @use "components/ui/AppSegmentedToggle.scss";
 @use "components/ui/AppViewToggle.scss";
@@ -111,6 +111,10 @@
 @use "components/ui/AppTabNav.scss";
 @use "components/ui/AppChipSelect.scss";
 @use "components/ui/AppSearchBar.scss";
+@use "components/ui/AppFab.scss";
+@use "components/ui/AppState.scss";
+@use "components/ui/AppSaveState.scss";
+@use "components/ui/AppDisclosure.scss";
 @use "components/ui/AppLinkifiedText.scss";
 @use "components/ui/AppRichTextToolbar.scss";
 @use "components/ui/AppRichTextEditor.scss";
@@ -133,7 +137,6 @@
 @use "components/seating/SeatingSidebar.scss";
 @use "components/seating/SeatingGenerateModal.scss";
 @use "components/seating/SeatingPlanCopyModal.scss";
-@use "components/tickets/TicketShowFormModal.scss";
 @use "components/tickets/TicketManualBookingModal.scss";
 @use "components/tickets/TicketBookingDetailModal.scss";
 @use "components/tickets/TicketQrScanner.scss";

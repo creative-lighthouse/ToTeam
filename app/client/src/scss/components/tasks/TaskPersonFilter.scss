@@ -5,8 +5,6 @@
     position: relative;
     display: inline-flex; // hug the button's own size instead of stretching to a wide, mostly-unclickable pill
     flex-shrink: 0;
-    border: 1px solid var(--ColorPrimary);
-    border-radius: 500px;
 
     // The mobile filter row stacks with align-items: stretch, which would
     // otherwise stretch this to full width (and left-align the button inside);

@@ -62,7 +62,7 @@
         :disabled="saving"
         @click="remove"
       >
-        <span class="icon-mask" :style="trashIconStyle" />
+        <Trash2Icon aria-hidden="true" />
       </AppIconButton>
       <AppButton variant="secondary" :disabled="saving" @click="close">Abbrechen</AppButton>
       <AppButton type="submit" :form="formId" variant="primary" :disabled="saving || !canSubmit">
@@ -73,6 +73,7 @@
 </template>
 
 <script setup>
+import { Trash2Icon } from '@lucide/vue'
 import { ref, computed } from 'vue'
 import { apiGet, apiPost, apiPut, apiDelete } from '@utils/api'
 import AppButton from '@components/ui/AppButton.vue'
@@ -82,7 +83,7 @@ import AppSegmentedToggle from '@components/ui/AppSegmentedToggle.vue'
 import MemberPicker from '@components/ui/MemberPicker.vue'
 import AppTextField from '@components/ui/AppTextField.vue'
 import AppToggle from '@components/ui/AppToggle.vue'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
+import { confirmDialog } from '@utils/confirm'
 
 const props = defineProps({
   // Bestellbar an-/ausschalten (Produkt-Endpunkt: Essensplaner oder Mahlzeit-Verwalter)
@@ -91,7 +92,6 @@ const props = defineProps({
 
 const emit = defineEmits(['created', 'saved', 'deleted'])
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const formId = `food-form-${Math.random().toString(36).slice(2)}`
 const modal = ref(null)
@@ -207,7 +207,7 @@ async function submit() {
 }
 
 async function remove() {
-  if (!confirm(`„${form.value.title}“ wirklich löschen?`)) return
+  if (!await confirmDialog({ title: `„${form.value.title}“ wirklich löschen?`, confirmLabel: 'Löschen', danger: true })) return
   saving.value = true
   error.value = null
   try {

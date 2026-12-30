@@ -9,15 +9,8 @@
   <Transition name="photo-drop-overlay">
     <div v-if="state" class="photo-drop-overlay" :class="`photo-drop-overlay--${state}`" aria-hidden="true">
       <div class="photo-drop-overlay_box">
-        <svg v-if="state !== 'invalid'" viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 16V4" />
-          <path d="m7 9 5-5 5 5" />
-          <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
-        </svg>
-        <svg v-else viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="9" />
-          <path d="m5.6 5.6 12.8 12.8" />
-        </svg>
+        <UploadIcon v-if="state !== 'invalid'" :size="48" :stroke-width="1.8" />
+        <BanIcon v-else :size="48" :stroke-width="1.8" />
 
         <p class="photo-drop-overlay_title">
           <template v-if="state === 'invalid'">Das sind keine unterstützten Bilder</template>
@@ -32,6 +25,7 @@
 </template>
 
 <script setup>
+import { UploadIcon, BanIcon } from '@lucide/vue'
 import { ACCEPTED_LABEL } from '@utils/photoUpload'
 
 defineProps({

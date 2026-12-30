@@ -313,24 +313,6 @@
         }
     }
 
-    .ticket-booking_remove {
-        display: grid;
-        place-items: center;
-        width: 22px;
-        height: 22px;
-        padding: 0;
-        border: 0;
-        border-radius: 50%;
-        background: transparent;
-        color: inherit;
-        font-size: 12px;
-        cursor: pointer;
-
-        @include hover {
-            background: var(--ColorWhite);
-        }
-    }
-
     // Honigtopf: aus dem Bild, aber nicht display:none (manche Bots prüfen das)
     .ticket-booking_hp {
         position: absolute;
@@ -391,11 +373,6 @@
 .ticket-booking_swatch--manual {
     border-color: var(--SeatManualBorder);
     background: var(--SeatManual);
-}
-
-.ticket-booking_swatch--booked {
-    border-color: var(--SeatBookedBorder);
-    background: var(--SeatBooked);
 }
 
 .ticket-booking_swatch--checked {

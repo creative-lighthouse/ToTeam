@@ -37,9 +37,9 @@
     </Transition>
 
     <div v-if="current" class="photo-slideshow_caption">
-      <p class="photo-slideshow_caption-title">{{ current.Title || formatPhotoDateTime(current.TakenAt || current.Created) }}</p>
+      <p class="photo-slideshow_caption-title">{{ current.Title || formatDateTime(current.TakenAt || current.Created, 'written') }}</p>
       <p class="photo-slideshow_caption-meta">
-        <template v-if="current.Title">{{ formatPhotoDateTime(current.TakenAt || current.Created) }}</template>
+        <template v-if="current.Title">{{ formatDateTime(current.TakenAt || current.Created, 'written') }}</template>
         <template v-if="current.Title && current.Copyright"> · </template>
         <template v-if="current.Copyright">{{ formatCopyright(current.Copyright) }}</template>
       </p>
@@ -61,8 +61,8 @@
           :disabled="!photos.length"
           @click="togglePlay"
         >
-          <svg v-if="playing" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
-          <svg v-else viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>
+          <PauseIcon v-if="playing" :size="20" fill="currentColor" aria-hidden="true" />
+          <PlayIcon v-else :size="20" fill="currentColor" aria-hidden="true" />
         </button>
         <button type="button" class="photo-slideshow_button" aria-label="Nächstes Foto" title="Weiter (→)" :disabled="photos.length < 2" @click="step(1)">›</button>
 
@@ -88,10 +88,8 @@
           :title="fullscreen ? 'Vollbild beenden (F)' : 'Vollbild (F)'"
           @click="toggleFullscreen"
         >
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <template v-if="fullscreen"><path d="M9 4v5H4" /><path d="M15 4v5h5" /><path d="M9 20v-5H4" /><path d="M15 20v-5h5" /></template>
-            <template v-else><path d="M4 9V4h5" /><path d="M20 9V4h-5" /><path d="M4 15v5h5" /><path d="M20 15v5h-5" /></template>
-          </svg>
+          <MinimizeIcon v-if="fullscreen" :size="18" aria-hidden="true" />
+          <MaximizeIcon v-else :size="18" aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -102,10 +100,12 @@
 </template>
 
 <script setup>
+import { PlayIcon, PauseIcon, MaximizeIcon, MinimizeIcon } from '@lucide/vue'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { apiGet } from '@utils/api'
-import { formatCopyright, formatPhotoDateTime } from '@utils/photoUpload'
+import { formatCopyright } from '@utils/photoUpload'
+import { formatDateTime } from '@utils/format'
 
 const route = useRoute()
 

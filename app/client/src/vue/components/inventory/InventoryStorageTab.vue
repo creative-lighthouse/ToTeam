@@ -5,7 +5,9 @@
     <AppSearchBar
       :model-value="store.filterSearch"
       placeholder="Lagerpunkt, Objekt oder Raum suchen…"
+      :create-label="canCreate ? 'Lagerpunkt anlegen' : ''"
       @update:model-value="store.setSearchFilter"
+      @create="formModal?.open()"
     >
       <template #actions>
         <AppIconButton
@@ -15,12 +17,11 @@
           title="Lager-Arten verwalten"
           @click="emit('manage-types')"
         >
-          <span class="icon-mask" :style="typesIconStyle" />
+          <TagsIcon class="icon-mask" aria-hidden="true" />
         </AppIconButton>
         <AppIconButton v-if="nfcSupported" variant="neutral" aria-label="NFC-Tag scannen" title="NFC-Tag scannen" @click="emit('scan-nfc')">
-          <span class="icon-mask" :style="nfcIconStyle" />
+          <NfcIcon class="icon-mask" aria-hidden="true" />
         </AppIconButton>
-        <AppButton v-if="canCreate" variant="primary" @click="formModal?.open()">+ Neu</AppButton>
       </template>
       <template v-if="store.locations.length" #filters>
         <AppButton size="small" variant="secondary" @click="expandAll">Alle aufklappen</AppButton>
@@ -28,22 +29,13 @@
       </template>
     </AppSearchBar>
 
-    <div v-if="store.loading" class="section_infobox">
-      <p>Lade Lager…</p>
-    </div>
+    <AppState v-if="store.loading" kind="loading">Lade Lager…</AppState>
 
-    <div v-else-if="store.error" class="section_infobox error">
-      <p>Fehler: {{ store.error }}</p>
-      <AppButton variant="primary" @click="store.fetchLocations(true)">Erneut versuchen</AppButton>
-    </div>
+    <AppState v-else-if="store.error" kind="error" @retry="store.fetchLocations(true)">Fehler beim Laden: {{ store.error }}</AppState>
 
-    <div v-else-if="!store.locations.length" class="section_infobox">
-      <p>Noch keine Lagerpunkte angelegt. Lagerpunkte sind Orte, Gebäude, Kisten oder Stellplätze – sie lassen sich ineinander verschachteln, und Objekte, Fahrzeuge und Räume können ihnen zugeordnet werden.</p>
-    </div>
+    <AppState v-else-if="!store.locations.length">Noch keine Lagerpunkte angelegt. Lagerpunkte sind Orte, Gebäude, Kisten oder Stellplätze – sie lassen sich ineinander verschachteln, und Objekte, Fahrzeuge und Räume können ihnen zugeordnet werden.</AppState>
 
-    <div v-else-if="store.matchingIds && !store.matchingIds.size" class="section_infobox">
-      <p>Kein passender Lagerpunkt.</p>
-    </div>
+    <AppState v-else-if="store.matchingIds && !store.matchingIds.size">Kein passender Lagerpunkt.</AppState>
 
     <p v-else-if="canDrag && !store.matchingIds" class="inventory-storage-tab_hint">
       Am Griff ziehen: Lagerpunkte und Räume auf einen anderen Lagerpunkt oder Raum, um sie hineinzulegen, oder an dessen oberen/unteren Rand, um sie davor oder dahinter einzusortieren. Objekte und Fahrzeuge – auch aus „Nicht einsortiert“ – einfach darauf ziehen.
@@ -94,6 +86,7 @@
 </template>
 
 <script setup>
+import { NfcIcon, TagsIcon } from '@lucide/vue'
 import { ref, computed, watch, provide, onMounted } from 'vue'
 import { usePointerDrag } from '@utils/pointerDrag'
 import { useStorageStore } from '@stores/storage'
@@ -106,9 +99,10 @@ import InventoryStorageFormModal from '@components/inventory/InventoryStorageFor
 import InventoryStorageUnassigned from '@components/inventory/InventoryStorageUnassigned.vue'
 import InventoryStorageDetailModal from '@components/inventory/InventoryStorageDetailModal.vue'
 import { useRoomsStore } from '@stores/rooms'
-import actionPages from '../../../../icons/actions/action_pages.svg'
-import actionNfc from '../../../../icons/actions/action_nfc.svg'
 import { isNfcSupported } from '@utils/nfc'
+import { confirmDialog } from '@utils/confirm'
+import { toast } from '@utils/toast'
+import AppState from '@components/ui/AppState.vue'
 
 const emit = defineEmits(['manage-types', 'open-item', 'open-room', 'scan-nfc'])
 
@@ -117,8 +111,6 @@ const inventoryStore = useInventoryStore()
 const formModal = ref(null)
 const detailModal = ref(null)
 
-const typesIconStyle = { maskImage: `url("${actionPages}")`, WebkitMaskImage: `url("${actionPages}")` }
-const nfcIconStyle = { maskImage: `url("${actionNfc}")`, WebkitMaskImage: `url("${actionNfc}")` }
 const nfcSupported = isNfcSupported()
 
 const canCreate = computed(() => store.creatableOrgs.length > 0 || store.canCreatePrivate)
@@ -252,7 +244,7 @@ async function drop(location, zone, ratio) {
 
   if (parentId && !expandedIds.value.has(parentId)) toggle(parentId)
   const response = await store.moveLocation(location.ID, parentId, orderedIds)
-  if (!response.success) alert('Fehler: ' + (response.error || 'Lagerpunkt konnte nicht verschoben werden.'))
+  if (!response.success) toast.error('Fehler', { text: (response.error || 'Lagerpunkt konnte nicht verschoben werden.') })
   // Raum verschoben: "Liegt in" steht auch am Raum
   else if (location.IsRoom && roomsStore.rooms.length) roomsStore.fetchRooms(true)
 }
@@ -272,7 +264,7 @@ async function place(payload, zone) {
   if (locationId && !expandedIds.value.has(locationId)) toggle(locationId)
   const response = await store.placeEntity(payload.kind, entity, locationId)
   if (!response.success) {
-    alert('Fehler: ' + (response.error || 'Konnte nicht einsortiert werden.'))
+    toast.error('Fehler', { text: (response.error || 'Konnte nicht einsortiert werden.') })
     return
   }
   // Lagerort steht auch in der Objektliste — dort im Hintergrund aktualisieren
@@ -282,9 +274,9 @@ async function place(payload, zone) {
 async function remove(location) {
   const parentTitle = location.ParentID ? store.byId.get(location.ParentID)?.Title : null
   const where = parentTitle ? `in „${parentTitle}“` : 'auf die oberste Ebene bzw. ist keinem Lagerpunkt mehr zugeordnet'
-  if (!confirm(`Lagerpunkt „${location.Title}“ wirklich löschen?\n\nWas darin lagert, rückt eine Ebene nach oben (${where}).`)) return
+  if (!await confirmDialog({ title: `Lagerpunkt „${location.Title}“ wirklich löschen?`, text: `Was darin lagert, rückt eine Ebene nach oben (${where}).`, confirmLabel: 'Löschen', danger: true })) return
   const response = await store.deleteLocation(location.ID)
-  if (!response.success) alert('Fehler: ' + (response.error || 'Lagerpunkt konnte nicht gelöscht werden.'))
+  if (!response.success) toast.error('Fehler', { text: (response.error || 'Lagerpunkt konnte nicht gelöscht werden.') })
   else detailModal.value?.close()
 }
 

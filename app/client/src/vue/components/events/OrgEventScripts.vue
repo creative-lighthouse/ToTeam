@@ -22,7 +22,7 @@
           :disabled="busy"
           @click="detach(script)"
         >
-          <span class="icon-mask" :style="trashIconStyle" aria-hidden="true" />
+          <Trash2Icon aria-hidden="true" />
         </AppIconButton>
       </header>
       <p v-if="script.OtherEvents.length" class="org-event-scripts_script-meta">
@@ -61,15 +61,15 @@
 </template>
 
 <script setup>
+import { Trash2Icon } from '@lucide/vue'
 import { ref, computed } from 'vue'
 import { useSkriptStore } from '@stores/skript'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import OrgEventRoleTable from '@components/events/OrgEventRoleTable.vue'
 import OrgEventRoleAssignModal from '@components/events/OrgEventRoleAssignModal.vue'
 import { castingDayList } from '@utils/roleCasting'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
+import { confirmDialog } from '@utils/confirm'
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const props = defineProps({
   // Event aus GET /calendar/orgEvent/{id} (toApiSummary)
@@ -91,7 +91,7 @@ const days = computed(() => castingDayList(props.state.castingDays, props.state.
 const roleTitles = computed(() => Object.fromEntries(props.state.scripts.flatMap(s => s.Roles.map(r => [r.ID, r.Title]))))
 
 async function detach(script) {
-  if (!confirm(`Skript „${script.Title}“ von diesem Event lösen? Das Skript bleibt erhalten, die Rollenzuteilung für dieses Event wird gelöscht.`)) return
+  if (!await confirmDialog({ title: `Skript „${script.Title}“ von diesem Event lösen?`, text: `Das Skript bleibt erhalten, die Rollenzuteilung für dieses Event wird gelöscht.`, confirmLabel: 'Lösen', danger: true })) return
   busy.value = true
   error.value = null
   try {

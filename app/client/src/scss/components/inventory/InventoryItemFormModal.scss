@@ -2,7 +2,6 @@
 
 .inventory-item-form-modal {
     text-align: left;
-    max-width: 560px;
 
     // Inventarnummer schon vergeben — mit Button für den Vorschlag
     .inventory-item-form-modal_number-warning {
@@ -64,7 +63,7 @@
             position: absolute;
             top: 2px;
             right: 2px;
-            background-color: rgba(255, 255, 255, 0.85);
+            background-color: color-mix(in srgb, var(--ColorWhite) 85%, transparent);
         }
     }
 
@@ -91,12 +90,6 @@
             white-space: nowrap;
         }
     }
-}
-
-.inventory-item-form-modal .inventory-item-form-modal_warning {
-    margin: 0;
-    font-size: 13px;
-    color: var(--ColorStatusBad);
 }
 
 // Markierung an "pro Objekt"-Feldern (InventoryFieldInputs) — in Objekt- und Raum-Formular

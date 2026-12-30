@@ -115,7 +115,7 @@
         flex-shrink: 0;
         font-size: 12px;
         font-weight: 700;
-        color: #b07800;
+        color: var(--ColorStatusWarningText);
 
         @include media(max-smartphone) {
             display: none;
@@ -123,9 +123,6 @@
     }
 
     .inventory-rentals-archive {
-        background-color: var(--ColorWhite);
-        border-radius: var(--BorderRadiusMedium);
-
         & + & {
             margin-top: 12px;
         }

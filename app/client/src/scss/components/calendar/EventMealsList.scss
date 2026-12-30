@@ -47,8 +47,8 @@
         white-space: nowrap;
         flex-shrink: 0;
 
-        &.response--accept  { color: #10b981; }
-        &.response--decline { color: #ef4444; }
+        &.response--accept  { color: var(--ColorStatusGoodText); }
+        &.response--decline { color: var(--ColorStatusBadText); }
         &.response--pending { color: var(--ColorGray); }
     }
 }

@@ -3,15 +3,6 @@
 // Applicants modal
 .applicants-modal {
     text-align: left;
-    max-width: 520px;
-    max-height: 90dvh;
-
-    .applicants-modal_state {
-        padding: 24px 20px;
-        color: var(--ColorGray);
-        font-size: 14px;
-        text-align: center;
-    }
 
     .applicants-list {
         list-style: none;

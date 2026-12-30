@@ -24,7 +24,7 @@
           :disabled="busy"
           @click="emit('remove')"
         >
-          <span class="icon-mask" :style="trashIconStyle" aria-hidden="true" />
+          <Trash2Icon aria-hidden="true" />
         </AppIconButton>
       </div>
     </div>
@@ -32,9 +32,9 @@
 </template>
 
 <script setup>
+import { Trash2Icon } from '@lucide/vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
 
 defineProps({
   count: { type: Number, required: true },
@@ -45,5 +45,4 @@ defineProps({
 
 const emit = defineEmits(['select-all', 'tag', 'remove', 'clear'])
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 </script>

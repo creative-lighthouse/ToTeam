@@ -14,7 +14,7 @@
         />
         <span class="ticket-price-groups_title">{{ group.Title ?? 'Weitere Plätze' }}</span>
         <span v-if="hasPrice(group)" class="ticket-price-groups_price">
-          {{ group.Count > 1 ? `${group.Count} × ${formatPrice(group.Price)} = ${formatPrice(group.Price * group.Count)}` : formatPrice(group.Price) }}
+          {{ group.Count > 1 ? `${group.Count} × ${formatCurrency(group.Price)} = ${formatCurrency(group.Price * group.Count)}` : formatCurrency(group.Price) }}
         </span>
       </header>
       <ul class="ticket-price-groups_seats">
@@ -23,14 +23,15 @@
     </section>
     <p v-if="total !== null" class="ticket-price-groups_total">
       <span>Gesamt</span>
-      <strong>{{ formatPrice(total) }}</strong>
+      <strong>{{ formatCurrency(total) }}</strong>
     </p>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import { formatPrice, totalOf } from '@utils/priceClasses'
+import { totalOf } from '@utils/priceClasses'
+import { formatCurrency } from '@utils/format'
 
 const props = defineProps({
   groups: { type: Array, required: true },

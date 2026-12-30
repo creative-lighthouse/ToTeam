@@ -43,22 +43,13 @@
         >+ Neu</AppButton>
       </div>
 
-      <div v-if="store.loading" class="section_infobox">
-        <p>Lade Feedback…</p>
-      </div>
+      <AppState v-if="store.loading" kind="loading">Lade Feedback…</AppState>
 
-      <div v-else-if="store.error" class="section_infobox error">
-        <p>Fehler: {{ store.error }}</p>
-        <AppButton variant="primary" @click="load">Erneut versuchen</AppButton>
-      </div>
+      <AppState v-else-if="store.error" kind="error" @retry="load">Fehler beim Laden: {{ store.error }}</AppState>
 
-      <div v-else-if="!store.organizations.length" class="section_infobox">
-        <p>In keiner deiner Organisationen ist das Feedback-Totem aktiv.</p>
-      </div>
+      <AppState v-else-if="!store.organizations.length">In keiner deiner Organisationen ist das Feedback-Totem aktiv.</AppState>
 
-      <div v-else-if="store.items.length === 0" class="section_infobox">
-        <p>{{ hasFilter ? 'Hierzu gibt es noch kein Feedback.' : 'Noch kein Feedback vorhanden.' }}</p>
-      </div>
+      <AppState v-else-if="store.items.length === 0">{{ hasFilter ? 'Hierzu gibt es noch kein Feedback.' : 'Noch kein Feedback vorhanden.' }}</AppState>
 
       <OrgFeedbackList v-else :items="store.items" @open="openDetail" @error="listError = $event" />
 
@@ -80,6 +71,7 @@ import AppSegmentedToggle from '@components/ui/AppSegmentedToggle.vue'
 import OrgFeedbackList from '@components/feedback/OrgFeedbackList.vue'
 import OrgFeedbackFormModal from '@components/feedback/OrgFeedbackFormModal.vue'
 import OrgFeedbackDetailModal from '@components/feedback/OrgFeedbackDetailModal.vue'
+import AppState from '@components/ui/AppState.vue'
 
 const route = useRoute()
 const router = useRouter()

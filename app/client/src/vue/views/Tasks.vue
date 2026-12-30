@@ -7,15 +7,10 @@
         class="tasks-toolbar"
         :model-value="store.filterSearch"
         placeholder="Aufgaben suchen…"
+        create-label="Aufgabe anlegen"
         @update:model-value="store.setSearchFilter"
+        @create="createModal?.open()"
       >
-        <!-- Add task (desktop/tablet only — mobile uses the floating action button) -->
-        <template v-if="!isMobile" #actions>
-          <AppButton variant="primary" @click="createModal?.open()">
-            <span class="icon-mask" :style="addTaskIconStyle"></span>
-            Neue Aufgabe
-          </AppButton>
-        </template>
 
         <template #filters>
           <TaskFilterControls
@@ -32,21 +27,14 @@
       </AppSearchBar>
 
       <!-- Loading -->
-      <div v-if="store.loading" class="section_infobox">
-        <p>Lade Aufgaben…</p>
-      </div>
+      <AppState v-if="store.loading" kind="loading">Lade Aufgaben…</AppState>
 
       <!-- Error -->
-      <div v-else-if="store.error" class="section_infobox error">
-        <p>Fehler: {{ store.error }}</p>
-        <AppButton variant="primary" @click="store.refresh()">Erneut versuchen</AppButton>
-      </div>
+      <AppState v-else-if="store.error" kind="error" @retry="store.refresh()">Fehler beim Laden: {{ store.error }}</AppState>
 
       <template v-else>
         <!-- Empty state -->
-        <div v-if="store.filteredTasks.length === 0" class="section_infobox">
-          <p>Keine Aufgaben gefunden.</p>
-        </div>
+        <AppState v-if="store.filteredTasks.length === 0">Keine Aufgaben gefunden.</AppState>
 
         <TaskBoard
           v-else
@@ -62,10 +50,6 @@
 
     </div>
 
-    <!-- Floating action button (mobile only) -->
-    <button v-if="isMobile" class="tasks-fab" title="Neue Aufgabe" @click="createModal?.open()">
-      + Neue Aufgabe
-    </button>
 
     <TaskCreateModal ref="createModal" @created="onTaskCreated" />
   </div>
@@ -83,9 +67,8 @@ import TaskCreateModal from '@components/tasks/TaskCreateModal.vue'
 import TaskFilterControls from '@components/tasks/TaskFilterControls.vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppSearchBar from '@components/ui/AppSearchBar.vue'
-import AddTaskIcon from '../../../icons/actions/action_addtask.svg'
+import AppState from '@components/ui/AppState.vue'
 
-const addTaskIconStyle = { maskImage: `url("${AddTaskIcon}")`, WebkitMaskImage: `url("${AddTaskIcon}")` }
 const VIEW_MODE_COOKIE = 'toteam_tasks_view_mode'
 
 const router = useRouter()

@@ -6,14 +6,14 @@ use App\Calendar\Appointment;
 use App\Calendar\AppointmentParticipation;
 use App\Teams\Organization;
 use SilverStripe\Security\Member;
-use App\Controllers\BaseController;
+use SilverStripe\Control\Controller;
 use SilverStripe\Control\HTTPResponse;
 
 /**
  * Class \App\Controllers\ICSController
  *
  */
-class ICSController extends BaseController
+class ICSController extends Controller
 {
     private static $url_segment = 'ics';
 

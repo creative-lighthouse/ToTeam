@@ -18,13 +18,6 @@ export function castingDayList(castingDays = [], assignments = []) {
     .map(d => ({ ...d, label: [...new Set(d.Appointments.map(a => a.Title))].join(', ') }))
 }
 
-const dayFormat = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' })
-
-/** "Fr., 30.10." */
-export function formatCastingDay(date) {
-  return dayFormat.format(new Date(`${date}T00:00:00Z`))
-}
-
 /** "18:00 – 20:00" bzw. "ganztägig" */
 export function formatCastingSpan(assignment) {
   return assignment.TimeStart ? `${assignment.TimeStart} – ${assignment.TimeEnd}` : 'ganztägig'

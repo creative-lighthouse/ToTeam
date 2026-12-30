@@ -66,6 +66,7 @@ import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import AppToggle from '@components/ui/AppToggle.vue'
 import OrganizationPicker from '@components/ui/OrganizationPicker.vue'
+import { formatCurrency } from '@utils/format'
 
 const props = defineProps({
   mode: { type: String, default: 'create' },
@@ -152,10 +153,6 @@ function open() {
 
 function close() {
   modal.value?.close()
-}
-
-function formatCurrency(value) {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value || 0)
 }
 
 async function submit() {

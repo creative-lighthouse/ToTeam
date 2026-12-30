@@ -86,7 +86,7 @@
               @keydown.enter.stop
               @keydown.space.stop
             >
-              <span class="icon-mask" :style="editIconStyle" />
+              <PencilIcon aria-hidden="true" />
             </AppIconButton>
           </td>
         </tr>
@@ -96,13 +96,14 @@
 </template>
 
 <script setup>
+import { PencilIcon } from '@lucide/vue'
 import { computed } from 'vue'
 import { useAuthStore } from '@stores/auth'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppSelectCheckbox from '@components/ui/AppSelectCheckbox.vue'
 import MoneyEntrySettleBadge from '@components/money/MoneyEntrySettleBadge.vue'
-import actionEdit from '../../../../icons/actions/action_edit.svg'
+import { formatCurrency, formatDate } from '@utils/format'
 
 const props = defineProps({
   entries: { type: Array, required: true },
@@ -117,7 +118,6 @@ defineEmits(['open', 'settle', 'edit', 'toggle-select', 'toggle-all'])
 const allSelected = computed(() => props.entries.length > 0 && props.entries.every(e => props.selected.has(e.ID)))
 
 const authStore = useAuthStore()
-const editIconStyle = { maskImage: `url("${actionEdit}")`, WebkitMaskImage: `url("${actionEdit}")` }
 
 // Gleiche Regel wie auf der Detailseite (MoneyEntryDetail) und im Backend (entryUpdate)
 function canEdit(entry) {
@@ -125,12 +125,4 @@ function canEdit(entry) {
   return !entry.Approved && entry.User?.ID === authStore.user?.ID
 }
 
-function formatCurrency(value) {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value || 0)
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return ''
-  return new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(dateStr))
-}
 </script>

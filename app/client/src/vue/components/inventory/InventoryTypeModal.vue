@@ -1,5 +1,5 @@
 <template>
-  <AppModal ref="modal" class="inventory-type-modal" :title="modalTitle" @close="close">
+  <AppModal ref="modal" class="app-modal--wide inventory-type-modal" :title="modalTitle" @close="close">
     <form :id="formId" class="modalform" @submit.prevent="submit">
 
       <div v-if="choosingOrg" class="field">
@@ -56,7 +56,7 @@
               <AppIconButton variant="ghost" aria-label="Nach oben" title="Nach oben" :disabled="index === 0" @click="move(index, -1)">↑</AppIconButton>
               <AppIconButton variant="ghost" aria-label="Nach unten" title="Nach unten" :disabled="index === form.Fields.length - 1" @click="move(index, 1)">↓</AppIconButton>
               <AppIconButton variant="danger" aria-label="Feld entfernen" title="Feld entfernen" @click="removeField(index)">
-                <span class="icon-mask" :style="trashIconStyle" />
+                <Trash2Icon aria-hidden="true" />
               </AppIconButton>
             </div>
           </li>
@@ -80,7 +80,7 @@
         :disabled="saving || inUse"
         @click="remove"
       >
-        <span class="icon-mask" :style="trashIconStyle" />
+        <Trash2Icon aria-hidden="true" />
       </AppIconButton>
       <AppButton variant="secondary" :disabled="saving" @click="close">
         Abbrechen
@@ -93,18 +93,18 @@
 </template>
 
 <script setup>
+import { Trash2Icon } from '@lucide/vue'
 import { ref, reactive, computed } from 'vue'
 import { useInventoryStore } from '@stores/inventory'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
 import AppModal from '@components/ui/AppModal.vue'
 import OrganizationPicker from '@components/ui/OrganizationPicker.vue'
+import { confirmDialog } from '@utils/confirm'
 
 const emit = defineEmits(['saved', 'deleted'])
 const store = useInventoryStore()
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 // Das Modal kommt mehrfach auf einer Seite vor (Objekt-Formular und Arten-Verwaltung) —
 // eine feste ID würde den Speichern-Button (form="…") an das falsche Formular binden
@@ -163,9 +163,9 @@ function move(index, direction) {
   form.Fields = fields
 }
 
-function removeField(index) {
+async function removeField(index) {
   const field = form.Fields[index]
-  if (field.ID && !confirm(`Feld „${field.Label}“ entfernen? Die eingetragenen Werte aller Objekte dieser Art gehen dabei verloren.`)) return
+  if (field.ID && !await confirmDialog({ title: `Feld „${field.Label}“ entfernen?`, text: `Die eingetragenen Werte aller Objekte dieser Art gehen dabei verloren.`, confirmLabel: 'Entfernen', danger: true })) return
   form.Fields.splice(index, 1)
 }
 
@@ -229,7 +229,7 @@ async function submit() {
 
 async function remove() {
   if (!editingType.value) return
-  if (!confirm(`Art „${editingType.value.Title}“ wirklich löschen?`)) return
+  if (!await confirmDialog({ title: `Art „${editingType.value.Title}“ wirklich löschen?`, confirmLabel: 'Löschen', danger: true })) return
   saving.value = true
   try {
     const response = await store.deleteType(editingType.value.ID)

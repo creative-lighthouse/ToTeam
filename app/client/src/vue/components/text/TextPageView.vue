@@ -126,7 +126,7 @@
     <div v-if="page.InArchive" class="text-page_archived no-print" role="status">
       <ArchiveIcon :size="16" />
       <span v-if="page.Closed">
-        Dieses Notizbuch ist geschlossen{{ page.Closed.By ? ` (von ${page.Closed.By.Name}, ${formatLong(page.Closed.At.replace(' ', 'T'))})` : '' }}
+        Dieses Notizbuch ist geschlossen{{ page.Closed.By ? ` (von ${page.Closed.By.Name}, ${formatDateTime(page.Closed.At)})` : '' }}
         und steht im Archiv.
       </span>
       <span v-else>Diese Seite liegt in einem geschlossenen Notizbuch (Archiv).</span>
@@ -182,7 +182,7 @@
       <div class="text-page_version-info">
         <HistoryIcon :size="16" />
         <span>
-          <strong>Version vom {{ formatLong(versions.preview.version.LastEdited.replace(' ', 'T')) }}</strong>
+          <strong>Version vom {{ formatDateTime(versions.preview.version.LastEdited) }}</strong>
           <template v-if="versions.preview.version.Author"> · {{ versions.preview.version.Author.Name }}</template>
           <template v-if="versions.preview.version.Title !== page.Title"> · Titel damals: „{{ versions.preview.version.Title }}“</template>
         </span>
@@ -303,6 +303,8 @@ import TextSheetPage from '@components/text/types/TextSheetPage.vue'
 import TextNotebookPage from '@components/text/types/TextNotebookPage.vue'
 import TextPlanPage from '@components/text/types/TextPlanPage.vue'
 import TextSaveStatus from '@components/text/TextSaveStatus.vue'
+import { confirmDialog } from '@utils/confirm'
+import { formatDateTime } from '@utils/format'
 
 const props = defineProps({
   page: { type: Object, required: true },
@@ -437,7 +439,7 @@ function closeVersions() {
 }
 
 async function restoreSelectedVersion() {
-  if (!confirm('Diese Version wiederherstellen? Der aktuelle Stand bleibt als Version erhalten.')) return
+  if (!await confirmDialog({ title: 'Diese Version wiederherstellen?', text: 'Der aktuelle Stand bleibt als Version erhalten.', confirmLabel: 'Wiederherstellen' })) return
   versions.restoring = true
   try {
     const response = await store.restoreVersion(versions.selectedId)
@@ -495,17 +497,13 @@ watch(mode, (next, previous) => {
   if (next !== 'comment') commentCtx.draft = null
 })
 
-// ── Sperre ──────────────────────────────────────────────────────────
-const shortFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })
-const longFormat = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
-const formatShort = value => (value ? shortFormat.format(new Date(value)) : '')
-const formatLong = value => (value ? longFormat.format(new Date(value)) : '')
+const formatShort = value => formatDateTime(value, { day: 'numeric', month: 'numeric' })
 
 const lockTitle = computed(() => {
   const lock = props.page.Lock
   if (!lock) return ''
-  const until = lock.End ? ` bis ${formatLong(lock.End)}` : ''
-  const text = lock.Active ? `Gesperrt${until}` : `Wird ab ${formatLong(lock.Start)} gesperrt${until ? ` (${until.trim()})` : ''}`
+  const until = lock.End ? ` bis ${formatDateTime(lock.End)}` : ''
+  const text = lock.Active ? `Gesperrt${until}` : `Wird ab ${formatDateTime(lock.Start)} gesperrt${until ? ` (${until.trim()})` : ''}`
   const by = lock.By ? ` — gesetzt von ${lock.By}` : ''
   return `${text}${by}${lock.CanManage ? '. Klicken zum Ändern.' : '.'}`
 })
@@ -688,7 +686,7 @@ function setIcon(key) {
 
 async function toggleFavorite() {
   const response = await store.toggleFavorite(props.page.ID, !props.page.IsFavorite)
-  if (!response.success) alert('Fehler: ' + (response.error || 'Favorit konnte nicht gespeichert werden.'))
+  if (!response.success) toast.error('Fehler', { text: (response.error || 'Favorit konnte nicht gespeichert werden.') })
 }
 
 function takeTheirs() {
@@ -702,9 +700,8 @@ function onRestored(restored) {
   if (!collab.live.value) body.value?.setContent(restored.Content)
 }
 
-const dateFormat = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
 const editedText = computed(() => {
-  const when = props.page.LastEdited ? dateFormat.format(new Date(props.page.LastEdited.replace(' ', 'T'))) : ''
+  const when = formatDateTime(props.page.LastEdited)
   const who = props.page.LastEditedBy?.Name
   return who ? `Zuletzt bearbeitet von ${who}, ${when}` : when ? `Zuletzt bearbeitet ${when}` : ''
 })
@@ -798,7 +795,7 @@ const menuItems = computed(() => [
 ])
 
 async function setClosed(close) {
-  if (close && !confirm(`„${props.page.Title}“ schließen?\n\nDas Notizbuch verschwindet samt seinen Seiten aus der Seitenleiste und steht dann im Archiv, wo es sich wieder öffnen lässt. Links darauf funktionieren weiter.`)) return
+  if (close && !await confirmDialog({ title: `„${props.page.Title}“ schließen?`, text: `Das Notizbuch verschwindet samt seinen Seiten aus der Seitenleiste und steht dann im Archiv, wo es sich wieder öffnen lässt. Links darauf funktionieren weiter.`, confirmLabel: 'Schließen' })) return
   await autosave.flush()
   const response = await store.setNotebookClosed(props.page.ID, close)
   if (!response.success) toast.error('Fehler', { text: response.error })
@@ -815,11 +812,11 @@ function convertLoss(type) {
 
 async function convert(type) {
   const label = { script: 'Skript', notebook: 'Notizbuch', document: 'Dokument' }[type]
-  if (!confirm(`„${props.page.Title}“ in ein ${label} umwandeln?\n\n${convertLoss(type)} Der Text bleibt erhalten, der alte Stand auch unter „Versionen“.`)) return
+  if (!await confirmDialog({ title: `„${props.page.Title}“ in ein ${label} umwandeln?`, text: `${convertLoss(type)} Der Text bleibt erhalten, der alte Stand auch unter „Versionen“.`, confirmLabel: 'Umwandeln' })) return
   await autosave.flush()
   const response = await store.convertPage(props.page.ID, type)
   if (!response.success) {
-    alert('Fehler: ' + (response.error || 'Umwandeln fehlgeschlagen.'))
+    toast.error('Fehler', { text: (response.error || 'Umwandeln fehlgeschlagen.') })
     return
   }
   mode.value = 'view'
@@ -847,7 +844,7 @@ async function download(format, children = false) {
   try {
     await apiDownload(`/text/export/${props.page.ID}?format=${format}${children ? '&children=1' : ''}`, fileName(zip ? 'zip' : EXPORT_LABELS[format].ext))
   } catch (err) {
-    alert('Export fehlgeschlagen: ' + err.message)
+    toast.error('Export fehlgeschlagen', { text: err.message })
   }
 }
 
@@ -865,12 +862,12 @@ function openExport(anchor) {
 async function trash() {
   const count = store.descendantIds(props.page.ID).size
   const extra = count ? ` samt ${count} Unterseite${count === 1 ? '' : 'n'}` : ''
-  if (!confirm(`„${props.page.Title}“${extra} in den Papierkorb verschieben?`)) return
+  if (!await confirmDialog({ title: `„${props.page.Title}“${extra} in den Papierkorb verschieben?`, confirmLabel: 'In den Papierkorb', danger: true })) return
   await autosave.flush()
   const parent = props.page.Breadcrumbs?.at(-1)
   const response = await store.trashPage(props.page.ID)
   if (!response.success) {
-    alert('Fehler: ' + (response.error || 'Seite konnte nicht gelöscht werden.'))
+    toast.error('Fehler', { text: (response.error || 'Seite konnte nicht gelöscht werden.') })
     return
   }
   router.push(parent ? `/text/${parent.Hash}` : '/text')

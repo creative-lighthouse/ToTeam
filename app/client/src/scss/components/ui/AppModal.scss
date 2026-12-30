@@ -111,8 +111,25 @@ dialog.app-modal[open] {
     to   { opacity: 1; }
 }
 
+// Zwei Breiten für alle Modals: Standard 480px, `app-modal--wide` (1000px) nur
+// für zweispaltige Inhalte (Rollen & Berechtigungen, Text-Suche, Arten verwalten).
+// Einzelne Modals setzen keine eigene Breite.
 .app-modal {
+    width: calc(100% - 20px);
     max-width: 480px;
+    padding: 0;
+    border: none;
+    border-radius: var(--BorderRadiusMedium);
+    box-shadow: var(--BoxShadowHeavy);
+
+    &::backdrop {
+        background-color: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(4px);
+    }
+
+    &.app-modal--wide {
+        max-width: 1000px;
+    }
 
     &_content {
         display: flex;

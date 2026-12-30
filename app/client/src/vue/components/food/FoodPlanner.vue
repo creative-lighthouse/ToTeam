@@ -8,19 +8,14 @@
         </option>
       </select>
       <h2 v-else class="hl3 food-planner_event">{{ events[0].Title }}</h2>
-      <AppButton variant="primary" :disabled="!eventId" @click="$emit('add-food', eventId)">+ Gericht</AppButton>
+      <AppButton variant="primary" :disabled="!eventId" aria-label="Gericht anlegen" @click="$emit('add-food', eventId)">+ Neu</AppButton>
     </div>
 
-    <div v-if="!events.length" class="section_infobox">
-      <p>Es gibt gerade kein Event mit anstehenden Mahlzeiten. Ordne Termine beim Bearbeiten einem Event zu, dann kannst du hier das Essen planen.</p>
-    </div>
+    <AppState v-if="!events.length">Es gibt gerade kein Event mit anstehenden Mahlzeiten. Ordne Termine beim Bearbeiten einem Event zu, dann kannst du hier das Essen planen.</AppState>
 
-    <div v-else-if="loading && !plan" class="section_infobox"><p>Lade Essensplanung…</p></div>
+    <AppState v-else-if="loading && !plan" kind="loading">Lade Essensplanung…</AppState>
 
-    <div v-else-if="loadError" class="section_infobox error">
-      <p>{{ loadError }}</p>
-      <AppButton variant="primary" @click="load">Erneut versuchen</AppButton>
-    </div>
+    <AppState v-else-if="loadError" kind="error" @retry="load">{{ loadError }}</AppState>
 
     <div v-else-if="plan" class="food-planner_layout">
       <section
@@ -56,7 +51,7 @@
 
       <div class="food-planner_days">
         <section v-for="day in plan.days" :key="day.date" class="food-planner_day">
-          <h3 class="food-planner_day-title">{{ formatMealDay(day.date) }}</h3>
+          <h3 class="food-planner_day-title">{{ formatDay(day.date) }}</h3>
 
           <!-- Mahlzeit bearbeiten per Rechtsklick bzw. langem Drücken (nur mit Rechten) -->
           <div
@@ -77,7 +72,7 @@
                 <router-link :to="`/food/meal/${meal.id}`" class="food-planner_link">{{ meal.title }}</router-link>
               </p>
               <span class="food-planner_meal-count" :title="`${meal.acceptCount} Zusagen`">
-                <img :src="AcceptIcon" alt="Zusagen">{{ meal.acceptCount }}
+                <CircleCheckIcon class="status-icon status-icon--good" role="img" aria-label="Zusagen" />{{ meal.acceptCount }}
               </span>
             </div>
             <p class="food-planner_meal-context">
@@ -126,10 +121,10 @@
 </template>
 
 <script setup>
+import { CircleCheckIcon } from '@lucide/vue'
 import { ref, computed, watch } from 'vue'
 import { apiGet, apiPut } from '@utils/api'
 import { usePointerDrag } from '@utils/pointerDrag'
-import { formatMealDay, formatMealDayShort } from '@utils/food'
 import AppButton from '@components/ui/AppButton.vue'
 import FoodPlanCard from '@components/food/FoodPlanCard.vue'
 import FoodPreferenceLegend from '@components/food/FoodPreferenceLegend.vue'
@@ -137,7 +132,9 @@ import MealFormModal from '@components/food/MealFormModal.vue'
 import FoodFormModal from '@components/food/FoodFormModal.vue'
 import ContextMenu from '@components/ui/ContextMenu.vue'
 import { vContextMenu } from '@utils/contextMenu'
-import AcceptIcon from '../../../../icons/states/participation_accept.svg'
+import { confirmDialog } from '@utils/confirm'
+import { formatDate, formatDay } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
 const props = defineProps({
   // Events, deren Vorschläge man zuordnen darf: [{ ID, Title, OrganizationID, OrganizationTitle }]
@@ -195,7 +192,7 @@ async function load() {
 // Auswahl-Optionen fürs Zuordnen per Tastatur/Auswahlfeld
 const dayOptions = computed(() => (plan.value?.days ?? []).map(day => ({
   date: day.date,
-  label: formatMealDayShort(day.date),
+  label: formatDate(day.date, 'weekdayShort'),
   meals: day.meals,
 })))
 
@@ -209,7 +206,7 @@ const mealsById = computed(() => {
 
 function suggestedFor(food) {
   const meal = food.suggestedMealId ? mealsById.value.get(food.suggestedMealId) : null
-  return meal ? `${meal.title}, ${formatMealDayShort(meal.date)}` : null
+  return meal ? `${meal.title}, ${formatDate(meal.date, 'weekdayShort')}` : null
 }
 
 function showStatus(text, type = 'success') {
@@ -260,12 +257,12 @@ async function move(foodId, zone) {
     return
   }
   const meal = mealId ? mealsById.value.get(mealId) : null
-  showStatus(meal ? `„${food.title}“ ist jetzt bei ${meal.title}, ${formatMealDayShort(meal.date)}.` : `„${food.title}“ ist wieder offen.`)
+  showStatus(meal ? `„${food.title}“ ist jetzt bei ${meal.title}, ${formatDate(meal.date, 'weekdayShort')}.` : `„${food.title}“ ist wieder offen.`)
   emit('changed')
 }
 
 async function reject(food) {
-  if (!confirm(`Vorschlag „${food.title}“ ablehnen?`)) return
+  if (!await confirmDialog({ title: `Vorschlag „${food.title}“ ablehnen?`, confirmLabel: 'Ablehnen', danger: true })) return
   const response = await apiPut(`/food/foodStatus/${food.id}`, { status: 'Rejected' }).catch(err => ({ success: false, error: err.message }))
   if (!response?.success) {
     showStatus(response?.error || 'Vorschlag konnte nicht abgelehnt werden.', 'error')

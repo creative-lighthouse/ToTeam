@@ -7,17 +7,17 @@
         <OrganizationPicker v-model="orgId" :orgs="orgs" />
       </div>
 
-      <div v-if="loading" class="photo-storage-settings-modal_loading">Lädt…</div>
+      <AppState v-if="loading" kind="loading">Lade…</AppState>
 
       <template v-else-if="orgId && loaded">
-        <AppCollapse title="So richtest du Bunny ein" class="photo-storage-settings-modal_help" :default-open="!hasAccessKey">
+        <AppDisclosure title="So richtest du Bunny ein" class="photo-storage-settings-modal_help app-disclosure--card" :default-open="!hasAccessKey">
           <ol class="photo-storage-settings-modal_steps">
             <li>Bei <a href="https://bunny.net" target="_blank" rel="noopener noreferrer">bunny.net</a> ein Konto für die Organisation anlegen – die Abrechnung läuft direkt über euch.</li>
             <li>Unter <em>Storage</em> eine <strong>Storage Zone</strong> anlegen und die Region merken. Unter <em>FTP &amp; API Access</em> steht das <strong>Passwort</strong>.</li>
             <li>In der Storage Zone <em>Connected Pull Zones</em> → eine <strong>Pull Zone</strong> anlegen. Deren Adresse (z.&nbsp;B. <code>https://mein-verein.b-cdn.net</code>) hier eintragen.</li>
             <li>Empfohlen: In der Pull Zone unter <em>Security</em> → <em>Token Authentication</em> einschalten und den Schlüssel hier eintragen. Dann sind die Fotos nur über Links aus ToTeam abrufbar, die nach einigen Stunden ablaufen.</li>
           </ol>
-        </AppCollapse>
+        </AppDisclosure>
 
         <p v-if="usage.Count" class="photo-storage-settings-modal_usage">
           Belegt: <strong>{{ usage.Count }} {{ usage.Count === 1 ? 'Foto' : 'Fotos' }}</strong>, {{ formatBytes(usage.Bytes) }}
@@ -94,8 +94,9 @@ import { formatBytes } from '@utils/photoUpload'
 import AppModal from '@components/ui/AppModal.vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppToggle from '@components/ui/AppToggle.vue'
-import AppCollapse from '@components/ui/AppCollapse.vue'
+import AppDisclosure from '@components/ui/AppDisclosure.vue'
 import OrganizationPicker from '@components/ui/OrganizationPicker.vue'
+import AppState from '@components/ui/AppState.vue'
 
 const props = defineProps({
   // Organisationen von außen ({ ID, Title, CanManageStorage }) — z.B. vom Whiteboard,

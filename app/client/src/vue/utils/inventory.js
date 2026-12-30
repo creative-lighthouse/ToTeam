@@ -1,32 +1,11 @@
 // Formatierungs-Helfer für das Inventar-Totem
 
-const dateFormat = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
-
-/** "2026-09-25" → "25.09.2026" */
-export function formatDate(value) {
-  if (!value) return ''
-  const date = new Date(`${value.slice(0, 10)}T00:00:00`)
-  return Number.isNaN(date.getTime()) ? value : dateFormat.format(date)
-}
+import { formatCurrency, formatDate, formatNumber } from '@utils/format'
 
 /** Zeitraum, bei gleichem Start und Ende nur ein Datum */
 export function formatDateRange(start, end) {
   if (!end || start === end) return formatDate(start)
   return `${formatDate(start)} – ${formatDate(end)}`
-}
-
-export function formatFileSize(bytes) {
-  if (!bytes) return ''
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`
-}
-
-/** Heutiges Datum als "YYYY-MM-DD" (lokale Zeit) */
-export function todayIso() {
-  const now = new Date()
-  const pad = n => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
 /**
@@ -80,9 +59,6 @@ export function groupStatusBadges(items) {
   })
 }
 
-const numberFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 })
-const priceFormat = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
-
 /**
  * Anzeigewert eines Zusatzfelds ({ Format, Input, Unit }) — gespeicherte Werte
  * sind Strings (Zahlen mit Punkt, Datum als YYYY-MM-DD, Ja/Nein als "1"/"0").
@@ -92,8 +68,8 @@ export function formatFieldValue(field, raw) {
   if (raw === null || raw === undefined || raw === '') return ''
   switch (field.Input) {
     case 'number':
-      if (field.Format === 'eur') return priceFormat.format(Number(raw))
-      return `${numberFormat.format(Number(raw))} ${field.Unit || ''}`.trim()
+      if (field.Format === 'eur') return formatCurrency(raw)
+      return `${formatNumber(raw, 3)} ${field.Unit || ''}`.trim()
     case 'date':
       return formatDate(raw)
     case 'boolean':

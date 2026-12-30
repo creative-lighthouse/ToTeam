@@ -49,7 +49,7 @@
       <p class="field inventory-damage-resolve-modal_target">{{ resolving.TargetTitle }}: {{ resolving.Description }}</p>
       <label class="field field--3">
         Behoben am *
-        <input v-model="resolveForm.ResolvedAt" type="date" :max="todayIso()" required>
+        <input v-model="resolveForm.ResolvedAt" type="date" :max="toIsoDate()" required>
       </label>
       <label class="field">
         Notiz
@@ -72,11 +72,11 @@
 <script setup>
 import { ref, reactive } from 'vue'
 import { useInventoryStore } from '@stores/inventory'
-import { formatDate, todayIso } from '@utils/inventory'
 import AppButton from '@components/ui/AppButton.vue'
 import AppLightbox from '@components/ui/AppLightbox.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import AppToggle from '@components/ui/AppToggle.vue'
+import { formatDate, formatDateTime, toIsoDate } from '@utils/format'
 
 defineProps({
   damages: { type: Array, required: true },
@@ -97,16 +97,9 @@ const saving = ref(false)
 const resolveError = ref(null)
 const resolveForm = reactive({ ResolvedAt: '', Note: '', Restore: true })
 
-const dateTimeFormat = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-function formatDateTime(value) {
-  if (!value) return ''
-  const date = new Date(value.replace(' ', 'T'))
-  return Number.isNaN(date.getTime()) ? value : `${dateTimeFormat.format(date)} Uhr`
-}
-
 function openResolve(damage) {
   resolving.value = damage
-  Object.assign(resolveForm, { ResolvedAt: todayIso(), Note: '', Restore: true })
+  Object.assign(resolveForm, { ResolvedAt: toIsoDate(), Note: '', Restore: true })
   resolveError.value = null
   resolveModal.value?.open()
 }

@@ -39,7 +39,7 @@
     </form>
 
     <template #actions>
-      <AppButton variant="secondary" @click="close">Schließen</AppButton>
+      <AppButton variant="secondary" @click="close">Fertig</AppButton>
       <AppButton type="submit" form="calendar-ics-link-form" variant="primary" :disabled="!valid">
         {{ copied ? '✓ Link kopiert' : 'Link kopieren' }}
       </AppButton>

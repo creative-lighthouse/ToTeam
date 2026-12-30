@@ -3,7 +3,7 @@
         <aside v-if="open" class="AppNotifications" @click.stop>
             <div class="AppNotifications_header">
                 <AppIconButton variant="ghost" class="AppNotifications_close" aria-label="Schließen" @click="$emit('close')">
-                    <img :src="actionBack" alt="">
+                    <ChevronLeftIcon aria-hidden="true" />
                 </AppIconButton>
                 <h2 class="AppNotifications_title">Benachrichtigungen</h2>
                 <button
@@ -18,7 +18,7 @@
 
             <div class="AppNotifications_body">
                 <div v-if="store.loading" class="AppNotifications_loading">
-                    Lade...
+                    Lade…
                 </div>
 
                 <p v-else-if="store.notifications.length === 0" class="AppNotifications_empty">
@@ -36,19 +36,19 @@
                         <button type="button" class="AppNotifications_item_content" @click="navigateTo(notification)">
                             <span class="AppNotifications_item_title">{{ notification.title }}</span>
                             <span class="AppNotifications_item_body">{{ notification.body }}</span>
-                            <span class="AppNotifications_item_date">{{ formatDate(notification.created) }}</span>
+                            <span class="AppNotifications_item_date">{{ formatDateTime(notification.created, 'short') }}</span>
                         </button>
                         <AppIconButton
                             variant="ghost"
                             class="AppNotifications_item_close"
                             :aria-label="`„${notification.title}“ als gelesen markieren`"
                             @click.stop="store.markAsRead(notification.id)"
-                        >×</AppIconButton>
+                        >✕</AppIconButton>
                     </li>
 
                     <!-- Infinite scroll sentinel -->
                     <li v-if="store.hasMore" key="sentinel" ref="sentinel" class="AppNotifications_sentinel">
-                        <span v-if="store.loadingMore" class="AppNotifications_loading_more">Lade...</span>
+                        <span v-if="store.loadingMore" class="AppNotifications_loading_more">Lade…</span>
                     </li>
                 </TransitionGroup>
             </div>
@@ -57,10 +57,11 @@
 </template>
 
 <script setup>
+import { ChevronLeftIcon } from '@lucide/vue'
+import { formatDateTime } from '@utils/format'
     import { ref, watch } from 'vue'
     import { useRouter } from 'vue-router'
     import { useNotificationsStore } from '../../stores/notifications'
-    import actionBack from '../../../../icons/actions/action_back.svg'
     import AppIconButton from '@components/ui/AppIconButton.vue'
 
     const props = defineProps({
@@ -112,15 +113,4 @@
         }
     }
 
-    function formatDate(dateString) {
-        if (!dateString) return ''
-        const date = new Date(dateString)
-        return date.toLocaleDateString('de-DE', {
-            day: '2-digit',
-            month: '2-digit',
-            year: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit'
-        })
-    }
 </script>

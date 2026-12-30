@@ -46,7 +46,7 @@
 
     <template #actions>
       <template v-if="readonly">
-        <AppButton variant="primary" @click="close">Schließen</AppButton>
+        <AppButton variant="primary" @click="close">Fertig</AppButton>
       </template>
       <template v-else>
         <AppButton v-if="item?.MapID" variant="secondary" :disabled="saving" @click="unplace">Vom Lageplan nehmen</AppButton>

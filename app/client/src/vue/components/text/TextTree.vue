@@ -29,6 +29,7 @@ import { ref, computed, watch, provide } from 'vue'
 import { usePointerDrag } from '@utils/pointerDrag'
 import { useTextStore, LEGACY_ID } from '@stores/text'
 import TextTreeNode from '@components/text/TextTreeNode.vue'
+import { toast } from '@utils/toast'
 
 const props = defineProps({
   activeId: { type: Number, default: null },
@@ -165,7 +166,7 @@ async function drop(page, zone, ratio) {
 
   if (parentId) expand([parentId])
   const response = await store.movePage(page.ID, parentId, orderedIds)
-  if (!response.success) alert('Fehler: ' + (response.error || 'Seite konnte nicht verschoben werden.'))
+  if (!response.success) toast.error('Fehler', { text: (response.error || 'Seite konnte nicht verschoben werden.') })
 }
 
 defineExpose({ expand })

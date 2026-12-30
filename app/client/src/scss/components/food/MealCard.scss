@@ -80,7 +80,8 @@
         font-weight: 700;
         font-variant-numeric: tabular-nums;
 
-        img {
+        img,
+        svg {
             width: 14px;
             height: 14px;
         }
@@ -89,7 +90,8 @@
     .meal-card_own {
         flex-shrink: 0;
 
-        img {
+        img,
+        svg {
             display: block;
             width: 22px;
             height: 22px;

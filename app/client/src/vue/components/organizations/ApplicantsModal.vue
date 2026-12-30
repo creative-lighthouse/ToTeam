@@ -1,10 +1,8 @@
 <template>
   <AppModal ref="modal" class="app-modal--flush applicants-modal" :title="`Bewerber – ${org?.Title ?? ''}`" @close="close">
-    <div v-if="loading" class="applicants-modal_state">Lädt...</div>
+    <AppState v-if="loading" kind="loading">Lade…</AppState>
 
-    <div v-else-if="applicants.length === 0" class="applicants-modal_state">
-      Keine offenen Bewerbungen.
-    </div>
+    <AppState v-else-if="applicants.length === 0">Keine offenen Bewerbungen.</AppState>
 
     <ul v-else class="applicants-list">
       <li v-for="a in applicants" :key="a.MembershipID" class="applicant-item">
@@ -52,6 +50,7 @@ import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import { useOrganizationsStore } from '@stores/organizations'
+import AppState from '@components/ui/AppState.vue'
 
 // Für die Zahl offener Bewerbungen im Hauptmenü
 const organizationsStore = useOrganizationsStore()
@@ -74,8 +73,6 @@ async function open(orgData) {
 function close() {
   modal.value?.close()
 }
-
-
 
 async function loadApplicants() {
   try {

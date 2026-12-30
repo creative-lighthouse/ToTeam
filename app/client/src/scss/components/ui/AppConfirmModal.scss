@@ -3,12 +3,15 @@
 // Bestätigungsdialog (ui/AppConfirmModal, utils/confirm.js)
 .app-confirm-modal {
     text-align: left;
-    width: 100%;
-    max-width: var(--WidthNarrow);
 
     .app-modal_body {
         padding: 16px;
         gap: 10px;
+    }
+
+    // Nur eine Frage (Titel), kein Zusatztext: kein leerer Streifen zwischen Kopf und Knöpfen
+    &--no-text .app-modal_body {
+        display: none;
     }
 }
 

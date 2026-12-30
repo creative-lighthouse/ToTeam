@@ -55,6 +55,7 @@ import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import AppSegmentedToggle from '@components/ui/AppSegmentedToggle.vue'
 import { openAmountOf } from '@utils/moneyEntries'
+import { formatCurrency } from '@utils/format'
 
 const props = defineProps({
   accountId: { type: Number, required: true },
@@ -108,10 +109,6 @@ async function submit() {
   } finally {
     saving.value = false
   }
-}
-
-function formatCurrency(value) {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value || 0)
 }
 
 defineExpose({ open, close })

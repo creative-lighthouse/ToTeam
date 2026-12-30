@@ -10,13 +10,15 @@
   -->
   <div class="section section--TicketBookingPage" :class="[`is-step-${step}`, { 'has-menu': authStore.isAuthenticated }]">
     <div class="section_content">
-      <div v-if="loading" class="section_infobox"><p>Lade Buchung…</p></div>
+      <AppState v-if="loading" kind="loading">Lade Buchung…</AppState>
 
-      <div v-else-if="error" class="section_infobox error">
+      <AppState v-else-if="error" kind="error">
         <p>{{ error }}</p>
-        <AppButton v-if="!authStore.isAuthenticated" :to="loginLink" variant="primary">Anmelden</AppButton>
-        <AppButton v-if="route.params.segment" :to="{ name: 'EventDetail', params: { segment: route.params.segment } }" variant="secondary">Zum Event</AppButton>
-      </div>
+        <template #actions>
+          <AppButton v-if="!authStore.isAuthenticated" :to="loginLink" variant="primary">Anmelden</AppButton>
+          <AppButton v-if="route.params.segment" :to="{ name: 'EventDetail', params: { segment: route.params.segment } }" variant="secondary">Zum Event</AppButton>
+        </template>
+      </AppState>
 
       <template v-else-if="event">
         <!-- 1. Vorstellung -->
@@ -36,11 +38,13 @@
             </div>
           </header>
 
-          <div v-if="!shows.length" class="section_infobox">
+          <AppState v-if="!shows.length">
             <p>{{ membersOnlyHidden ? 'Buchen können hier nur Mitglieder — bitte melde dich an.' : 'Für dieses Event kann gerade nicht gebucht werden.' }}</p>
-            <AppButton v-if="membersOnlyHidden && !authStore.isAuthenticated" :to="loginLink" variant="primary">Anmelden</AppButton>
-            <AppButton v-if="eventLink" :to="eventLink" variant="secondary">Zum Event</AppButton>
-          </div>
+            <template #actions>
+              <AppButton v-if="membersOnlyHidden && !authStore.isAuthenticated" :to="loginLink" variant="primary">Anmelden</AppButton>
+              <AppButton v-if="eventLink" :to="eventLink" variant="secondary">Zum Event</AppButton>
+            </template>
+          </AppState>
 
           <section v-else class="ticket-booking_step">
             <h2 class="hl3">Welche Vorstellung möchtest du sehen?</h2>
@@ -116,7 +120,7 @@
               <ul v-if="priceClasses.length" class="ticket-booking_legend ticket-booking_classes" aria-label="Preisklassen">
                 <li v-for="entry in priceClasses" :key="entry.ID">
                   <span class="price-class-dot" :class="`has-class-${entry.Color}`" aria-hidden="true" />
-                  {{ entry.Title }}<template v-if="entry.Price !== null"> · {{ formatPrice(entry.Price) }}</template>
+                  {{ entry.Title }}<template v-if="entry.Price !== null"> · {{ formatCurrency(entry.Price) }}</template>
                 </li>
               </ul>
               <p v-if="selectionSummary" class="ticket-booking_selection" role="status">{{ selectionSummary }}</p>
@@ -197,10 +201,12 @@ import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
 import SeatingViewer from '@components/seating/SeatingViewer.vue'
 import TicketPoweredBy from '@components/tickets/TicketPoweredBy.vue'
 import TicketPriceGroups from '@components/tickets/TicketPriceGroups.vue'
-import { formatPrice, groupSeatsByClass, seatClassColors, totalOf } from '@utils/priceClasses'
+import { groupSeatsByClass, seatClassColors, totalOf } from '@utils/priceClasses'
 import { seatDisplay } from '@utils/seatingItems'
 import { groupSeatLabels } from '@utils/seatLabels'
 import { formatAddress } from '@utils/orgEvents'
+import { formatCurrency, formatDate, formatTime } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
 // Live-Belegung: so oft wird nachgefragt; ohne Änderung antwortet der Server fast leer
 const LIVE_MS = 3000
@@ -243,14 +249,12 @@ const address = computed(() => (event.value ? formatAddress(event.value) : ''))
 /** Kachel der Vorstellung: "Sa", "01.01.26", "19:00–21:30 Uhr" */
 function showWhen(show) {
   if (!show.Date) return { weekday: '', date: 'ohne Datum', time: '' }
-  const [year, month, day] = show.Date.split('-').map(Number)
-  const date = new Date(year, month - 1, day)
   const time = show.TimeStart
-    ? `${show.TimeStart}${show.TimeEnd ? `–${show.TimeEnd}` : ''} Uhr`
+    ? `${formatTime(show.TimeStart)}${show.TimeEnd ? `–${formatTime(show.TimeEnd)}` : ''} Uhr`
     : ''
   return {
-    weekday: date.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', ''),
-    date: date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' }),
+    weekday: formatDate(show.Date, { weekday: 'short' }).replace('.', ''),
+    date: formatDate(show.Date, 'short'),
     time,
   }
 }
@@ -274,7 +278,7 @@ const selectionSummary = computed(() => {
   const groups = selectedPriceGroups.value
   if (!groups?.length) return ''
   const parts = groups.map(group => `${group.Title ?? 'Weitere'} ×${group.Count}`).join(' · ')
-  return selectedTotal.value !== null ? `${parts} — ${formatPrice(selectedTotal.value)}` : parts
+  return selectedTotal.value !== null ? `${parts} — ${formatCurrency(selectedTotal.value)}` : parts
 })
 
 const seatStates = computed(() => {

@@ -23,6 +23,15 @@
         body:has(.app-tab-nav) &:not(.is-guest) {
             bottom: 146px;
         }
+
+        // Über dem schwebenden Plus-Knopf (AppFab)
+        body:has(.app-fab) &:not(.is-guest) {
+            bottom: 162px;
+        }
+
+        body:has(.app-fab):has(.app-tab-nav) &:not(.is-guest) {
+            bottom: 212px;
+        }
     }
 }
 

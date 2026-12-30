@@ -23,16 +23,15 @@
 
         <div v-if="requestableGroups.length || !visibleRooms.length" class="field">
           <label>Objekte <span v-if="selectedCount" class="inventory-rental-request-modal_count">({{ selectedCount }} ausgewählt)</span></label>
-          <input
+          <AppSearchBar
             v-if="requestableGroups.length > 6"
             v-model="itemQuery"
-            type="search"
-            class="input inventory-rental-request-modal_search"
+            class="inventory-rental-request-modal_search"
             placeholder="Objekte suchen…"
             autocomplete="off"
             autocorrect="off"
             spellcheck="false"
-          >
+          />
           <p v-if="loadingOptions && !options.groups.length" class="inventory-rental-request-modal_hint">Lade Objekte…</p>
           <p v-else-if="!requestableGroups.length" class="inventory-rental-request-modal_hint">
             {{ isPrivateUse
@@ -145,12 +144,14 @@
 <script setup>
 import { ref, reactive, computed, watch } from 'vue'
 import { useInventoryStore } from '@stores/inventory'
-import { formatDateRange, todayIso } from '@utils/inventory'
+import { formatDateRange } from '@utils/inventory'
 import AppButton from '@components/ui/AppButton.vue'
 import AppChipSelect from '@components/ui/AppChipSelect.vue'
 import AppModal from '@components/ui/AppModal.vue'
+import AppSearchBar from '@components/ui/AppSearchBar.vue'
 import DateTimeRangeField from '@components/ui/DateTimeRangeField.vue'
 import OrganizationPicker from '@components/ui/OrganizationPicker.vue'
+import { toIsoDate } from '@utils/format'
 
 const emit = defineEmits(['saved'])
 const store = useInventoryStore()
@@ -172,7 +173,7 @@ const form = reactive({
   Purpose: '',
 })
 
-const period = ref({ dateStart: todayIso(), dateEnd: todayIso() })
+const period = ref({ dateStart: toIsoDate(), dateEnd: toIsoDate() })
 
 // Event (OrgEvent), für das ausgeliehen wird — { ID, Title } oder null
 const orgEvent = ref(null)
@@ -364,7 +365,7 @@ function open(preset = {}) {
   error.value = null
   itemQuery.value = ''
   orgEvent.value = presetOrg && preset.orgEvent ? preset.orgEvent : null
-  const dateStart = preset.dateStart || todayIso()
+  const dateStart = preset.dateStart || toIsoDate()
   period.value = { dateStart, dateEnd: preset.dateEnd && preset.dateEnd >= dateStart ? preset.dateEnd : dateStart }
   // Termine werden nach dem Laden der Optionen auf die im Zeitraum vorhandenen gefiltert
   form.EventIDs = presetOrg ? [...(preset.eventIds || [])] : []

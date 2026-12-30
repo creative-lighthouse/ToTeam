@@ -2,19 +2,10 @@
 
 // ── Event modal ───────────────────────────────────────────────────────────────
 
+// Gemeinsame Inhalte der Kalender-Dialoge (Termin, Terminfindung, Neuer Eintrag);
+// Breite, Rahmen und Hintergrund kommen von .app-modal
 .event-modal {
-    max-width: 800px;
-    width: calc(100% - 20px);
     max-height: 98dvh;
-    padding: 0;
-    border-radius: var(--BorderRadiusMedium);
-    border: none;
-    box-shadow: var(--BoxShadowHeavy);
-
-    &::backdrop {
-        background-color: rgba(0, 0, 0, 0.6);
-        backdrop-filter: blur(4px);
-    }
 
     .dialog-header {
         display: flex;
@@ -36,13 +27,7 @@
                 display: inline-block;
                 width: 16px;
                 height: 16px;
-                background-color: currentColor;
-                mask-repeat: no-repeat;
-                mask-position: center;
-                mask-size: contain;
-                -webkit-mask-repeat: no-repeat;
-                -webkit-mask-position: center;
-                -webkit-mask-size: contain;
+                flex-shrink: 0;
             }
         }
 
@@ -508,7 +493,7 @@
                                 cursor: pointer;
                                 padding: 4px 0;
 
-                                &:hover { color: #c33; text-decoration: underline; }
+                                &:hover { color: var(--ColorStatusBadText); text-decoration: underline; }
                                 &:disabled { opacity: 0.5; cursor: default; }
                             }
                         }
@@ -547,7 +532,7 @@
                             cursor: pointer;
                             padding: 4px 0;
 
-                            &:hover { color: #c33; text-decoration: underline; }
+                            &:hover { color: var(--ColorStatusBadText); text-decoration: underline; }
                             &:disabled { opacity: 0.5; cursor: default; }
                         }
                     }

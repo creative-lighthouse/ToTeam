@@ -7,7 +7,7 @@
       <p v-if="event.AllDay"><strong>Ganztägig</strong></p>
     </template>
     <template v-else>
-      <p><strong>Datum:</strong> {{ formatDate(event.DateStart) }}</p>
+      <p><strong>Datum:</strong> {{ formatDate(event.DateStart, 'full') }}</p>
       <p v-if="event.TimeStart && event.TimeEnd">
         <strong>Zeit:</strong> {{ formatTime(event.TimeStart) }} - {{ formatTime(event.TimeEnd) }}
       </p>
@@ -34,23 +34,9 @@
 <script setup>
 import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
 import { isMultiDay, formatEventRange } from '@utils/eventDates'
+import { formatDate, formatTime } from '@utils/format'
 defineProps({
   event: { type: Object, required: true }
 })
 
-function formatDate(dateStr) {
-  if (!dateStr) return ''
-  const date = new Date(dateStr)
-  return new Intl.DateTimeFormat('de-DE', {
-    weekday: 'short',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
-  }).format(date)
-}
-
-function formatTime(timeStr) {
-  if (!timeStr) return ''
-  return timeStr.substring(0, 5)
-}
 </script>

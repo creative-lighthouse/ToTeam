@@ -2,11 +2,11 @@
   <div class="section section--MoneyAccountDetailPage">
     <div class="section_content">
 
-      <div v-if="loading" class="section_infobox"><p>Lade Buchung…</p></div>
+      <AppState v-if="loading" kind="loading">Lade Buchung…</AppState>
 
-      <div v-else-if="!entry" class="section_infobox">
-        <p>Buchung nicht gefunden.</p>
-      </div>
+      <AppState v-else-if="store.error" kind="error" @retry="reload">Fehler beim Laden: {{ store.error }}</AppState>
+
+      <AppState v-else-if="!entry">Buchung nicht gefunden.</AppState>
 
       <div v-else class="money-detail">
 
@@ -22,7 +22,7 @@
               title="Verlauf anzeigen"
               @click="historyModal?.open()"
             >
-              <span class="icon-mask" :style="historyIconStyle" />
+              <HistoryIcon class="icon-mask" aria-hidden="true" />
             </AppIconButton>
             <AppIconButton
               v-if="canEditEntry"
@@ -30,7 +30,7 @@
               aria-label="Buchung bearbeiten"
               @click="entryModal?.open(entry)"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              <PencilIcon aria-hidden="true" />
             </AppIconButton>
             <AppIconButton
               v-if="canDeleteEntry"
@@ -38,7 +38,7 @@
               aria-label="Buchung löschen"
               @click="remove"
             >
-              <span class="icon-mask" :style="trashIconStyle" />
+              <Trash2Icon aria-hidden="true" />
             </AppIconButton>
           </div>
         </div>
@@ -102,7 +102,7 @@
           <p class="money-entry-detail_settle-summary">
             {{ formatCurrency(entry.SettledAmount || 0) }} von {{ formatCurrency(entry.ChangeAmount) }} beglichen
           </p>
-          <div v-if="!entry.Settlements?.length" class="section_infobox"><p>Noch keine Zahlungen erfasst.</p></div>
+          <AppState v-if="!entry.Settlements?.length">Noch keine Zahlungen erfasst.</AppState>
           <ul v-else class="money-entry-detail_settle-list">
             <li v-for="s in entry.Settlements" :key="s.ID">
               {{ formatCurrency(s.Amount) }} ({{ s.PaymentMethod }}) am {{ formatDate(s.Date) }}<span v-if="s.User"> · {{ s.User.Name }}</span>
@@ -134,6 +134,7 @@
 </template>
 
 <script setup>
+import { Trash2Icon, HistoryIcon, PencilIcon } from '@lucide/vue'
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { toast } from '@utils/toast'
 import { useRoute, useRouter } from 'vue-router'
@@ -145,10 +146,10 @@ import MoneyEntryModal from '@components/money/MoneyEntryModal.vue'
 import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import HistoryModal from '@components/history/HistoryModal.vue'
-import actionHistory from '../../../icons/actions/action_history.svg'
-import actionTrash from '../../../icons/actions/action_trash.svg'
+import { confirmDialog } from '@utils/confirm'
+import { formatCurrency, formatDate, formatDateTime } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const route = useRoute()
 const router = useRouter()
@@ -159,7 +160,6 @@ const pageHeaderStore = usePageHeaderStore()
 pageHeaderStore.setHeader('Buchung')
 
 const historyModal = ref(null)
-const historyIconStyle = { maskImage: `url("${actionHistory}")`, WebkitMaskImage: `url("${actionHistory}")` }
 
 const loading = computed(() => store.loading)
 const entry = computed(() => store.currentEntry?.entry ?? null)
@@ -186,27 +186,13 @@ function onEntrySaved() {
 }
 
 async function remove() {
-  if (!confirm('Diese Buchung wirklich löschen?')) return
+  if (!await confirmDialog({ title: 'Diese Buchung wirklich löschen?', confirmLabel: 'Löschen', danger: true })) return
   const response = await store.removeEntry(entry.value.ID)
   if (!response?.success) {
     toast.error('Buchung konnte nicht gelöscht werden', { text: response?.error || undefined })
     return
   }
   router.push({ name: 'MoneyAccountDetail', params: { id: account.value.ID } })
-}
-
-function formatCurrency(value) {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value || 0)
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return ''
-  return new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(dateStr))
-}
-
-function formatDateTime(dateStr) {
-  if (!dateStr) return '—'
-  return new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(dateStr))
 }
 
 watch(entry, val => {

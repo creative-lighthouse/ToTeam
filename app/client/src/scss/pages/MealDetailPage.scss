@@ -64,9 +64,9 @@
     flex-shrink: 0;
     display: inline-block;
 
-    &--new      { background: #f59e0b; }
-    &--accepted { background: #10b981; }
-    &--rejected { background: #ef4444; }
+    &--new      { background: var(--ColorStatusWarning); }
+    &--accepted { background: var(--ColorStatusGood); }
+    &--rejected { background: var(--ColorStatusBad); }
 }
 
 .meal-detail-block_heading-row {
@@ -180,8 +180,8 @@
         color: var(--ColorGray);
 
         strong { margin-left: 4px; }
-        .text-accept  { color: #10b981; }
-        .text-decline { color: #ef4444; }
+        .text-accept  { color: var(--ColorStatusGoodText); }
+        .text-decline { color: var(--ColorStatusBadText); }
         .text-pending { color: var(--ColorGray); }
     }
 

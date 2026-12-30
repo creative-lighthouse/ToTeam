@@ -1,9 +1,6 @@
 <template>
   <AppModal ref="modal" class="text-appointment-picker-modal" title="Termin verknüpfen" @close="close">
-    <label class="text-protocol-assign_search">
-      <SearchIcon :size="14" />
-      <input v-model="query" type="search" placeholder="Termin suchen" aria-label="Termin suchen" />
-    </label>
+    <AppSearchBar v-model="query" placeholder="Termin suchen" />
     <p v-if="loading" class="text-protocol-assign_hint">Lade Termine…</p>
     <p v-else-if="!appointments.length" class="text-protocol-assign_hint">Keine Termine gefunden.</p>
     <ul v-else class="text-protocol-assign_list">
@@ -34,10 +31,13 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { SearchIcon, CheckIcon } from '@lucide/vue'
+import { CheckIcon } from '@lucide/vue'
 import { useTextStore } from '@stores/text'
 import AppModal from '@components/ui/AppModal.vue'
+import AppSearchBar from '@components/ui/AppSearchBar.vue'
 import AppButton from '@components/ui/AppButton.vue'
+import { confirmDialog } from '@utils/confirm'
+import { formatDate, formatTime } from '@utils/format'
 
 /**
  * Termin der Organisation mit einem Dokument verknüpfen (macht es zum
@@ -57,9 +57,8 @@ const error = ref(null)
 
 const current = computed(() => props.page.TypeData?.Protocol?.Appointment ?? null)
 
-const dateFormat = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })
 function describe(a) {
-  const when = [dateFormat.format(new Date(`${a.DateStart}T12:00:00`)), a.TimeStart].filter(Boolean).join(', ')
+  const when = [formatDate(a.DateStart, 'weekday'), formatTime(a.TimeStart)].filter(Boolean).join(', ')
   return [when, a.EventTitle, a.Status === 'Cancelled' ? 'abgesagt' : null].filter(Boolean).join(' · ')
 }
 
@@ -101,8 +100,8 @@ function choose(id) {
   save(id)
 }
 
-function unlink() {
-  if (!confirm('Verknüpfung mit dem Termin lösen? Datum und Anwesenheit dieses Protokolls werden dabei entfernt.')) return
+async function unlink() {
+  if (!await confirmDialog({ title: 'Verknüpfung mit dem Termin lösen?', text: 'Datum und Anwesenheit dieses Protokolls werden dabei entfernt.', confirmLabel: 'Lösen', danger: true })) return
   save(0)
 }
 

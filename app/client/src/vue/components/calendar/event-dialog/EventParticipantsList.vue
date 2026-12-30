@@ -64,6 +64,7 @@ import { useRouter } from 'vue-router'
 import { useEventsStore } from '@stores/events'
 import { vContextMenu, profileMenuItem } from '@utils/contextMenu'
 import { vRovingFocus } from '@utils/rovingFocus'
+import { toast } from '@utils/toast'
 
 const props = defineProps({
   event: { type: Object, required: true }
@@ -153,7 +154,7 @@ async function recordParticipation(targetMemberId, type) {
   try {
     await eventsStore.changeParticipationFor(props.event.ID, targetMemberId, type)
   } catch (e) {
-    alert('Fehler: ' + e.message)
+    toast.error('Fehler', { text: e.message })
   }
 }
 

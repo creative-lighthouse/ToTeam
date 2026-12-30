@@ -2,12 +2,12 @@
   <div class="section section--OrganizationManagePage">
     <div class="section_content">
 
-      <div v-if="loading" class="section_infobox"><p>Lade Organisation…</p></div>
+      <AppState v-if="loading" kind="loading">Lade Organisation…</AppState>
 
-      <div v-else-if="!org" class="section_infobox"><p>Organisation nicht gefunden.</p></div>
+      <AppState v-else-if="!org">Organisation nicht gefunden.</AppState>
 
       <template v-else-if="!org.CanManageRoles && !org.CanManageMembers">
-        <div class="section_infobox"><p>Keine Berechtigung, diese Organisation zu verwalten.</p></div>
+        <AppState>Keine Berechtigung, diese Organisation zu verwalten.</AppState>
       </template>
 
       <template v-else>
@@ -31,10 +31,10 @@
         <section v-if="org.CanManageRoles" class="org-manage_section">
           <div class="org-manage_section-heading">
             <h3 class="hl3">Rollen &amp; Berechtigungen</h3>
-            <AppButton variant="primary" @click="openCreateRole">+ Neue Rolle</AppButton>
+            <AppButton variant="primary" aria-label="Rolle anlegen" @click="openCreateRole">+ Neu</AppButton>
           </div>
 
-          <div v-if="orgRolesStore.loading" class="section_infobox"><p>Lade Rollen…</p></div>
+          <AppState v-if="orgRolesStore.loading" kind="loading">Lade Rollen…</AppState>
 
           <div v-else class="org-manage_roles">
             <div v-for="role in orgRolesStore.roles" :key="role.ID" class="org-manage_role-card">
@@ -47,10 +47,10 @@
               </div>
               <div class="org-manage_role-actions">
                 <AppIconButton variant="primary" :aria-label="`Rolle „${role.Title}“ bearbeiten`" @click="openEditRole(role)">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                  <PencilIcon aria-hidden="true" />
                 </AppIconButton>
                 <AppIconButton variant="danger" :aria-label="`Rolle „${role.Title}“ löschen`" @click="removeRole(role)">
-                  <span class="icon-mask" :style="trashIconStyle" />
+                  <Trash2Icon aria-hidden="true" />
                 </AppIconButton>
               </div>
             </div>
@@ -62,8 +62,13 @@
           <div class="org-manage_section-heading">
             <h3 class="hl3">Mitglieder</h3>
             <div v-if="org.CanManageMembers" class="org-manage_heading-actions">
-              <AppButton variant="secondary" @click="guestModal?.open()">+ Gast anlegen</AppButton>
-              <AppButton variant="primary" @click="inviteModal?.open()">+ Person einladen</AppButton>
+              <AppButton
+                variant="primary"
+                aria-haspopup="menu"
+                aria-label="Neues Mitglied: Person einladen oder Gast anlegen"
+                @click="openMemberCreateMenu"
+              >+ Neu</AppButton>
+              <ContextMenu ref="memberCreateMenu" />
             </div>
           </div>
 
@@ -88,10 +93,10 @@
                   title="Name, Essensvorliebe und Allergien bearbeiten"
                   @click="guestModal?.open(m)"
                 >
-                  <span class="icon-mask" :style="personIconStyle" />
+                  <UserCogIcon class="icon-mask" aria-hidden="true" />
                 </AppIconButton>
                 <AppIconButton variant="primary" :aria-label="`Rollen von ${m.Name} zuweisen`" @click="openMemberRoles(m)">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                  <PencilIcon aria-hidden="true" />
                 </AppIconButton>
                 <AppIconButton
                   v-if="canRemove(m)"
@@ -101,7 +106,7 @@
                   :disabled="removingId === m.MembershipID"
                   @click="removeMember(m)"
                 >
-                  <span class="icon-mask" :style="trashIconStyle" />
+                  <Trash2Icon aria-hidden="true" />
                 </AppIconButton>
               </div>
             </div>
@@ -184,17 +189,18 @@ import OrgRolesEditModal from '@components/organizations/OrgRolesEditModal.vue'
 import OrgMemberRolesModal from '@components/organizations/OrgMemberRolesModal.vue'
 import OrgMemberInviteModal from '@components/organizations/OrgMemberInviteModal.vue'
 import OrgGuestEditModal from '@components/organizations/OrgGuestEditModal.vue'
-import actionEditProfile from '../../../icons/actions/action_editprofile.svg'
 import { useOrganizationsStore } from '@stores/organizations'
 import { useAuthStore } from '@stores/auth'
-import actionTrash from '../../../icons/actions/action_trash.svg'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
 import OrgSettingsModal from '@components/organizations/OrgSettingsModal.vue'
-import { SettingsIcon } from '@lucide/vue'
+import { SettingsIcon, Trash2Icon, UserCogIcon, PencilIcon } from '@lucide/vue'
 import { toast } from '@utils/toast'
+import { confirmDialog } from '@utils/confirm'
+import AppState from '@components/ui/AppState.vue'
+import ContextMenu from '@components/ui/ContextMenu.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -249,7 +255,7 @@ function openEditRole(role) {
 }
 
 async function removeRole(role) {
-  if (!confirm(`Rolle "${role.Title}" wirklich löschen?`)) return
+  if (!await confirmDialog({ title: `Rolle „${role.Title}“ wirklich löschen?`, confirmLabel: 'Löschen', danger: true })) return
   const response = await orgRolesStore.deleteRole(role.ID)
   if (!response.success) {
     toast.error('Rolle konnte nicht gelöscht werden', { text: response.error || undefined })
@@ -262,7 +268,6 @@ function openMemberRoles(member) {
 }
 
 function onMemberRolesSaved(membership) {
-  memberRolesModal.value?.close()
   const member = org.value.Members.find(m => m.MembershipID === membership.ID)
   if (member) member.Roles = membership.Roles
 }
@@ -285,7 +290,7 @@ async function onGuestSaved(message) {
 }
 
 async function cancelInvitation(invitation) {
-  if (!confirm(`Einladung an ${invitation.Name} zurückziehen?`)) return
+  if (!await confirmDialog({ title: `Einladung an ${invitation.Name} zurückziehen?`, confirmLabel: 'Zurückziehen', danger: true })) return
   cancellingId.value = invitation.MembershipID
   try {
     const response = await organizationsStore.cancelInvitation(invitation.MembershipID)
@@ -303,18 +308,33 @@ async function cancelInvitation(invitation) {
 // Nicht sich selbst; Administratoren nur als Administrator (prüft auch der Server)
 const authStore = useAuthStore()
 const removingId = ref(null)
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 // ── Gäste ─────────────────────────────────────────
 const guestModal = ref(null)
+const memberCreateMenu = ref(null)
+
+function openMemberCreateMenu(event) {
+  memberCreateMenu.value?.open({ anchor: event.currentTarget }, [
+    { label: 'Person einladen', onClick: () => inviteModal.value?.open() },
+    { label: 'Gast anlegen', onClick: () => guestModal.value?.open() },
+  ])
+}
 const claimBusyId = ref(null)
-const personIconStyle = { maskImage: `url("${actionEditProfile}")`, WebkitMaskImage: `url("${actionEditProfile}")` }
 
 async function resolveClaim(claim, confirmClaim) {
-  const question = confirmClaim
-    ? `${claim.Name} übernimmt den Gast „${claim.Guest.Name}“: alle Zusagen, Aufgaben und Daten des Gastes gehen auf ${claim.Name} über, der Gast wird gelöscht. Fortfahren?`
-    : `Übernahme von „${claim.Guest.Name}“ durch ${claim.Name} ablehnen? Die Mitgliedschaft bleibt bestehen.`
-  if (!confirm(question)) return
+  const ok = await confirmDialog(confirmClaim
+    ? {
+        title: `Gast „${claim.Guest.Name}“ an ${claim.Name} übergeben?`,
+        text: `Alle Zusagen, Aufgaben und Daten des Gastes gehen auf ${claim.Name} über, der Gast wird gelöscht.`,
+        confirmLabel: 'Übergeben',
+      }
+    : {
+        title: `Übernahme von „${claim.Guest.Name}“ ablehnen?`,
+        text: `${claim.Name} bleibt Mitglied, nur der Gast wird nicht übernommen.`,
+        confirmLabel: 'Ablehnen',
+        danger: true,
+      })
+  if (!ok) return
   claimBusyId.value = claim.MembershipID
   try {
     const response = await apiPost(`/organizations/${confirmClaim ? 'confirmGuestClaim' : 'rejectGuestClaim'}/${claim.MembershipID}`, {})
@@ -336,10 +356,15 @@ function canRemove(m) {
 }
 
 async function removeMember(m) {
-  const question = m.IsGuest
-    ? `Gast ${m.Name} wirklich löschen?\n\nSeine Zu-/Absagen und Daten gehen dabei verloren.`
-    : `${m.Name} wirklich aus „${org.value.Title}“ entfernen?\n\nDie Person verliert sofort den Zugriff auf alle Inhalte der Organisation. Sie kann später erneut eingeladen werden.`
-  if (!confirm(question)) return
+  const ok = await confirmDialog(m.IsGuest
+    ? { title: `Gast ${m.Name} wirklich löschen?`, text: 'Seine Zu-/Absagen und Daten gehen dabei verloren.', confirmLabel: 'Löschen', danger: true }
+    : {
+        title: `${m.Name} aus „${org.value.Title}“ entfernen?`,
+        text: 'Die Person verliert sofort den Zugriff auf alle Inhalte der Organisation. Sie kann später erneut eingeladen werden.',
+        confirmLabel: 'Entfernen',
+        danger: true,
+      })
+  if (!ok) return
   removingId.value = m.MembershipID
   try {
     const response = await apiPost(`/organizations/removeMember/${m.MembershipID}`, {})

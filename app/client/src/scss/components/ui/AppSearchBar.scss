@@ -1,6 +1,10 @@
 @use "../../base/variables" as *;
 
 // Suchleiste für Übersichtsseiten (siehe AppSearchBar.vue)
+@keyframes app-search-bar-spin {
+    to { transform: rotate(360deg); }
+}
+
 .app-search-bar {
     display: flex;
     flex-direction: column;
@@ -10,12 +14,7 @@
     .app-search-bar_row {
         display: flex;
         align-items: center;
-        gap: 12px;
-
-        @include media(max-smartphone) {
-            flex-direction: column;
-            align-items: stretch;
-        }
+        gap: 8px;
     }
 
     .app-search-bar_field {
@@ -38,7 +37,10 @@
         height: 42px;
         padding: 0 14px 0 40px;
         margin: 0;
-        border: 1px solid var(--ColorLightGray);
+        // Auf grauen Seiten wäre ein hellgrauer Rahmen unsichtbar und das Feld
+        // wirkte 2px niedriger als die Knöpfe daneben — transparent füllt das
+        // Weiß bis an den Rand (in Modals gibt es unten einen sichtbaren Rahmen)
+        border: 1px solid transparent;
         border-radius: var(--BorderRadiusMedium);
         font-size: 15px;
         font-family: inherit;
@@ -52,6 +54,24 @@
         }
     }
 
+    .app-search-bar_spinner {
+        position: absolute;
+        top: 50%;
+        right: 14px;
+        width: 16px;
+        height: 16px;
+        margin-top: -8px;
+        border: 2px solid var(--ColorLightGray);
+        border-top-color: var(--ColorPrimary);
+        border-radius: 50%;
+        animation: app-search-bar-spin 0.7s linear infinite;
+        box-sizing: border-box;
+
+        @media (prefers-reduced-motion: reduce) {
+            animation-duration: 2s;
+        }
+    }
+
     .app-search-bar_actions {
         display: flex;
         align-items: center;
@@ -60,11 +80,26 @@
 
         .app-button {
             margin: 0;
+            height: 42px;
+            border-radius: var(--BorderRadiusMedium);
         }
 
-        @include media(max-smartphone) {
-            .app-button {
-                flex: 1;
+        // Icon-Buttons neben der Suche: abgerundete Quadrate in Höhe des Suchfelds
+        .app-icon-button {
+            width: 42px;
+            height: 42px;
+            border-radius: var(--BorderRadiusMedium);
+        }
+
+        .app-icon-button--neutral {
+            border-color: transparent;
+            background-color: var(--ColorWhite);
+
+            // Die Überschreibung oben ist spezifischer als der Hover von AppIconButton
+            @include hover(':not(:disabled)') {
+                background-color: var(--ColorPrimary);
+                border-color: var(--ColorPrimary);
+                color: var(--ColorWhite);
             }
         }
     }
@@ -74,6 +109,24 @@
         align-items: center;
         flex-wrap: wrap;
         gap: 8px;
+
+        .app-icon-button {
+            width: 38px;
+            height: 38px;
+            border-radius: var(--BorderRadiusMedium);
+        }
+
+        .app-icon-button--neutral {
+            border-color: transparent;
+            background-color: var(--ColorWhite);
+
+            // Die Überschreibung oben ist spezifischer als der Hover von AppIconButton
+            @include hover(':not(:disabled)') {
+                background-color: var(--ColorPrimary);
+                border-color: var(--ColorPrimary);
+                color: var(--ColorWhite);
+            }
+        }
 
         // Einheitlicher Look für Filter-Selects/-Inputs im filters-Slot
         // (Selektor bewusst spezifischer als die alten seitenlokalen .input-Regeln)
@@ -105,5 +158,20 @@
                 flex: 1 1 100%;
             }
         }
+    }
+}
+
+// In Modals ohne Außenabstand — den Abstand gibt dort das Layout des Inhalts vor
+.app-modal .app-search-bar {
+    margin-bottom: 0;
+}
+
+// Auf weißem Grund (Modals, Karten mit class="app-search-bar--framed")
+// braucht das Feld seinen Rahmen
+.app-modal .app-search-bar,
+.app-search-bar.app-search-bar--framed {
+    .app-search-bar_input,
+    .app-icon-button--neutral {
+        border-color: var(--ColorLightGray);
     }
 }

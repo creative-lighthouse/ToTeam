@@ -74,7 +74,7 @@
     </form>
 
     <template #actions>
-      <AppButton variant="secondary" @click="close">{{ finished ? 'Schließen' : 'Abbrechen' }}</AppButton>
+      <AppButton variant="secondary" @click="close">{{ finished ? 'Fertig' : 'Abbrechen' }}</AppButton>
       <AppButton type="submit" form="photo-upload-form" variant="primary" :disabled="!canStart">
         {{ busy ? 'Lädt hoch…' : `${pendingCount || ''} Hochladen`.trim() }}
       </AppButton>
@@ -92,6 +92,7 @@ import AppButton from '@components/ui/AppButton.vue'
 import OrganizationPicker from '@components/ui/OrganizationPicker.vue'
 import PhotoTagFields from '@components/photos/PhotoTagFields.vue'
 import { emptyTagging, taggingFields } from '@utils/photoTagging'
+import { confirmDialog } from '@utils/confirm'
 
 const emit = defineEmits(['uploaded'])
 const store = usePhotosStore()
@@ -173,8 +174,8 @@ function open({ organizationId = null, eventId = 0, fixed: isFixed = false, file
   modal.value?.open()
 }
 
-function close() {
-  if (busy.value && !confirm('Es werden noch Fotos hochgeladen. Wirklich abbrechen?')) return
+async function close() {
+  if (busy.value && !await confirmDialog({ title: 'Upload abbrechen?', text: 'Es werden noch Fotos hochgeladen.', confirmLabel: 'Upload abbrechen', cancelLabel: 'Weiter hochladen', danger: true })) return
   busy.value = false
   modal.value?.close()
 }

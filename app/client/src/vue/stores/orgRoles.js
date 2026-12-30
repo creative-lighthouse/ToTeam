@@ -74,9 +74,8 @@ export const useOrgRolesStore = defineStore('orgRoles', () => {
   }
 
   async function assignRolesToMember(membershipId, roleIds) {
-    const response = await apiPut(`/orgroles/assignToMember/${membershipId}`, { RoleIDs: roleIds })
-    if (response.success) toast.success('Rollen gespeichert')
-    return response
+    // Wird direkt beim Antippen gespeichert (OrgMemberRolesModal) — daher kein Toast
+    return apiPut(`/orgroles/assignToMember/${membershipId}`, { RoleIDs: roleIds })
   }
 
   return {

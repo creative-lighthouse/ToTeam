@@ -92,6 +92,7 @@ import AppModal from '@components/ui/AppModal.vue'
 import AppFileUpload from '@components/ui/AppFileUpload.vue'
 import AppSegmentedToggle from '@components/ui/AppSegmentedToggle.vue'
 import MemberPicker from '@components/ui/MemberPicker.vue'
+import { formatCurrency } from '@utils/format'
 
 const props = defineProps({
   accountId: { type: Number, required: true },
@@ -227,10 +228,6 @@ function open(entryToEdit = null, defaultBudgetId = null) {
 
 function close() {
   modal.value?.close()
-}
-
-function formatCurrency(value) {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value || 0)
 }
 
 function resetFile() {

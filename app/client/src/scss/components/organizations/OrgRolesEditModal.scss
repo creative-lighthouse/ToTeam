@@ -5,8 +5,6 @@
 // Rollenliste scrollen — Titel und Suche bleiben stehen.
 .org-roles-edit-modal {
     text-align: left;
-    width: 100%;
-    max-width: 960px;
     height: 90dvh;
 
     @include media(medium) {
@@ -165,12 +163,7 @@
 }
 
 .org-roles-edit-modal_search {
-    margin-bottom: 0;
     width: 100%;
-
-    .app-search-bar_input {
-        height: 38px;
-    }
 }
 
 .org-roles-edit-modal_permissions {
@@ -351,7 +344,6 @@
 
 .org-permission-help-modal {
     text-align: left;
-    max-width: 440px;
 
     .app-modal_body {
         padding: 16px;

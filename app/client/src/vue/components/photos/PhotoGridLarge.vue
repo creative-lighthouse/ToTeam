@@ -44,7 +44,7 @@
         />
       </div>
       <p class="photo-grid-large_date">
-        <time :datetime="photo.TakenAt || photo.Created">{{ formatPhotoDateTime(photo.TakenAt || photo.Created) }}</time>
+        <time :datetime="photo.TakenAt || photo.Created">{{ formatDateTime(photo.TakenAt || photo.Created, 'written') }}</time>
       </p>
       <p v-if="photo.Copyright" class="photo-grid-large_copyright">{{ formatCopyright(photo.Copyright) }}</p>
       <p v-if="photo.Title" class="photo-grid-large_title">{{ photo.Title }}</p>
@@ -55,7 +55,8 @@
 <script setup>
 import PhotoDownloadButton from '@components/photos/PhotoDownloadButton.vue'
 import AppSelectCheckbox from '@components/ui/AppSelectCheckbox.vue'
-import { formatCopyright, formatPhotoDateTime } from '@utils/photoUpload'
+import { formatCopyright } from '@utils/photoUpload'
+import { formatDateTime } from '@utils/format'
 
 defineProps({
   // Kurzform aus der API
@@ -70,6 +71,6 @@ defineProps({
 const emit = defineEmits(['open', 'download', 'select'])
 
 function photoLabel(photo) {
-  return photo.Title || `Foto vom ${formatPhotoDateTime(photo.TakenAt || photo.Created)}`
+  return photo.Title || `Foto vom ${formatDateTime(photo.TakenAt || photo.Created, 'written')}`
 }
 </script>

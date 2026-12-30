@@ -53,6 +53,7 @@
 <script setup>
 import { computed } from 'vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
+import { formatDate, formatDateTime } from '@utils/format'
 
 const props = defineProps({
   // Ein Eintrag aus der History-API (siehe App\History\HistoryEntry::toApi())
@@ -64,24 +65,11 @@ const props = defineProps({
 // Automatische Änderungen (z.B. Absage wegen Abwesenheit) haben statt einer Person einen Actor-Text
 const memberName = computed(() => props.entry.Actor || props.entry.Member?.Name || 'Unbekannt')
 
-function formatDateTime(iso) {
-  return new Date(iso).toLocaleString('de-DE', {
-    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
-  })
-}
-
 function formatValue(change, value) {
   if (value == null) return 'leer'
-  if (change.Format === 'date') {
-    return new Date(value).toLocaleDateString('de-DE')
-  }
-  if (change.Format === 'datetime') {
-    // "YYYY-MM-DD HH:MM:SS" — reine Datumsangaben (00:00 Uhr) ohne Uhrzeit anzeigen
-    const date = new Date(value.replace(' ', 'T'))
-    return value.endsWith('00:00:00')
-      ? date.toLocaleDateString('de-DE')
-      : date.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-  }
+  if (change.Format === 'date') return formatDate(value)
+  // "YYYY-MM-DD HH:MM:SS" — reine Datumsangaben (00:00 Uhr) ohne Uhrzeit anzeigen
+  if (change.Format === 'datetime') return value.endsWith('00:00:00') ? formatDate(value) : formatDateTime(value)
   return value
 }
 </script>

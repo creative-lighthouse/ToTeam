@@ -2,11 +2,11 @@
   <div class="section section--MoneyAccountDetailPage" :class="{ 'section--MoneyAccountDetailPage-selecting': selected.size }">
     <div class="section_content">
 
-      <div v-if="loading" class="section_infobox"><p>Lade Kasse…</p></div>
+      <AppState v-if="loading" kind="loading">Lade Kasse…</AppState>
 
-      <div v-else-if="!account" class="section_infobox">
-        <p>Kasse nicht gefunden.</p>
-      </div>
+      <AppState v-else-if="store.error" kind="error" @retry="store.fetchAccount(route.params.id)">Fehler beim Laden: {{ store.error }}</AppState>
+
+      <AppState v-else-if="!account">Kasse nicht gefunden.</AppState>
 
       <div v-else class="money-detail">
 
@@ -27,7 +27,7 @@
               title="Verlauf anzeigen"
               @click="historyModal?.open()"
             >
-              <span class="icon-mask" :style="historyIconStyle" />
+              <HistoryIcon class="icon-mask" aria-hidden="true" />
             </AppIconButton>
             <AppIconButton
               v-if="account.Permissions.canManageAccount"
@@ -35,7 +35,7 @@
               aria-label="Kasse bearbeiten"
               @click="accountModal?.open()"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              <PencilIcon aria-hidden="true" />
             </AppIconButton>
             <AppIconButton
               v-if="account.Permissions.canDeleteAccount"
@@ -43,7 +43,7 @@
               aria-label="Kasse löschen"
               @click="removeAccount"
             >
-              <span class="icon-mask" :style="trashIconStyle" />
+              <Trash2Icon aria-hidden="true" />
             </AppIconButton>
           </div>
         </div>
@@ -84,55 +84,46 @@
         </section>
 
         <!-- Budgets -->
-        <section class="money-section money-accordion money-budgets" :class="{ 'money-accordion--open': isBudgetsOpen, 'money-budgets--empty': !hasBudgets }">
-          <!-- Kopfzeile: Titel + Gesamtbudget-Leiste + Chevron, klappt die Liste auf/zu -->
-          <button
-            type="button"
-            class="money-accordion_toggle"
-            :aria-expanded="isBudgetsOpen"
-            aria-controls="money-budgets-content"
-            :disabled="!hasBudgets"
-            @click="budgetsOpen = !budgetsOpen"
-          >
-            <span class="hl3 money-section_title money-accordion_title">Budget</span>
-            <span v-if="totalBudget" class="money-accordion_summary">
-              <MoneyBudgetProgress :budget="totalBudget" />
-              <span class="money-budget_amount">
-                {{ formatCurrency(totalBudget.Spent) }} / {{ formatCurrency(totalBudget.Budget) }}
-              </span>
+        <AppDisclosure
+          :open="isBudgetsOpen"
+          class="money-section money-accordion money-budgets"
+          :class="{ 'money-budgets--empty': !hasBudgets }"
+          :disabled="!hasBudgets"
+          @update:open="budgetsOpen = $event"
+        >
+          <!-- Kopfzeile: Titel + Gesamtbudget-Leiste, klappt die Liste auf/zu -->
+          <template #title><span class="hl3 money-section_title">Budget</span></template>
+          <template v-if="totalBudget" #summary>
+            <MoneyBudgetProgress :budget="totalBudget" />
+            <span class="money-budget_amount">
+              {{ formatCurrency(totalBudget.Spent) }} / {{ formatCurrency(totalBudget.Budget) }}
             </span>
-            <span v-if="hasBudgets" class="money-accordion_chevron" aria-hidden="true"></span>
-          </button>
+          </template>
+          <AppState v-if="account.Budgets.length === 0">Noch keine Budgets angelegt.</AppState>
 
-          <div id="money-budgets-content" class="money-accordion_content" :inert="!isBudgetsOpen">
-            <div class="money-accordion_inner">
-              <div v-if="account.Budgets.length === 0" class="section_infobox"><p>Noch keine Budgets angelegt.</p></div>
-
-              <div v-else class="money-budget-list">
-                <div
-                  v-for="budget in account.Budgets"
-                  :key="budget.ID"
-                  class="money-budget"
-                  role="button"
-                  tabindex="0"
-                  @click="openBudget(budget.ID)"
-                  @keydown.enter.space.prevent="openBudget(budget.ID)"
-                >
-                  <div class="money-budget_header">
-                    <span class="money-budget_title">{{ budget.Title }}</span>
-                    <span class="money-budget_amount">
-                      {{ formatCurrency(budget.Spent) }}<span v-if="budget.HasBudget"> / {{ formatCurrency(budget.Budget) }}</span>
-                    </span>
-                  </div>
-                  <MoneyBudgetProgress :budget="budget" class="money-progress--budget" />
-                </div>
+          <div v-else class="money-budget-list">
+            <div
+              v-for="budget in account.Budgets"
+              :key="budget.ID"
+              class="money-budget"
+              role="button"
+              tabindex="0"
+              @click="openBudget(budget.ID)"
+              @keydown.enter.space.prevent="openBudget(budget.ID)"
+            >
+              <div class="money-budget_header">
+                <span class="money-budget_title">{{ budget.Title }}</span>
+                <span class="money-budget_amount">
+                  {{ formatCurrency(budget.Spent) }}<span v-if="budget.HasBudget"> / {{ formatCurrency(budget.Budget) }}</span>
+                </span>
               </div>
-              <div class="money-section_bottom-row">
-                <AppButton v-if="account.Permissions.canManageBudgets" size="small" variant="secondary" @click="openBudgetModal(null)">+ Budget</AppButton>
-              </div>
+              <MoneyBudgetProgress :budget="budget" class="money-progress--budget" />
             </div>
           </div>
-        </section>
+          <div class="money-section_bottom-row">
+            <AppButton v-if="account.Permissions.canManageBudgets" size="small" variant="secondary" aria-label="Budget anlegen" @click="openBudgetModal(null)">+ Neu</AppButton>
+          </div>
+        </AppDisclosure>
 
         <!-- Offene Auszahlungen an einen selbst / an alle Mitglieder -->
         <MoneyDebtsSection v-if="account.Debts" :debts="account.Debts" @filter="showOpenEntriesOf" />
@@ -145,10 +136,9 @@
             v-if="canEnterEntries || account.EntryCount > 0"
             v-model="filters.search"
             placeholder="Nach Titel, Person oder Betrag suchen…"
+            :create-label="canEnterEntries ? 'Buchung erfassen' : ''"
+            @create="openEntryModal(null)"
           >
-            <template v-if="canEnterEntries" #actions>
-              <AppButton variant="primary" title="Ausgabe/Einnahme erfassen" @click="openEntryModal(null)">+ Buchung</AppButton>
-            </template>
 
             <template v-if="account.EntryCount > 0" #filters>
               <select v-model="filters.userId" aria-label="Nutzer">
@@ -179,7 +169,7 @@
             </template>
           </AppSearchBar>
 
-          <div v-if="account.EntryCount === 0" class="section_infobox"><p>Noch keine Buchungen erfasst.</p></div>
+          <AppState v-if="account.EntryCount === 0">Noch keine Buchungen erfasst.</AppState>
 
           <!-- Budget-Ansicht: Spalten laden selbst (je Budget seitenweise) -->
           <MoneyBudgetBoard
@@ -194,9 +184,9 @@
             @loaded="reloadLightbox"
           />
 
-          <div v-else-if="store.entriesError && entries.length === 0" class="section_infobox"><p>{{ store.entriesError }}</p></div>
-          <div v-else-if="entries.length === 0 && store.entriesLoading" class="section_infobox"><p>Lade Buchungen…</p></div>
-          <div v-else-if="entries.length === 0" class="section_infobox"><p>Keine Buchungen entsprechen den gewählten Filtern.</p></div>
+          <AppState v-else-if="store.entriesError && entries.length === 0">{{ store.entriesError }}</AppState>
+          <AppState v-else-if="entries.length === 0 && store.entriesLoading" kind="loading">Lade Buchungen…</AppState>
+          <AppState v-else-if="entries.length === 0">Keine Buchungen entsprechen den gewählten Filtern.</AppState>
 
           <MoneyEntryTable
             v-else-if="viewMode === 'table'"
@@ -243,13 +233,6 @@
       </div>
     </div>
 
-    <!-- Floating action button -->
-    <button
-      v-if="account && (account.Permissions.canEnterDeposit || account.Permissions.canEnterWithdrawal)"
-      class="money-fab"
-      title="Ausgabe/Einnahme erfassen"
-      @click="openEntryModal(null)"
-    >+ Buchung</button>
 
     <MoneyEntryModal
       v-if="account"
@@ -312,6 +295,7 @@
 </template>
 
 <script setup>
+import { Trash2Icon, HistoryIcon, PencilIcon } from '@lucide/vue'
 import { toast } from '@utils/toast'
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -335,13 +319,14 @@ import MoneySettleBulkModal from '@components/money/MoneySettleBulkModal.vue'
 import { sumEntries } from '@utils/moneyEntries'
 import AppButton from '@components/ui/AppButton.vue'
 import AppSearchBar from '@components/ui/AppSearchBar.vue'
+import AppDisclosure from '@components/ui/AppDisclosure.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import HistoryModal from '@components/history/HistoryModal.vue'
-import actionHistory from '../../../icons/actions/action_history.svg'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
-import actionTrash from '../../../icons/actions/action_trash.svg'
+import { confirmDialog } from '@utils/confirm'
+import { formatCurrency } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const route = useRoute()
 const router = useRouter()
@@ -383,7 +368,6 @@ const entryModal = ref(null)
 const accountModal = ref(null)
 const budgetModal = ref(null)
 const historyModal = ref(null)
-const historyIconStyle = { maskImage: `url("${actionHistory}")`, WebkitMaskImage: `url("${actionHistory}")` }
 const settleModal = ref(null)
 const approving = ref(null)
 
@@ -515,13 +499,13 @@ async function removeSelection() {
   const { expenses, income } = sumEntries(toRemove)
   const amounts = [expenses && `Ausgaben ${formatCurrency(expenses)}`, income && `Einnahmen ${formatCurrency(income)}`].filter(Boolean).join(', ')
   const skipped = selected.value.size - toRemove.length
-  const question = (toRemove.length === 1
-    ? `Die ausgewählte Buchung „${toRemove[0].ChangeReason}“ wirklich löschen?`
-    : `${toRemove.length} ausgewählte Buchungen wirklich löschen?`)
-    + (amounts ? ` (${amounts})` : '')
-    + '\n\nZugehörige Zahlungen und Belege werden ebenfalls gelöscht. Das lässt sich nicht rückgängig machen.'
+  const title = toRemove.length === 1
+    ? `Buchung „${toRemove[0].ChangeReason}“ wirklich löschen?`
+    : `${toRemove.length} Buchungen wirklich löschen?`
+  const text = (amounts ? `${amounts}.\n\n` : '')
+    + 'Zugehörige Zahlungen und Belege werden ebenfalls gelöscht. Das lässt sich nicht rückgängig machen.'
     + (skipped ? `\n\n${skipped === 1 ? '1 weitere ausgewählte Buchung darfst' : `${skipped} weitere ausgewählte Buchungen darfst`} du nicht löschen – sie ${skipped === 1 ? 'bleibt' : 'bleiben'} erhalten.` : '')
-  if (!confirm(question)) return
+  if (!await confirmDialog({ title, text, confirmLabel: 'Löschen', danger: true })) return
 
   removingSelection.value = true
   try {
@@ -607,10 +591,6 @@ function showOpenEntriesOf(userId) {
   historySection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-function formatCurrency(value) {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value || 0)
-}
-
 function openBudgetModal(budget) {
   budgetModal.value?.open(budget)
 }
@@ -642,7 +622,7 @@ function onAccountSaved() {
 
 async function removeAccount() {
   if (!account.value) return
-  if (!confirm(`Kasse "${account.value.Title}" wirklich löschen? Alle Buchungen und Budgets gehen dabei verloren.`)) return
+  if (!await confirmDialog({ title: `Kasse „${account.value.Title}“ wirklich löschen?`, text: `Alle Buchungen und Budgets gehen dabei verloren.`, confirmLabel: 'Löschen', danger: true })) return
 
   const response = await store.removeAccount(account.value.ID)
   if (response.success) {

@@ -10,7 +10,7 @@
     rolesModal.value.open('new')    // gleich eine neue Rolle anlegen
 -->
 <template>
-  <AppModal ref="modal" class="org-roles-edit-modal" title="Rollen & Berechtigungen" @close="requestClose">
+  <AppModal ref="modal" class="app-modal--wide org-roles-edit-modal" title="Rollen & Berechtigungen" @close="requestClose">
     <div class="org-roles-edit-modal_layout">
 
       <!-- Desktop: Rollenliste -->
@@ -172,7 +172,7 @@
         :disabled="saving"
         @click="removeCurrent"
       >
-        <span class="icon-mask" :style="trashIconStyle" aria-hidden="true" />
+        <Trash2Icon aria-hidden="true" />
       </AppIconButton>
       <AppButton v-else-if="current?.isNew" variant="secondary" :disabled="saving" @click="discardCurrent">
         Verwerfen
@@ -196,7 +196,7 @@
 
 <script setup>
 import { ref, reactive, computed, nextTick, onMounted, h } from 'vue'
-import { PlusIcon, CircleHelpIcon, MapPinIcon } from '@lucide/vue'
+import { PlusIcon, CircleHelpIcon, MapPinIcon, Trash2Icon } from '@lucide/vue'
 import { useOrgRolesStore } from '@stores/orgRoles'
 import { useAuthStore } from '@stores/auth'
 import { toast } from '@utils/toast'
@@ -204,7 +204,7 @@ import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import AppSearchBar from '@components/ui/AppSearchBar.vue'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
+import { confirmDialog } from '@utils/confirm'
 
 const props = defineProps({
   organizationId: { type: Number, required: true },
@@ -218,7 +218,6 @@ const totemKey = code => code.slice(TOTEM.length)
 
 const orgRolesStore = useOrgRolesStore()
 const authStore = useAuthStore()
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const modal = ref(null)
 const titleInput = ref(null)
@@ -468,12 +467,15 @@ function close() {
   modal.value?.close()
 }
 
-function requestClose() {
+async function requestClose() {
   if (saving.value) return
   const n = dirtyDrafts.value.length
-  if (n && !confirm(n === 1
-    ? 'Es gibt ungespeicherte Änderungen an einer Rolle. Trotzdem schließen?'
-    : `Es gibt ungespeicherte Änderungen an ${n} Rollen. Trotzdem schließen?`)) {
+  if (n && !await confirmDialog({
+    title: 'Ungespeicherte Änderungen verwerfen?',
+    text: n === 1 ? 'Es gibt ungespeicherte Änderungen an einer Rolle.' : `Es gibt ungespeicherte Änderungen an ${n} Rollen.`,
+    confirmLabel: 'Verwerfen',
+    danger: true,
+  })) {
     return
   }
   close()
@@ -536,7 +538,7 @@ async function removeCurrent() {
   const people = draft.MemberCount
     ? ` ${draft.MemberCount} ${draft.MemberCount === 1 ? 'Person verliert' : 'Personen verlieren'} damit diese Rolle.`
     : ''
-  if (!confirm(`Rolle „${draft.original.Title}“ wirklich löschen?${people}`)) return
+  if (!await confirmDialog({ title: `Rolle „${draft.original.Title}“ wirklich löschen?`, text: people.trim(), confirmLabel: 'Löschen', danger: true })) return
 
   saving.value = true
   error.value = null

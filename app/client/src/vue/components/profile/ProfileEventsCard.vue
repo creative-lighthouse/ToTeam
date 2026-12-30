@@ -6,13 +6,13 @@
     <ul v-if="going.length" class="profile-events_list">
       <li v-for="orgEvent in going" :key="orgEvent.ID"><OrgEventListItem :event="orgEvent" /></li>
     </ul>
-    <p v-else class="profile-events_empty">{{ loading ? 'Wird geladen…' : 'Noch keine Events zugesagt.' }}</p>
+    <p v-else class="profile-events_empty">{{ loading ? 'Lade…' : 'Noch keine Events zugesagt.' }}</p>
 
     <h3 class="profile-events_title">Interessierte Events</h3>
     <ul v-if="interested.length" class="profile-events_list">
       <li v-for="orgEvent in interested" :key="orgEvent.ID"><OrgEventListItem :event="orgEvent" /></li>
     </ul>
-    <p v-else class="profile-events_empty">{{ loading ? 'Wird geladen…' : 'Noch keine Events als interessant markiert.' }}</p>
+    <p v-else class="profile-events_empty">{{ loading ? 'Lade…' : 'Noch keine Events als interessant markiert.' }}</p>
   </div>
 </template>
 

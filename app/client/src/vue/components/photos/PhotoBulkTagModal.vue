@@ -10,14 +10,14 @@
     <form id="photo-bulk-tag-form" class="modalform" @submit.prevent="save">
       <p class="photo-bulk-tag-modal_hint">Die Tags kommen zu den vorhandenen dazu.</p>
       <PhotoTagFields v-model="tagging" :options="options" :event-ids="eventIds" :disabled="busy" />
-      <p v-if="!options" class="photo-bulk-tag-modal_hint">Lade Auswahl…</p>
+      <AppState v-if="!options" kind="loading">Lade Auswahl…</AppState>
       <div v-if="error" class="field app-modal_error">{{ error }}</div>
     </form>
 
     <template #actions>
       <AppButton variant="secondary" @click="close">Abbrechen</AppButton>
       <AppButton type="submit" form="photo-bulk-tag-form" variant="primary" :disabled="busy || !hasTagging(tagging)">
-        {{ busy ? 'Speichert…' : 'Hinzufügen' }}
+        {{ busy ? 'Speichern…' : 'Hinzufügen' }}
       </AppButton>
     </template>
   </AppModal>
@@ -30,6 +30,7 @@ import { emptyTagging, hasTagging, taggingFields } from '@utils/photoTagging'
 import AppModal from '@components/ui/AppModal.vue'
 import AppButton from '@components/ui/AppButton.vue'
 import PhotoTagFields from '@components/photos/PhotoTagFields.vue'
+import AppState from '@components/ui/AppState.vue'
 
 const emit = defineEmits(['saved'])
 const store = usePhotosStore()

@@ -47,6 +47,7 @@ import { buildTextExtensions } from '@utils/textEditor/extensions'
 import { useTextStore } from '@stores/text'
 import TextEditorToolbar from '@components/text/TextEditorToolbar.vue'
 import BoardImageStorageModal from '@components/board/BoardImageStorageModal.vue'
+import { toast } from '@utils/toast'
 
 /**
  * Ein TipTap-Editor für eine Text-Seite — für alle Seitentypen und alle Modi
@@ -356,7 +357,7 @@ async function uploadAll(files) {
         return
       }
       if (!response?.success) {
-        alert('Fehler: ' + (response?.error || 'Bild konnte nicht hochgeladen werden.'))
+        toast.error('Fehler', { text: (response?.error || 'Bild konnte nicht hochgeladen werden.') })
         return
       }
       editor.value?.chain().focus().insertTextImage({ imageId: response.data.image.id }).run()

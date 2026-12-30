@@ -107,10 +107,6 @@ export const useSkriptStore = defineStore('skript', () => {
     return result
   }
 
-  function setFocusMember(memberId) {
-    focusMemberId.value = memberId
-  }
-
   return {
     focusMemberId,
     fetchOrgMembers,
@@ -122,6 +118,5 @@ export const useSkriptStore = defineStore('skript', () => {
     detachEventScript,
     createEventAssignment,
     deleteEventAssignment,
-    setFocusMember,
   }
 })

@@ -35,9 +35,9 @@
           <img v-if="photo.ThumbURL" :src="photo.ThumbURL" alt="" loading="lazy" decoding="async">
         </span>
         <span class="photo-list_text">
-          <span class="photo-list_title">{{ photo.Title || formatPhotoDateTime(photo.TakenAt || photo.Created) }}</span>
+          <span class="photo-list_title">{{ photo.Title || formatDateTime(photo.TakenAt || photo.Created, 'written') }}</span>
           <span v-if="photo.Title || photo.Copyright" class="photo-list_meta">
-            <template v-if="photo.Title">{{ formatPhotoDateTime(photo.TakenAt || photo.Created) }}</template>
+            <template v-if="photo.Title">{{ formatDateTime(photo.TakenAt || photo.Created, 'written') }}</template>
             <template v-if="photo.Title && photo.Copyright"> · </template>
             <template v-if="photo.Copyright">{{ formatCopyright(photo.Copyright) }}</template>
           </span>
@@ -65,7 +65,8 @@
 <script setup>
 import PhotoDownloadButton from '@components/photos/PhotoDownloadButton.vue'
 import AppSelectCheckbox from '@components/ui/AppSelectCheckbox.vue'
-import { formatCopyright, formatPhotoDateTime } from '@utils/photoUpload'
+import { formatCopyright } from '@utils/photoUpload'
+import { formatDateTime } from '@utils/format'
 
 defineProps({
   // Kurzform aus der API inkl. PeopleNames, CharacterNames, RoomNames, TagNames
@@ -80,7 +81,7 @@ defineProps({
 const emit = defineEmits(['open', 'download', 'select'])
 
 function photoLabel(photo) {
-  return photo.Title || `Foto vom ${formatPhotoDateTime(photo.TakenAt || photo.Created)}`
+  return photo.Title || `Foto vom ${formatDateTime(photo.TakenAt || photo.Created, 'written')}`
 }
 
 function hasTags(photo) {

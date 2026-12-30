@@ -4,7 +4,7 @@
 
       <div class="marketing-stats-toolbar">
         <AppIconButton variant="ghost" aria-label="Zurück zur Übersicht" title="Zurück" @click="router.push({ name: 'Marketing' })">
-          <span class="icon-mask" :style="backIconStyle" />
+          <ChevronLeftIcon class="icon-mask" aria-hidden="true" />
         </AppIconButton>
 
         <div class="marketing-stats-toolbar_filters">
@@ -20,18 +20,11 @@
         </div>
       </div>
 
-      <div v-if="store.statisticsLoading" class="section_infobox">
-        <p>Lade Statistiken…</p>
-      </div>
+      <AppState v-if="store.statisticsLoading" kind="loading">Lade Statistiken…</AppState>
 
-      <div v-else-if="store.statisticsError" class="section_infobox error">
-        <p>Fehler: {{ store.statisticsError }}</p>
-        <AppButton variant="primary" @click="store.fetchStatistics(true)">Erneut versuchen</AppButton>
-      </div>
+      <AppState v-else-if="store.statisticsError" kind="error" @retry="store.fetchStatistics(true)">Fehler beim Laden: {{ store.statisticsError }}</AppState>
 
-      <div v-else-if="!store.statistics?.sizes?.length" class="section_infobox">
-        <p>Noch keine Daten für Statistiken vorhanden.</p>
-      </div>
+      <AppState v-else-if="!store.statistics?.sizes?.length">Noch keine Daten für Statistiken vorhanden.</AppState>
 
       <div v-else class="marketing-stats-grid">
         <div class="marketing-stats-card">
@@ -70,6 +63,7 @@
 </template>
 
 <script setup>
+import { ChevronLeftIcon } from '@lucide/vue'
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Chart, BarController, CategoryScale, LinearScale, BarElement, Tooltip, Legend } from 'chart.js'
@@ -78,11 +72,10 @@ import { usePageHeaderStore } from '@stores/pageHeader'
 import { pastelColorForId } from '@utils/colors'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
-import actionBack from '../../../icons/actions/action_back.svg'
+import AppState from '@components/ui/AppState.vue'
 
 Chart.register(BarController, CategoryScale, LinearScale, BarElement, Tooltip, Legend)
 
-const backIconStyle = { maskImage: `url("${actionBack}")`, WebkitMaskImage: `url("${actionBack}")` }
 
 const router = useRouter()
 const store = useMarketingStore()

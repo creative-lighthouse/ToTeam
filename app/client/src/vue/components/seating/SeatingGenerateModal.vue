@@ -33,10 +33,7 @@
           Abstand zwischen Reihen (px)
           <input v-model.number="form.gapY" type="number" min="0" max="400" step="5" />
         </label>
-        <label class="field seating-generate-modal_check">
-          <input v-model="form.rightToLeft" type="checkbox" />
-          Von rechts nach links nummerieren (aus Sicht der Bühne)
-        </label>
+        <AppToggle v-model="form.rightToLeft" label="Von rechts nach links nummerieren (aus Sicht der Bühne)" />
         <p class="seating-generate-modal_hint">
           Der gewählte Sitz wird zum ersten Platz der ersten Reihe. Weitere Reihen entstehen hinter ihm
           (auf der Seite der Lehne), die Reihen werden fortlaufend benannt (A, B, C … bzw. 1, 2, 3 …).
@@ -64,10 +61,7 @@
           Reihe / Gruppe
           <input v-model="form.row" type="text" maxlength="40" placeholder="z.B. Tisch 4" />
         </label>
-        <label class="field seating-generate-modal_check">
-          <input v-model="form.replace" type="checkbox" />
-          Vorhandene Stühle direkt am Tisch vorher entfernen
-        </label>
+        <AppToggle v-model="form.replace" label="Vorhandene Stühle direkt am Tisch vorher entfernen" />
       </template>
 
       <template v-else>
@@ -79,10 +73,7 @@
           Erste Platznummer
           <input v-model.number="form.startNumber" type="number" min="0" max="9999" />
         </label>
-        <label class="field seating-generate-modal_check">
-          <input v-model="form.rightToLeft" type="checkbox" />
-          Von rechts nach links (aus Sicht der Bühne)
-        </label>
+        <AppToggle v-model="form.rightToLeft" label="Von rechts nach links (aus Sicht der Bühne)" />
       </template>
     </form>
 
@@ -97,6 +88,7 @@
 import { ref, computed } from 'vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
+import AppToggle from '@components/ui/AppToggle.vue'
 
 const emit = defineEmits(['apply'])
 

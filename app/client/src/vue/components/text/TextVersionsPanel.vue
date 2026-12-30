@@ -20,7 +20,7 @@
             <span class="text-versions-panel_activity-text">
               <span><strong>{{ entry.activity.Member?.Name || 'Jemand' }}</strong> {{ entry.activity.Label }}</span>
               <span v-if="entry.activity.Detail" class="text-versions-panel_activity-detail">{{ entry.activity.Detail }}</span>
-              <time :datetime="entry.activity.Time">{{ formatDate(entry.activity.Time) }}</time>
+              <time :datetime="entry.activity.Time">{{ formatDateTime(entry.activity.Time) }}</time>
             </span>
           </div>
           <button
@@ -32,7 +32,7 @@
             @click="$emit('select', entry.version.ID)"
           >
             <span class="text-versions-panel_line">
-              <strong>{{ formatDate(entry.version.LastEdited) }}</strong>
+              <strong>{{ formatDateTime(entry.version.LastEdited) }}</strong>
               <span v-if="entry.index === 0" class="text-versions-panel_badge">Aktuell</span>
             </span>
             <span class="text-versions-panel_line text-versions-panel_author">
@@ -72,6 +72,7 @@ import {
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppToggle from '@components/ui/AppToggle.vue'
+import { formatDateTime } from '@utils/format'
 
 /**
  * Versionsleiste einer Text-Seite: Liste der Versionen (neueste oben). Die
@@ -115,9 +116,6 @@ const timeline = computed(() => [
   ...props.state.list.map((version, index) => ({ key: `v${version.ID}`, version, index, time: parseTime(version.LastEdited) })),
   ...(props.state.activities || []).map(activity => ({ key: `a${activity.ID}`, activity, time: parseTime(activity.Time) })),
 ].sort((a, b) => b.time - a.time))
-
-const dateFormat = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
-const formatDate = value => (value ? dateFormat.format(new Date(String(value).replace(' ', 'T'))) : '')
 
 // Titel anders als in der Version davor (die Liste ist neueste zuerst)
 const titleChanged = index => {

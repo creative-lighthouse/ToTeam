@@ -3,7 +3,7 @@
   <div class="agenda-point agenda-point--meal">
     <span class="agenda-point_time">
       {{ meal.RenderTime }}
-      <span class="icon-mask agenda-meal_icon" :style="foodIconStyle" aria-hidden="true"></span>
+      <UtensilsIcon class="icon-mask agenda-meal_icon" aria-hidden="true" />
     </span>
 
     <!-- Bearbeiten per Rechtsklick bzw. langem Drücken (nur mit Rechten) -->
@@ -53,14 +53,13 @@
 </template>
 
 <script setup>
+import { UtensilsIcon } from '@lucide/vue'
 import { ref, computed, watch } from 'vue'
 import { useEventsStore } from '@stores/events'
 import AppButtonGroup from '@components/ui/AppButtonGroup.vue'
 import MealFoodRow from '@components/food/MealFoodRow.vue'
 import { vContextMenu } from '@utils/contextMenu'
-import FoodIcon from '../../../../../icons/actions/action_food.svg'
 
-const foodIconStyle = { maskImage: `url("${FoodIcon}")`, WebkitMaskImage: `url("${FoodIcon}")` }
 
 const props = defineProps({
   meal: { type: Object, required: true },

@@ -121,7 +121,6 @@ export const useInventoryStore = defineStore('inventory', () => {
   // Privates Equipment kann jeder eintragen, der in einer Organisation mit Inventar ist
   const canCreatePrivate = computed(() => organizations.value.length > 0)
   const manageableTypeOrgs = computed(() => organizations.value.filter(o => o.CanManageTypes))
-  const requestableOrgs = computed(() => organizations.value.filter(o => o.CanRequest))
 
   /** Arten einer Organisation, für Objekte ('item'), Fahrzeuge ('vehicle') oder Räume ('room') */
   function typesForOrg(orgId, appliesTo = 'item') {
@@ -469,7 +468,6 @@ export const useInventoryStore = defineStore('inventory', () => {
     creatableOrgs,
     canCreatePrivate,
     manageableTypeOrgs,
-    requestableOrgs,
     typesForOrg,
     itemTypes,
     vehicleTypes,

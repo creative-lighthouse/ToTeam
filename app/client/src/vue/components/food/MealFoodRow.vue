@@ -9,13 +9,14 @@
     >
         <span class="meal-food-row_title">
             <slot name="leading" />{{ title }}
-            <img
+            <component
+                :is="preferenceIcon.icon"
                 v-if="preferenceIcon"
-                :src="preferenceIcon.src"
-                :alt="preferenceIcon.label"
+                :class="['meal-food-row_pref-icon', ...statusIconClass(preferenceIcon)]"
+                role="img"
+                :aria-label="preferenceIcon.label"
                 :title="preferenceIcon.label"
-                class="meal-food-row_pref-icon"
-            >
+            />
         </span>
 
         <span v-if="supplier" class="meal-food-row_supplier">von {{ supplier }}</span>
@@ -52,6 +53,7 @@
 import { computed } from 'vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import { PREFERENCE_ICONS } from '@utils/food'
+import { statusIconClass } from '@utils/statusIcons'
 
 const props = defineProps({
   title: { type: String, required: true },

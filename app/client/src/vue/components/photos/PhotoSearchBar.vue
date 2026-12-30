@@ -3,7 +3,7 @@
   Personen, Charaktere, Räume, Schlagworte); mit Präfix nur in einer Art und nach genau diesem
   Namen: person:Max, charakter:Andrea, raum:Keller, schlagwort:"Mit Leerzeichen".
   Beim Tippen schlägt sie passende Tags vor — Auswahl setzt das Präfix automatisch.
-  Gleicher Aufbau wie AppSearchBar (dieselben Klassen), plus Vorschlagsliste.
+  Gleicher Aufbau wie AppSearchBar (dieselben Klassen, auch `create-label`), plus Vorschlagsliste.
 
     <PhotoSearchBar v-model="search" :options="store.optionsByOrg[orgId]">
       <template #actions>…</template>
@@ -13,7 +13,7 @@
   <div class="app-search-bar photo-search-bar">
     <div class="app-search-bar_row">
       <div class="app-search-bar_field photo-search-bar_field">
-        <svg class="app-search-bar_icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+        <SearchIcon class="app-search-bar_icon" :size="16" aria-hidden="true" />
         <input
           ref="inputEl"
           type="search"
@@ -53,23 +53,38 @@
           </li>
         </ul>
       </div>
-      <div v-if="$slots.actions" class="app-search-bar_actions">
+      <div v-if="$slots.actions || createLabel" class="app-search-bar_actions">
         <slot name="actions" />
+        <AppButton
+          v-if="createLabel"
+          class="app-create-button"
+          variant="primary"
+          :aria-label="createLabel"
+          :title="createLabel"
+          @click="emit('create', $event)"
+        >+ Neu</AppButton>
       </div>
     </div>
+
+    <AppFab v-if="createLabel" :label="createLabel" @click="emit('create', $event)" />
   </div>
 </template>
 
 <script setup>
+import { SearchIcon } from '@lucide/vue'
 import { ref, computed, watch } from 'vue'
+import AppButton from '@components/ui/AppButton.vue'
+import AppFab from '@components/ui/AppFab.vue'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
   // Auswahl der Organisation aus GET /photos/options (people, characters, tags) — für Vorschläge
   options: { type: Object, default: null },
+  // Wie bei AppSearchBar: "+ Neu" auf dem Desktop, Plus-Knopf auf dem Handy
+  createLabel: { type: String, default: '' },
 })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue', 'create'])
 
 const MAX_SUGGESTIONS = 8
 const uid = `photo-search-${Math.random().toString(36).slice(2)}`

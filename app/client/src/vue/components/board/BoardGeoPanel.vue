@@ -102,6 +102,7 @@ import { EarthIcon, Trash2Icon, XIcon } from '@lucide/vue'
 import { loadMapLibre, createMap } from '@utils/map'
 import { GEO_MODES, RESIDUAL_WARN_METERS, formatLatLng, parseLatLng } from '@utils/boardGeo'
 import { toast } from '@utils/toast'
+import { confirmDialog } from '@utils/confirm'
 
 const props = defineProps({
   // Vollständige Passpunkte [{ id, x, y, lat, lng }]
@@ -153,8 +154,8 @@ function onCoords(id, event) {
   focusOn(latLng)
 }
 
-function confirmClear() {
-  if (confirm('Verortung dieses Boards entfernen? Umgebungskarte und Standort sind dann aus.')) emit('clear')
+async function confirmClear() {
+  if (await confirmDialog({ title: 'Verortung dieses Boards entfernen?', text: 'Umgebungskarte und Standort sind dann aus.', confirmLabel: 'Entfernen', danger: true })) emit('clear')
 }
 
 // ── Karte ──────────────────────────────────────────────────────────────────

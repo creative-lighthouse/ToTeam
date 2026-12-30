@@ -172,7 +172,6 @@ button.text-page_badge {
     transition: padding-right 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.text-page--with-comments,
 .text-page--with-panel {
     @media (min-width: 1300px) {
         padding-right: 21rem;
@@ -540,15 +539,6 @@ button.text-page_badge {
 // Während eine Seite lädt (views/Text.vue): nur Kopfzeile und ein leiser Hinweis
 .text-page--loading .text-page_bar {
     min-height: var(--TextBarHeight, 3rem);
-}
-
-.text-page_loading {
-    max-width: var(--TextColumn);
-    margin: 0 auto;
-    padding: 2.5rem clamp(1rem, 4vw, 3rem) 0;
-    opacity: 0.5;
-    // Erst bei längerem Laden zeigen, sonst blitzt der Text nur kurz auf
-    animation: text-page-loading-in 0.2s ease 0.4s both;
 }
 
 @keyframes text-page-loading-in {

@@ -36,7 +36,7 @@
       <!-- Nur der Ort; die volle Adresse steht auf der Event-Seite -->
       <p class="org-event-card_place">
         <template v-if="place">
-          <span class="icon-mask org-event-card_place-icon" :style="locationIconStyle" aria-hidden="true" />
+          <MapPinIcon class="icon-mask org-event-card_place-icon" aria-hidden="true" />
           <span class="org-event-card_place-text">{{ place }}</span>
         </template>
       </p>
@@ -70,13 +70,12 @@
 </template>
 
 <script setup>
+import { MapPinIcon } from '@lucide/vue'
 import { computed } from 'vue'
 import { formatOrgEventRange, formatPriceSummary, formatPlace, dateBadge } from '@utils/orgEvents'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
 import AppPatternImage from '@components/ui/AppPatternImage.vue'
-import actionLocation from '../../../../icons/actions/action_location.svg'
 
-const locationIconStyle = { maskImage: `url("${actionLocation}")`, WebkitMaskImage: `url("${actionLocation}")` }
 
 // Mehr Altersgruppen passen nicht verlässlich in eine Zeile, der Rest wird als "+N" gezählt
 const MAX_AGE_GROUPS = 2

@@ -2,17 +2,15 @@
   <div class="section section--EventDetailPage">
     <div class="section_content">
 
-      <div v-if="loading" class="section_infobox">
-        <p>Lade Event…</p>
-      </div>
+      <AppState v-if="loading" kind="loading">Lade Event…</AppState>
 
-      <div v-else-if="error" class="section_infobox error">
+      <AppState v-else-if="error" kind="error">
         <p>{{ error }}</p>
-        <template v-if="!authStore.isAuthenticated">
-          <p>Interne Events sehen nur Mitglieder der Organisation.</p>
+        <p v-if="!authStore.isAuthenticated">Interne Events sehen nur Mitglieder der Organisation.</p>
+        <template v-if="!authStore.isAuthenticated" #actions>
           <AppButton variant="primary" @click="login">Anmelden</AppButton>
         </template>
-      </div>
+      </AppState>
 
       <template v-else-if="event">
         <!-- Ansicht umschalten: nur für Mitglieder der Organisation, "Bearbeiten" nur mit Rechten -->
@@ -57,17 +55,17 @@
                     title="Im Feed teilen"
                     @click="feedShareModal?.open()"
                   >
-                    <span class="icon-mask" :style="iconStyle(actionAddMessage)" aria-hidden="true" />
+                    <MessageSquarePlusIcon class="icon-mask" aria-hidden="true" />
                   </AppIconButton>
                   <AppIconButton variant="neutral" aria-label="Teilen" title="Teilen" @click="share">
-                    <span class="icon-mask" :style="iconStyle(actionShare)" aria-hidden="true" />
+                    <Share2Icon class="icon-mask" aria-hidden="true" />
                   </AppIconButton>
                   <template v-if="editing && event.CanManage">
                     <AppIconButton variant="neutral" aria-label="Bearbeiten" title="Bearbeiten" @click="formModal?.openForEdit(event)">
-                      <span class="icon-mask" :style="iconStyle(actionEdit)" aria-hidden="true" />
+                      <PencilIcon aria-hidden="true" />
                     </AppIconButton>
                     <AppIconButton variant="danger" aria-label="Löschen" title="Löschen" :disabled="deleting" @click="remove">
-                      <span class="icon-mask" :style="iconStyle(actionTrash)" aria-hidden="true" />
+                      <Trash2Icon aria-hidden="true" />
                     </AppIconButton>
                   </template>
                 </div>
@@ -262,6 +260,7 @@
 </template>
 
 <script setup>
+import { PencilIcon, Trash2Icon, MessageSquarePlusIcon, Share2Icon } from '@lucide/vue'
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@stores/auth'
@@ -306,13 +305,11 @@ import { usePhotosStore } from '@stores/photos'
 import OrgEventTickets from '@components/events/OrgEventTickets.vue'
 import { useTicketsStore } from '@stores/tickets'
 import OrgEventSeatingCreateModal from '@components/events/OrgEventSeatingCreateModal.vue'
-import actionShare from '../../../icons/actions/action_share.svg'
-import actionAddMessage from '../../../icons/actions/action_addmessage.svg'
 import OrgEventFeedShareModal from '@components/events/OrgEventFeedShareModal.vue'
-import actionEdit from '../../../icons/actions/action_edit.svg'
-import actionTrash from '../../../icons/actions/action_trash.svg'
+import { confirmDialog } from '@utils/confirm'
+import { toast } from '@utils/toast'
+import AppState from '@components/ui/AppState.vue'
 
-const iconStyle = icon => ({ maskImage: `url("${icon}")`, WebkitMaskImage: `url("${icon}")` })
 
 const route = useRoute()
 const router = useRouter()
@@ -725,12 +722,12 @@ async function share() {
     linkCopied.value = true
     setTimeout(() => { linkCopied.value = false }, 2000)
   } catch {
-    window.prompt('Link zum Event:', url)
+    toast.error('Link konnte nicht kopiert werden', { text: url, duration: 0 })
   }
 }
 
 async function remove() {
-  if (!confirm(`Event „${event.value.Title}“ wirklich löschen? Die Termine bleiben im Kalender erhalten.`)) return
+  if (!await confirmDialog({ title: `Event „${event.value.Title}“ wirklich löschen?`, text: `Die Termine bleiben im Kalender erhalten.`, confirmLabel: 'Löschen', danger: true })) return
   deleting.value = true
   actionError.value = null
   try {

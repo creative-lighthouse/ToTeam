@@ -14,8 +14,8 @@
 
     &--open        { background-color: var(--ColorWhite); color: var(--ColorGray); }
     &--in_progress { background-color: var(--ColorPrimaryLight); color: var(--ColorPrimary); }
-    &--feedback    { background-color: var(--ColorStatusWarningAccent); color: #b07800; }
-    &--finished    { background-color: var(--ColorStatusGoodAccent); color: #2e7d32; }
+    &--feedback    { background-color: var(--ColorStatusWarningAccent); color: var(--ColorStatusWarningText); }
+    &--finished    { background-color: var(--ColorStatusGoodAccent); color: var(--ColorStatusGoodText); }
 }
 
 .task-card {

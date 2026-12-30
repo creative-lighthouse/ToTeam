@@ -36,17 +36,14 @@
       </div>
 
       <!-- Error -->
-      <div v-if="hasError && !isLoading" class="section_infobox">
-        <p>Fehler beim Laden der Daten.</p>
-        <AppButton variant="primary" @click="refresh()">Erneut versuchen</AppButton>
-      </div>
+      <AppState v-if="hasError && !isLoading" kind="error" @retry="refresh()">Fehler beim Laden der Daten.</AppState>
 
       <!-- Das steht heute an -->
       <div v-if="todaysEvents.length" class="section_infobox">
         <h2 class="hl2">Das steht heute an</h2>
         <ul class="infobox_list infobox_list--events">
           <li v-for="event in todaysEvents" :key="event.ID">
-            <EventCard :event="event" :date-display="formatDate(event.DateStart)" compact :hide-org-logo="!authStore.hasMultipleOrganizations" @click="openEvent" />
+            <EventCard :event="event" :date-display="formatDate(event.DateStart, 'weekday')" compact :hide-org-logo="!authStore.hasMultipleOrganizations" @click="openEvent" />
             <EventMyRolesList :roles="rolesFor(event)" :link-scripts="authStore.hasTotem('text')" />
             <EventMealsList :meals="event.Meals ?? []" />
           </li>
@@ -61,7 +58,7 @@
         <h2 class="hl2">Offene Termine ohne Rückmeldung</h2>
         <ul class="infobox_list infobox_list--events">
           <li v-for="event in pendingFeedback" :key="event.ID">
-            <EventCard :event="event" :date-display="formatDate(event.DateStart)" compact :hide-org-logo="!authStore.hasMultipleOrganizations" @click="openEvent" />
+            <EventCard :event="event" :date-display="formatDate(event.DateStart, 'weekday')" compact :hide-org-logo="!authStore.hasMultipleOrganizations" @click="openEvent" />
           </li>
         </ul>
         <div class="section_infobox_footer">
@@ -74,7 +71,7 @@
         <h2 class="hl2">Deine nächsten Termine</h2>
         <ul class="infobox_list infobox_list--events">
           <li v-for="event in upcomingAccepted" :key="event.ID">
-            <EventCard :event="event" :date-display="formatDate(event.DateStart)" compact :hide-org-logo="!authStore.hasMultipleOrganizations" @click="openEvent" />
+            <EventCard :event="event" :date-display="formatDate(event.DateStart, 'weekday')" compact :hide-org-logo="!authStore.hasMultipleOrganizations" @click="openEvent" />
           </li>
         </ul>
         <div class="section_infobox_footer">
@@ -98,7 +95,7 @@
               <div class="contribution-item_info">
                 <span class="contribution-item_food">{{ item.foodTitle }}</span>
                 <span class="contribution-item_context">
-                  {{ item.mealTitle }} · {{ formatDate(item.date) }}, {{ item.mealTime }} Uhr
+                  {{ item.mealTitle }} · {{ formatDate(item.date, 'weekday') }}, {{ item.mealTime }} Uhr
                 </span>
               </div>
               <span v-if="item.foodPreference !== 'None'" class="contribution-item_pref">
@@ -160,7 +157,7 @@
               <span class="item-from">
                 von {{ feedback.IsAnonymous ? 'Anonym' : feedback.SenderName }} an dich
               </span>
-              <span class="item-date">{{ formatDate(feedback.Created) }}</span>
+              <span class="item-date">{{ formatDate(feedback.Created, 'weekday') }}</span>
             </div>
             <p class="item-title truncate">{{ feedback.Title }}</p>
           </li>
@@ -178,11 +175,7 @@
           :class="{ 'is-loading': spinning }"
           title="Aktualisieren"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="23 4 23 10 17 10"></polyline>
-            <polyline points="1 20 1 14 7 14"></polyline>
-            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-          </svg>
+          <RefreshCwIcon aria-hidden="true" />
         </button>
       </div>
     </div>
@@ -191,6 +184,7 @@
 </template>
 
 <script setup>
+import { RefreshCwIcon } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { toast } from '@utils/toast'
 import { useRouter } from 'vue-router'
@@ -209,6 +203,9 @@ import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
 import { useOrganizationsStore } from '@stores/organizations'
 import OrgGuestClaimModal from '@components/organizations/OrgGuestClaimModal.vue'
+import { confirmDialog } from '@utils/confirm'
+import { formatDate } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -223,7 +220,6 @@ function openEvent(event) {
 function openTask(task) {
   router.push({ name: 'TaskDetail', params: { hash: task.Hash } })
 }
-
 
 const orgEventsStore = useOrgEventsStore()
 
@@ -265,7 +261,7 @@ const respondingId = ref(null)
 const guestClaimModal = ref(null)
 
 async function respond(invitation, accept) {
-  if (!accept && !confirm(`Einladung zu „${invitation.Organization.Title}“ ablehnen?`)) return
+  if (!accept && !await confirmDialog({ title: `Einladung zu „${invitation.Organization.Title}“ ablehnen?`, confirmLabel: 'Ablehnen', danger: true })) return
   respondingId.value = invitation.MembershipID
   try {
     // Beim Annehmen: "Bist du einer dieser Gäste?" — abgebrochen (undefined): nichts tun
@@ -292,18 +288,6 @@ async function respond(invitation, accept) {
 const spinning = ref(false)
 const isLoading = computed(() => dashboardStore.loading || eventsStore.loading)
 const hasError = computed(() => !!(dashboardStore.error || eventsStore.error))
-
-function formatDate(dateString) {
-  if (!dateString) return ''
-  const date = new Date(dateString)
-  if (isNaN(date.getTime())) return dateString
-  return new Intl.DateTimeFormat('de-DE', {
-    weekday: 'short',
-    day: '2-digit',
-    month: '2-digit',
-    year: '2-digit',
-  }).format(date)
-}
 
 async function refresh() {
   if (spinning.value) return

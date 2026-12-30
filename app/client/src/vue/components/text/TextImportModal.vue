@@ -45,7 +45,7 @@
         <AppButton :disabled="!file || busy" @click="upload">{{ busy ? 'Importiere…' : 'Importieren' }}</AppButton>
       </template>
       <template v-else>
-        <AppButton variant="secondary" @click="close">Schließen</AppButton>
+        <AppButton variant="secondary" @click="close">Fertig</AppButton>
         <AppButton v-if="result.pages.length" @click="openFirst">Öffnen</AppButton>
       </template>
     </template>

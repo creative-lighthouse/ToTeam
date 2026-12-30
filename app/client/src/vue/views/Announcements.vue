@@ -3,49 +3,23 @@
     <div class="section_content">
       <!-- Neuer Beitrag (Text, als Person oder Organisation, öffentlich oder intern, optional geplant) -->
       <!-- Eingeklappt, bis man über die Kopfzeile einen Beitrag anfängt; ein Entwurf bleibt beim Zuklappen erhalten -->
-      <section
-        class="announcements-composer"
-        :class="{ 'is-open': composerOpen, 'is-expanded': composerExpanded }"
-      >
-        <button
-          type="button"
-          class="announcements-composer_header"
-          :aria-expanded="composerOpen"
-          aria-controls="announcements-composer-body"
-          @click="toggleComposer"
-        >
-          <SquarePenIcon :size="18" class="announcements-composer_icon" />
+      <AppDisclosure v-model:open="composerOpen" class="announcements-composer" :heading-level="2">
+        <template #title>
+          <SquarePenIcon :size="18" class="announcements-composer_icon" aria-hidden="true" />
           <span class="announcements-composer_title">Neuen Post erstellen</span>
-          <ChevronDownIcon :size="18" class="announcements-composer_chevron" />
-        </button>
-        <div
-          id="announcements-composer-body"
-          class="announcements-composer_body"
-          :inert="!composerOpen"
-          @transitionend.self="onComposerTransitionEnd"
-        >
-          <div class="announcements-composer_inner">
-            <FeedComposer ref="composer" @posted="closeComposer" />
-          </div>
-        </div>
-      </section>
+        </template>
+        <FeedComposer ref="composer" @posted="composerOpen = false" />
+      </AppDisclosure>
 
-      <div v-if="store.loading" class="section_infobox">
-        <p>Lade Feed...</p>
-      </div>
+      <AppState v-if="store.loading" kind="loading">Lade Feed…</AppState>
 
-      <div v-else-if="store.error" class="section_infobox error">
-        <p>Fehler beim Laden: {{ store.error }}</p>
-        <AppButton variant="primary" @click="store.refresh()">Erneut versuchen</AppButton>
-      </div>
+      <AppState v-else-if="store.error" kind="error" @retry="store.refresh()">Fehler beim Laden: {{ store.error }}</AppState>
 
       <!-- Feed: neueste Beiträge zuerst -->
       <div v-else class="feed-list">
         <FeedPostCard v-for="post in store.posts" :key="post.ID" :post="post" @delete="deletePost" />
 
-        <div v-if="store.posts.length === 0" class="section_infobox">
-          <p>Noch keine Beiträge — schreib den ersten!</p>
-        </div>
+        <AppState v-if="store.posts.length === 0">Noch keine Beiträge — schreib den ersten!</AppState>
       </div>
 
       <!-- Abgelaufene Beiträge -->
@@ -58,27 +32,20 @@
           :aria-expanded="showArchive"
           @click="toggleArchive"
         >
-          <span class="icon-mask" :style="historyIconStyle"></span>
+          <HistoryIcon class="icon-mask" aria-hidden="true" />
         </AppIconButton>
 
         <template v-if="showArchive">
           <h2 class="announcements-archive_title">Vergangene Beiträge</h2>
 
-          <div v-if="store.archiveLoading" class="section_infobox">
-            <p>Lade vergangene Beiträge...</p>
-          </div>
+          <AppState v-if="store.archiveLoading" kind="loading">Lade vergangene Beiträge…</AppState>
 
-          <div v-else-if="store.archiveError" class="section_infobox error">
-            <p>Fehler beim Laden: {{ store.archiveError }}</p>
-            <AppButton variant="primary" @click="store.fetchArchive()">Erneut versuchen</AppButton>
-          </div>
+          <AppState v-else-if="store.archiveError" kind="error" @retry="store.fetchArchive()">Fehler beim Laden: {{ store.archiveError }}</AppState>
 
           <div v-else class="feed-list feed-list--archive">
             <FeedPostCard v-for="post in store.archivedPosts" :key="post.ID" :post="post" @delete="deletePost" />
 
-            <div v-if="store.archivedPosts.length === 0" class="section_infobox">
-              <p>Keine vergangenen Beiträge.</p>
-            </div>
+            <AppState v-if="store.archivedPosts.length === 0">Keine vergangenen Beiträge.</AppState>
           </div>
         </template>
       </div>
@@ -87,49 +54,34 @@
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted } from 'vue'
-import { SquarePenIcon, ChevronDownIcon } from '@lucide/vue'
+import { ref, nextTick, onMounted, watch } from 'vue'
+import { SquarePenIcon, HistoryIcon } from '@lucide/vue'
 import { useAnnouncementsStore } from '@stores/announcements'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import FeedComposer from '@components/announcements/FeedComposer.vue'
 import FeedPostCard from '@components/announcements/FeedPostCard.vue'
-import HistoryIcon from '../../../icons/actions/action_history.svg'
+import { confirmDialog } from '@utils/confirm'
+import { toast } from '@utils/toast'
+import AppState from '@components/ui/AppState.vue'
+import AppDisclosure from '@components/ui/AppDisclosure.vue'
 
 const store = useAnnouncementsStore()
-const historyIconStyle = { maskImage: `url("${HistoryIcon}")`, WebkitMaskImage: `url("${HistoryIcon}")` }
 const showArchive = ref(false)
 
-// Formular für neue Beiträge: standardmäßig eingeklappt
+// Formular für neue Beiträge: standardmäßig eingeklappt; beim Öffnen gleich ins Textfeld
 const composer = ref(null)
 const composerOpen = ref(false)
-// Erst nach dem Aufklappen darf der Inhalt überstehen (@-Vorschläge), beim Zuklappen sofort wieder abschneiden
-const composerExpanded = ref(false)
-function toggleComposer() {
-  composerOpen.value ? closeComposer() : openComposer()
-}
-function openComposer() {
-  composerOpen.value = true
-  nextTick(() => composer.value?.focus())
-  // Ohne Animation (reduzierte Bewegung) kommt kein transitionend
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) composerExpanded.value = true
-}
-function closeComposer() {
-  composerExpanded.value = false
-  composerOpen.value = false
-}
-function onComposerTransitionEnd() {
-  composerExpanded.value = composerOpen.value
-}
+watch(composerOpen, open => { if (open) nextTick(() => composer.value?.focus()) })
 usePageHeaderStore().setHeader('Mitteilungen', 'Beiträge aus deinen Organisationen und ganz ToTeam.')
 
 async function deletePost(post) {
-  if (!confirm('Diesen Beitrag wirklich löschen?')) return
+  if (!await confirmDialog({ title: 'Diesen Beitrag wirklich löschen?', confirmLabel: 'Löschen', danger: true })) return
   try {
     await store.deletePost(post.ID)
   } catch (e) {
-    alert(e.message)
+    toast.error('Fehler', { text: e.message })
   }
 }
 

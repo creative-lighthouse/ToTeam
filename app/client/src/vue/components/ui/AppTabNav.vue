@@ -11,7 +11,7 @@
       :aria-current="modelValue === tab.id ? 'page' : null"
       @click="emit('update:modelValue', tab.id)"
     >
-      <span v-if="tab.icon" class="app-tab-nav_icon" :style="maskStyle(tab.icon)" aria-hidden="true"></span>
+      <component :is="tab.icon" v-if="tab.icon" class="app-tab-nav_icon" aria-hidden="true" />
       {{ tab.label }}
     </button>
   </nav>
@@ -19,7 +19,7 @@
 
 <script setup>
 defineProps({
-  // [{ id, label, icon? }] — icon: importierte SVG-URL, wird als Maske in Textfarbe gezeigt
+  // [{ id, label, icon? }] — icon: Lucide-Komponente (z. B. UtensilsIcon)
   tabs: { type: Array, required: true },
   modelValue: { type: String, default: null },
   // Name der Navigation für Screenreader
@@ -28,5 +28,4 @@ defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 
-const maskStyle = icon => ({ maskImage: `url("${icon}")`, WebkitMaskImage: `url("${icon}")` })
 </script>

@@ -39,22 +39,3 @@
     }
 }
 
-// ── Floating action button (mobile only) ──────────────────────
-.tasks-fab {
-    position: fixed;
-    right: 20px;
-    bottom: 90px;
-    z-index: 50;
-    background-color: var(--ColorPrimary);
-    color: var(--ColorWhite);
-    border: none;
-    border-radius: 50px;
-    padding: 14px 20px;
-    font-weight: 700;
-    box-shadow: var(--BoxShadowMenu);
-    cursor: pointer;
-
-    &:hover {
-        background-color: var(--ColorPrimaryDark);
-    }
-}

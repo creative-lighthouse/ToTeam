@@ -8,7 +8,7 @@
         <tr>
           <th class="org-event-role-table_corner" scope="col">Rolle</th>
           <th v-for="day in days" :key="day.Date" scope="col" class="org-event-role-table_day" :title="day.label || null">
-            <span class="org-event-role-table_day-date">{{ formatCastingDay(day.Date) }}</span>
+            <span class="org-event-role-table_day-date">{{ formatDate(day.Date, 'weekdayShort') }}</span>
             <span v-if="day.label" class="org-event-role-table_day-label">{{ day.label }}</span>
           </th>
         </tr>
@@ -22,7 +22,7 @@
               :type="editable ? 'button' : null"
               class="org-event-role-table_cell-inner"
               :class="{ 'org-event-role-table_cell-inner--editable': editable }"
-              :aria-label="editable ? `${role.Title} am ${formatCastingDay(day.Date)} zuteilen` : null"
+              :aria-label="editable ? `${role.Title} am ${formatDate(day.Date, 'weekdayShort')} zuteilen` : null"
               @click="editable && emit('cell', role, day)"
             >
               <span
@@ -54,7 +54,8 @@
 import { computed } from 'vue'
 import { useAuthStore } from '@stores/auth'
 import AppAvatar from '@components/ui/AppAvatar.vue'
-import { formatCastingDay, castingAvailability, castingWarnings } from '@utils/roleCasting'
+import { castingAvailability, castingWarnings } from '@utils/roleCasting'
+import { formatDate } from '@utils/format'
 
 const props = defineProps({
   // { ID, Title, Roles: [{ ID, Title, Description }] }

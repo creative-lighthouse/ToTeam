@@ -10,7 +10,7 @@
                 :aria-expanded="notificationsOpen"
                 @click.stop="toggleNotifications"
             >
-                <span class="icon-mask" :style="notificationIconStyle" aria-hidden="true"></span>
+                <BellIcon class="icon-mask" aria-hidden="true" />
                 <span v-if="notificationsStore.unreadCount > 0" class="AppHeader_badge" aria-hidden="true">
                     {{ notificationsStore.unreadCount > 9 ? '9+' : notificationsStore.unreadCount }}
                 </span>
@@ -29,7 +29,7 @@
                         aria-controls="AppHeader_info_popup"
                         @click.stop="toggleInfo"
                     >
-                        <span class="icon-mask" :style="infoIconStyle" aria-hidden="true"></span>
+                        <CircleQuestionMarkIcon class="icon-mask" aria-hidden="true" />
                     </button>
                 </div>
             </div>
@@ -53,16 +53,13 @@
 </template>
 
 <script setup>
+import { BellIcon, CircleQuestionMarkIcon } from '@lucide/vue'
     import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
     import { useAuthStore } from '@stores/auth'
     import { useNotificationsStore } from '../../stores/notifications'
     import AppNotifications from './AppNotifications.vue'
     import AppProfileMenu from './AppProfileMenu.vue'
-    import actionInfo from '../../../../icons/actions/action_help.svg'
-    import actionNotification from '../../../../icons/actions/action_notifications.svg'
 
-    const infoIconStyle = { maskImage: `url("${actionInfo}")`, WebkitMaskImage: `url("${actionInfo}")` }
-    const notificationIconStyle = { maskImage: `url("${actionNotification}")`, WebkitMaskImage: `url("${actionNotification}")` }
 
     const props = defineProps({
         title: {

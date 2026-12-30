@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 import { apiGet, apiGetSWR, apiPost, apiPut, apiDelete, clearCacheForEndpoint } from '@utils/api'
 import { getJSONCookie, setJSONCookie } from '@utils/cookies'
-import { TASK_STATES, filterTasks, groupTasksByState } from '@utils/taskFilters'
+import { TASK_STATES, filterTasks } from '@utils/taskFilters'
 import { toast } from '@utils/toast'
 
 const FILTERS_COOKIE = 'toteam_tasks_filters'
@@ -61,8 +61,6 @@ export const useTasksStore = defineStore('tasks', () => {
     search: filterSearch.value,
   }))
 
-  const tasksByState = computed(() => groupTasksByState(filteredTasks.value))
-
   function applyTasksResponse(response) {
     tasks.value = response.tasks || []
     organizations.value = response.organizations || []
@@ -103,8 +101,9 @@ export const useTasksStore = defineStore('tasks', () => {
       const response = await apiGet(`/tasks/detail?hash=${hash}`, false)
       return response.task || null
     } catch (err) {
+      // Nicht gefunden kommt als Antwort ohne Aufgabe; hier landen echte Ausfälle
       console.error('Failed to fetch task by hash:', err)
-      return null
+      throw err
     }
   }
 
@@ -139,13 +138,14 @@ export const useTasksStore = defineStore('tasks', () => {
     return response
   }
 
-  async function updateTask(id, data) {
+  /** `silent`: kein Toast, für direkt gespeicherte Änderungen (Räume, Unterstützer, Verantwortliche) */
+  async function updateTask(id, data, { silent = false } = {}) {
     const response = await apiPut(`/tasks/update/${id}`, data)
     if (response.success && response.data?.task) {
       const idx = tasks.value.findIndex(t => t.ID === id)
       if (idx !== -1) tasks.value[idx] = response.data.task
       await clearCacheForEndpoint('/tasks')
-      toast.success('Aufgabe gespeichert')
+      if (!silent) toast.success('Aufgabe gespeichert')
     }
     return response
   }
@@ -185,12 +185,7 @@ export const useTasksStore = defineStore('tasks', () => {
     return response
   }
 
-  function getTaskById(id) {
-    return tasks.value.find(t => t.ID === id) ?? null
-  }
-
   function setOrganizationFilter(org) { filterOrganization.value = org }
-  function setDeadlineFilter(date) { filterDeadline.value = date }
   function setSearchFilter(q) { filterSearch.value = q }
   function setStateFilter(state) { filterState.value = state }
   function setPersonFilter(memberId) { filterPersonId.value = memberId }
@@ -206,13 +201,11 @@ export const useTasksStore = defineStore('tasks', () => {
     loading,
     error,
     filterOrganization,
-    filterDeadline,
     filterSearch,
     filterState,
     filterPersonId,
     collapsedGroups,
     filteredTasks,
-    tasksByState,
     STATES,
     fetchTasks,
     fetchTaskByHash,
@@ -222,9 +215,7 @@ export const useTasksStore = defineStore('tasks', () => {
     updateTask,
     updateTaskState,
     deleteTask,
-    getTaskById,
     setOrganizationFilter,
-    setDeadlineFilter,
     setSearchFilter,
     setStateFilter,
     setPersonFilter,

@@ -32,7 +32,7 @@
       >
         <span class="inventory-storage-node_chevron" :class="{ 'inventory-storage-node_chevron--empty': isEmpty }" aria-hidden="true" />
         <span v-if="location.IsRoom" class="inventory-storage-node_room-icon" title="Raum" aria-hidden="true">
-          <span class="icon-mask" :style="roomIconStyle" />
+          <DoorOpenIcon class="icon-mask" aria-hidden="true" />
         </span>
         <span class="inventory-storage-node_info">
           <span class="inventory-storage-node_title">{{ location.Title }}</span>
@@ -45,13 +45,13 @@
 
       <span class="inventory-storage-node_actions">
         <AppIconButton variant="neutral" :aria-label="`„${location.Title}“ ansehen`" title="Ansehen" @click="emit('view', location)">
-          <span class="icon-mask" :style="viewIconStyle" />
+          <EyeIcon class="icon-mask" aria-hidden="true" />
         </AppIconButton>
         <AppIconButton v-if="location.CanEditDetails" variant="primary" :aria-label="`„${location.Title}“ bearbeiten`" title="Bearbeiten" @click="emit('edit', location)">
-          <span class="icon-mask" :style="editIconStyle" />
+          <PencilIcon aria-hidden="true" />
         </AppIconButton>
         <AppIconButton v-if="location.CanDelete" variant="danger" :aria-label="`„${location.Title}“ löschen`" title="Löschen" @click="emit('delete', location)">
-          <span class="icon-mask" :style="trashIconStyle" />
+          <Trash2Icon aria-hidden="true" />
         </AppIconButton>
       </span>
     </div>
@@ -92,15 +92,12 @@
 </template>
 
 <script setup>
+import { PencilIcon, Trash2Icon, DoorOpenIcon, EyeIcon } from '@lucide/vue'
 import { computed, inject } from 'vue'
 import { useStorageStore } from '@stores/storage'
 import { formatFieldValue } from '@utils/inventory'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import InventoryStorageContents from '@components/inventory/InventoryStorageContents.vue'
-import actionEye from '../../../../icons/actions/action_eye.svg'
-import actionEdit from '../../../../icons/actions/action_edit.svg'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
-import actionRoom from '../../../../icons/actions/action_room.svg'
 
 const props = defineProps({
   location: { type: Object, required: true },
@@ -126,11 +123,6 @@ const isDropInside = computed(() => {
   return target?.targetId === props.location.ID && target.position === 'inside'
 })
 
-const maskStyle = icon => ({ maskImage: `url("${icon}")`, WebkitMaskImage: `url("${icon}")` })
-const viewIconStyle = maskStyle(actionEye)
-const editIconStyle = maskStyle(actionEdit)
-const trashIconStyle = maskStyle(actionTrash)
-const roomIconStyle = maskStyle(actionRoom)
 
 // Bei aktiver Suche nur Treffer (und ihre übergeordneten Lagerpunkte) zeigen
 const visible = computed(() => !store.matchingIds || store.matchingIds.has(props.location.ID))

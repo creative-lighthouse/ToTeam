@@ -79,34 +79,11 @@
         margin-bottom: 1rem;
     }
 
-    .photos-toolbar_filters {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.5rem;
-
-        select.input {
-            width: auto;
-            max-width: 100%;
-        }
-    }
-
     .photos-toolbar_actions {
         display: flex;
         align-items: center;
         gap: 0.5rem;
         margin-left: auto;
-    }
-
-    // Handy: Auswahlfelder untereinander über die volle Breite
-    @include media(max-medium) {
-        .photos-toolbar_filters {
-            flex: 1 1 100%;
-
-            select.input {
-                width: 100%;
-            }
-        }
     }
 
     .photos-setup {

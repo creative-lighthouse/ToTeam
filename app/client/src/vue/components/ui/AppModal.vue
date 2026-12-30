@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <dialog ref="dialogEl" v-bind="$attrs" class="event-modal app-modal" @cancel.prevent="$emit('close')">
+    <dialog ref="dialogEl" v-bind="$attrs" class="app-modal" @cancel.prevent="$emit('close')">
       <div class="dialog-content app-modal_content" @click.stop>
 
         <div class="app-modal_header">

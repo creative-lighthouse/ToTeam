@@ -2,20 +2,16 @@
   <div class="section section--EventsPage">
     <div class="section_content">
 
-      <AppSearchBar v-model="search" placeholder="Events durchsuchen…">
-        <template v-if="managedOrgs.length > 0" #actions>
-          <AppButton variant="primary" title="Event anlegen" aria-label="Event anlegen" @click="formModal?.open()">+ Neu</AppButton>
-        </template>
-      </AppSearchBar>
+      <AppSearchBar
+        v-model="search"
+        placeholder="Events durchsuchen…"
+        :create-label="managedOrgs.length > 0 ? 'Event anlegen' : ''"
+        @create="formModal?.open()"
+      />
 
-      <div v-if="orgEventsStore.loading && !orgEventsStore.events.length" class="section_infobox">
-        <p>Lade Events…</p>
-      </div>
+      <AppState v-if="orgEventsStore.loading && !orgEventsStore.events.length" kind="loading">Lade Events…</AppState>
 
-      <div v-else-if="orgEventsStore.error" class="section_infobox error">
-        <p>Fehler beim Laden: {{ orgEventsStore.error }}</p>
-        <AppButton variant="primary" @click="orgEventsStore.fetchEvents()">Erneut versuchen</AppButton>
-      </div>
+      <AppState v-else-if="orgEventsStore.error" kind="error" @retry="orgEventsStore.fetchEvents()">Fehler beim Laden: {{ orgEventsStore.error }}</AppState>
 
       <template v-else>
         <section v-for="group in groups" :key="group.key" class="events-group">
@@ -31,10 +27,10 @@
           </ul>
         </section>
 
-        <div v-if="groups.length === 0" class="section_infobox">
+        <AppState v-if="groups.length === 0">
           <p v-if="search.trim()">Keine Events gefunden.</p>
           <p v-else>Es gibt noch keine Events. Ein Event bündelt mehrere Termine, z.B. Aufbau, Shows und Abbau.</p>
-        </div>
+        </AppState>
       </template>
 
     </div>
@@ -58,6 +54,7 @@ import AppButton from '@components/ui/AppButton.vue'
 import AppSearchBar from '@components/ui/AppSearchBar.vue'
 import OrgEventCard from '@components/events/OrgEventCard.vue'
 import OrgEventFormModal from '@components/events/OrgEventFormModal.vue'
+import AppState from '@components/ui/AppState.vue'
 
 usePageHeaderStore().setHeader('Events', 'Alle Events deiner Organisationen mit ihren Terminen.')
 

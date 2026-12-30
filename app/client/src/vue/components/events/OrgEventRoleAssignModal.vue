@@ -13,7 +13,7 @@
             <span v-if="warnings[a.ID]" class="org-event-role-assign-modal_item-warn">⚠ {{ warnings[a.ID] }}</span>
           </span>
           <AppIconButton variant="danger" aria-label="Zuteilung entfernen" title="Entfernen" :disabled="busy" @click="remove(a)">
-            <span class="icon-mask" :style="trashIconStyle" aria-hidden="true" />
+            <Trash2Icon aria-hidden="true" />
           </AppIconButton>
         </li>
       </ul>
@@ -49,7 +49,7 @@
     </template>
 
     <template #actions>
-      <AppButton variant="secondary" :disabled="busy" @click="close">Schließen</AppButton>
+      <AppButton variant="secondary" :disabled="busy" @click="close">Fertig</AppButton>
       <AppButton type="submit" form="org-event-role-assign-form" variant="primary" :disabled="busy || !canSubmit">
         {{ busy ? 'Speichern…' : 'Zuteilen' }}
       </AppButton>
@@ -58,6 +58,7 @@
 </template>
 
 <script setup>
+import { Trash2Icon } from '@lucide/vue'
 import { ref, reactive, computed } from 'vue'
 import { useSkriptStore } from '@stores/skript'
 import AppModal from '@components/ui/AppModal.vue'
@@ -66,12 +67,9 @@ import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppToggle from '@components/ui/AppToggle.vue'
 import ScriptMemberPickerDropdown from '@components/skript/ScriptMemberPickerDropdown.vue'
-import {
-  formatCastingDay, formatCastingSpan, castingOverlaps, castingAvailability, castingWarnings,
-} from '@utils/roleCasting'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
+import { formatCastingSpan, castingOverlaps, castingAvailability, castingWarnings } from '@utils/roleCasting'
+import { formatDate } from '@utils/format'
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const props = defineProps({
   eventId: { type: Number, required: true },
@@ -97,7 +95,7 @@ const error = ref(null)
 const emptyDraft = () => ({ MemberID: null, AllDay: true, TimeStart: '', TimeEnd: '' })
 const draft = reactive(emptyDraft())
 
-const title = computed(() => (role.value && day.value ? `${role.value.Title} · ${formatCastingDay(day.value.Date)}` : 'Rolle zuteilen'))
+const title = computed(() => (role.value && day.value ? `${role.value.Title} · ${formatDate(day.value.Date, 'weekdayShort')}` : 'Rolle zuteilen'))
 
 const dayAssignments = computed(() => props.assignments.filter(a => a.Date === day.value?.Date))
 const cellAssignments = computed(() =>

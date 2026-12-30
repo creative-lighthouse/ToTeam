@@ -2,7 +2,6 @@
 
 // "Appbar anpassen": oben eine Vorschau der Leiste, darunter die übrigen Totems
 .app-bar-customize-modal {
-    max-width: 560px;
     text-align: left;
 
     .app-bar-customize-modal_hint {
@@ -212,10 +211,6 @@
         margin: auto;
         font-size: 13px;
         color: var(--ColorGray);
-    }
-
-    .app-bar-customize-modal_spacer {
-        flex: 1;
     }
 
     // Reicht der Platz nicht, rutschen die Knöpfe in eine zweite Zeile

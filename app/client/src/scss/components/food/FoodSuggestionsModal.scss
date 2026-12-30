@@ -58,8 +58,8 @@
         font-size: 12px;
         font-weight: 700;
 
-        &--new      { background-color: var(--ColorStatusWarningAccent); color: #b07800; }
-        &--accepted { background-color: var(--ColorStatusGoodAccent); color: #2e7d32; }
+        &--new      { background-color: var(--ColorStatusWarningAccent); color: var(--ColorStatusWarningText); }
+        &--accepted { background-color: var(--ColorStatusGoodAccent); color: var(--ColorStatusGoodText); }
         &--rejected { background-color: var(--ColorStatusBadAccent); color: var(--ColorStatusBad); }
     }
 }

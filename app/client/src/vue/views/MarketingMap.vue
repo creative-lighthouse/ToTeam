@@ -4,7 +4,7 @@
 
       <div class="marketing-map-toolbar">
         <AppIconButton variant="ghost" aria-label="Zurück zur Übersicht" title="Zurück" @click="router.push({ name: 'Marketing' })">
-          <span class="icon-mask" :style="backIconStyle" />
+          <ChevronLeftIcon class="icon-mask" aria-hidden="true" />
         </AppIconButton>
 
         <div class="marketing-map-toolbar_filters">
@@ -25,18 +25,11 @@
         </div>
       </div>
 
-      <div v-if="!loaded" class="section_infobox">
-        <p>Lade Einträge…</p>
-      </div>
+      <AppState v-if="!loaded" kind="loading">Lade Einträge…</AppState>
 
-      <div v-else-if="store.error" class="section_infobox error">
-        <p>Fehler: {{ store.error }}</p>
-        <AppButton variant="primary" @click="store.fetchDistributions(true)">Erneut versuchen</AppButton>
-      </div>
+      <AppState v-else-if="store.error" kind="error" @retry="store.fetchDistributions(true)">Fehler beim Laden: {{ store.error }}</AppState>
 
-      <div v-else-if="!store.mapConfig" class="section_infobox">
-        <p>Es sind noch keine Kartendaten vorhanden.</p>
-      </div>
+      <AppState v-else-if="!store.mapConfig">Es sind noch keine Kartendaten vorhanden.</AppState>
 
       <template v-else>
         <MarketingMap :entries="entriesWithPosition" :config="store.mapConfig" />
@@ -65,6 +58,7 @@
 </template>
 
 <script setup>
+import { ChevronLeftIcon } from '@lucide/vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMarketingStore } from '@stores/marketing'
@@ -73,9 +67,8 @@ import { pastelColorForId, pastelTextColorForId } from '@utils/colors'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import MarketingMap from '@components/marketing/MarketingMap.vue'
-import actionBack from '../../../icons/actions/action_back.svg'
+import AppState from '@components/ui/AppState.vue'
 
-const backIconStyle = { maskImage: `url("${actionBack}")`, WebkitMaskImage: `url("${actionBack}")` }
 
 const router = useRouter()
 const store = useMarketingStore()

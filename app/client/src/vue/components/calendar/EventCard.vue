@@ -21,7 +21,7 @@
         <span class="event-card_title-row">
           <span class="event-card_title">{{ event.Title }}</span>
           <span v-if="event.IsPoll" class="event-card_status event-card_status--poll" title="Terminfindung">
-            <span class="event-card_status-icon" :style="scheduleIconStyle" aria-hidden="true"></span>
+            <CalendarClockIcon class="event-card_status-icon" aria-hidden="true" />
           </span>
           <span v-else-if="event.Status=='Suggested'" class="event-card_status">(Vorschlag)</span>
           <span v-else-if="event.Status=='Cancelled'" class="event-card_status">(Abgesagt)</span>
@@ -64,7 +64,7 @@
           />
           <h4 class="event-card_title">{{ event.Title }}</h4>
           <p v-if="event.IsPoll" class="event-card_status event-card_status--poll" title="Terminfindung">
-            <span class="event-card_status-icon" :style="scheduleIconStyle" aria-hidden="true"></span>
+            <CalendarClockIcon class="event-card_status-icon" aria-hidden="true" />
           </p>
           <p v-else-if="event.Status=='Suggested'" class="event-card_status">(Vorschlag)</p>
           <p v-else-if="event.Status=='Cancelled'" class="event-card_status">(Abgesagt)</p>
@@ -107,12 +107,8 @@ import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
 import { isMultiDay, formatEventRange } from '@utils/eventDates'
 import { orgAccentColor } from '@utils/orgColor'
-import ScheduleIcon from '../../../../icons/actions/action_schedule.svg'
-
-const scheduleIconStyle = {
-  maskImage: `url("${ScheduleIcon}")`,
-  WebkitMaskImage: `url("${ScheduleIcon}")`,
-}
+import { CalendarClockIcon } from '@lucide/vue'
+import { formatTime } from '@utils/format'
 
 const props = defineProps({
   event: {
@@ -196,11 +192,6 @@ const participationLabel = computed(() => ({
   decline: 'Abgesagt',
   none: 'Noch keine Antwort',
 }[participationType.value] ?? 'Noch keine Antwort'))
-
-function formatTime(time) {
-  if (!time) return ''
-  return time.substring(0, 5)
-}
 
 // Das Karten-Element geht mit, damit z.B. der Kalender die Karte ins Modal morphen kann
 function openEventDetails(domEvent) {

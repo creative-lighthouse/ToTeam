@@ -45,7 +45,7 @@
         :disabled="saving"
         @click="remove"
       >
-        <span class="icon-mask" :style="trashIconStyle" />
+        <Trash2Icon aria-hidden="true" />
       </AppIconButton>
       <AppButton variant="secondary" :disabled="saving" @click="close">Abbrechen</AppButton>
       <AppButton type="submit" form="meal-form" variant="primary" :disabled="saving || !form.title.trim() || !form.time">
@@ -56,6 +56,7 @@
 </template>
 
 <script setup>
+import { Trash2Icon } from '@lucide/vue'
 import { ref, computed } from 'vue'
 import { useEventsStore } from '@stores/events'
 import AppButton from '@components/ui/AppButton.vue'
@@ -63,9 +64,8 @@ import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import AppTextField from '@components/ui/AppTextField.vue'
 import AppToggle from '@components/ui/AppToggle.vue'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
+import { confirmDialog } from '@utils/confirm'
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const props = defineProps({
   // Termin, zu dem neue Mahlzeiten angelegt werden (nur fürs Anlegen nötig)
@@ -136,7 +136,7 @@ async function submit() {
 
 async function remove() {
   if (!isEdit.value || saving.value) return
-  if (!confirm('Diese Mahlzeit wirklich löschen?')) return
+  if (!await confirmDialog({ title: 'Diese Mahlzeit wirklich löschen?', confirmLabel: 'Löschen', danger: true })) return
   saving.value = true
   error.value = null
   try {

@@ -21,20 +21,21 @@
       :class="{ 'inventory-storage-unassigned_box--over': dropActive && overUnassigned }"
       data-drop-zone="unassigned"
     >
-      <button type="button" class="inventory-storage-unassigned_header" :aria-expanded="isOpen(group)" @click="toggle(group.Key)">
-        <span class="inventory-storage-node_chevron" :class="{ 'inventory-storage-unassigned_chevron--open': isOpen(group) }" aria-hidden="true" />
-        <img v-if="group.Image" :src="group.Image" :alt="group.Title" class="inventory-storage-unassigned_image">
-        <span class="inventory-storage-unassigned_name">{{ group.Title }}</span>
-        <span class="inventory-storage-node_count">{{ group.Items.length + group.Rooms.length }}</span>
-      </button>
-      <div v-if="isOpen(group)" class="inventory-storage-unassigned_body">
-        <InventoryStorageContents
-          :items="group.Items"
-          :rooms="group.Rooms"
-          @open-item="i => emit('open-item', i)"
-          @open-room="r => emit('open-room', r)"
-        />
-      </div>
+      <AppDisclosure :open="isOpen(group)" @update:open="toggle(group.Key)">
+        <template #title>
+          <img v-if="group.Image" :src="group.Image" :alt="group.Title" class="inventory-storage-unassigned_image">
+          <span class="inventory-storage-unassigned_name">{{ group.Title }}</span>
+          <span class="inventory-storage-node_count">{{ group.Items.length + group.Rooms.length }}</span>
+        </template>
+        <div class="inventory-storage-unassigned_body">
+          <InventoryStorageContents
+            :items="group.Items"
+            :rooms="group.Rooms"
+            @open-item="i => emit('open-item', i)"
+            @open-room="r => emit('open-room', r)"
+          />
+        </div>
+      </AppDisclosure>
     </div>
   </section>
 </template>
@@ -43,6 +44,7 @@
 import { ref, computed, inject } from 'vue'
 import { useStorageStore } from '@stores/storage'
 import InventoryStorageContents from '@components/inventory/InventoryStorageContents.vue'
+import AppDisclosure from '@components/ui/AppDisclosure.vue'
 
 const emit = defineEmits(['open-item', 'open-room'])
 

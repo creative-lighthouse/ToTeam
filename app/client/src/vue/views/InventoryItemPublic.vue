@@ -2,13 +2,9 @@
   <div class="section section--InventoryItemPublicPage">
     <div class="section_content">
 
-      <div v-if="loading" class="section_infobox">
-        <p>Lade Objekt…</p>
-      </div>
+      <AppState v-if="loading" kind="loading">Lade Objekt…</AppState>
 
-      <div v-else-if="error" class="section_infobox error">
-        <p>{{ error }}</p>
-      </div>
+      <AppState v-else-if="error" kind="error">{{ error }}</AppState>
 
       <article v-else-if="item" class="inventory-public">
         <ul v-if="item.Images?.length" class="inventory-public_images">
@@ -80,12 +76,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@stores/auth'
 import { useInventoryStore } from '@stores/inventory'
 import { usePageHeaderStore } from '@stores/pageHeader'
-import { formatFieldValue, formatFileSize } from '@utils/inventory'
+import { formatFieldValue } from '@utils/inventory'
 import AppButton from '@components/ui/AppButton.vue'
 import AppLightbox from '@components/ui/AppLightbox.vue'
 import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
 import InventoryItemFormModal from '@components/inventory/InventoryItemFormModal.vue'
 import InventoryRentalRequestModal from '@components/inventory/InventoryRentalRequestModal.vue'
+import { formatFileSize, formatNumber } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -113,7 +111,7 @@ const ownerLabel = computed(() => {
 const facts = computed(() => {
   if (!item.value) return []
   const mileage = isMember.value && item.value.Kind === 'vehicle' && item.value.Mileage
-    ? [{ label: 'Kilometerstand', value: `${new Intl.NumberFormat('de-DE').format(item.value.Mileage)} km` }]
+    ? [{ label: 'Kilometerstand', value: `${formatNumber(item.value.Mileage)} km` }]
     : []
   return [...mileage, ...(item.value.Fields || [])
     .map(field => ({

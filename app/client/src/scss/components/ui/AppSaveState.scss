@@ -1,0 +1,40 @@
+@use "../../base/variables" as *;
+
+// Status des direkten Speicherns links in der Aktionsleiste eines Modals
+.app-save-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: auto;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--ColorGray);
+
+    svg {
+        flex: none;
+    }
+
+    &--saved {
+        color: var(--ColorStatusGoodText);
+    }
+
+    &--error {
+        color: var(--ColorStatusBadText);
+    }
+
+    .app-save-state_spinner {
+        animation: app-save-state-spin 0.9s linear infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .app-save-state_spinner {
+            animation: none;
+        }
+    }
+}
+
+@keyframes app-save-state-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}

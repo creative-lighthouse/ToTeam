@@ -1,5 +1,5 @@
 <template>
-  <details class="script-role-dropdown" :open="open" @toggle="open = $event.target.open">
+  <details ref="root" class="script-role-dropdown" :open="open" @toggle="open = $event.target.open" @keydown.esc="open = false">
     <summary class="script-role-dropdown_summary" :title="summaryTitle">{{ summaryText }}</summary>
     <div class="script-role-dropdown_menu">
       <label class="script-role-dropdown_option script-role-dropdown_option--direction">
@@ -32,7 +32,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 
 const props = defineProps({
   roles: { type: Array, default: () => [] },
@@ -42,6 +42,16 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'update:direction'])
 
 const open = ref(false)
+// Klick daneben schließt wie bei den anderen Aufklappmenüs
+const root = ref(null)
+function onOutside(event) {
+  if (!root.value?.contains(event.target)) open.value = false
+}
+watch(open, value => {
+  if (value) document.addEventListener('pointerdown', onOutside)
+  else document.removeEventListener('pointerdown', onOutside)
+})
+onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
 
 const selectedTitles = computed(() =>
   props.roles.filter(r => props.modelValue.includes(r.ID)).map(r => r.Title)

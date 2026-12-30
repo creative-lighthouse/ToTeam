@@ -50,7 +50,7 @@
               :title="geoLoading ? 'Ermittle Standort…' : 'Position erfassen'"
               @click="useCurrentLocation"
             >
-              <span class="icon-mask" :style="addLocationIconStyle" />
+              <MapPinPlusIcon class="icon-mask" aria-hidden="true" />
             </AppIconButton>
           </div>
           <p v-if="form.Latitude && form.Longitude" class="marketing-entry-modal_geo-value">
@@ -130,6 +130,7 @@
 </template>
 
 <script setup>
+import { MapPinPlusIcon } from '@lucide/vue'
 import { ref, reactive, computed, watch } from 'vue'
 import { useMarketingStore } from '@stores/marketing'
 import { useOrganizationsStore } from '@stores/organizations'
@@ -138,9 +139,7 @@ import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import OrganizationPicker from '@components/ui/OrganizationPicker.vue'
 import DateTimeRangeField from '@components/ui/DateTimeRangeField.vue'
-import actionAddLocation from '../../../../icons/actions/action_addlocation.svg'
 
-const addLocationIconStyle = { maskImage: `url("${actionAddLocation}")`, WebkitMaskImage: `url("${actionAddLocation}")` }
 
 const emit = defineEmits(['saved', 'manage-sizes'])
 const store = useMarketingStore()

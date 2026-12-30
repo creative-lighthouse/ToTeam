@@ -20,6 +20,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { formatCurrency } from '@utils/format'
 
 const props = defineProps({
   debt: { type: Object, required: true },
@@ -30,7 +31,4 @@ const total = computed(() => Math.max(props.debt.Paid + props.debt.Open, 0.01))
 const paidPercent = computed(() => (props.debt.Paid / total.value) * 100)
 const openPercent = computed(() => (props.debt.Open / total.value) * 100)
 
-function formatCurrency(value) {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value || 0)
-}
 </script>

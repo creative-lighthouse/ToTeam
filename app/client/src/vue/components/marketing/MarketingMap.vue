@@ -9,6 +9,7 @@
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { loadMapLibre, createMap } from '@utils/map'
 import { pastelColorForId, pastelTextColorForId } from '@utils/colors'
+import { formatDate } from '@utils/format'
 
 /**
  * Alle Plakat-Einträge mit Koordinaten als Punkte, gefärbt nach Plakat-Größe
@@ -57,11 +58,6 @@ function fitToEntries(data, animate) {
       ]
     : props.config.BBox
   map.fitBounds([[minLon, minLat], [maxLon, maxLat]], { padding: 50, maxZoom: 15, animate })
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return ''
-  return new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(dateStr))
 }
 
 // Per DOM statt HTML-String, weil Ort und Notiz frei eingegebener Text sind

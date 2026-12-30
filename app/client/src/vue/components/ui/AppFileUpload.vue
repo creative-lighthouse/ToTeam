@@ -33,7 +33,7 @@
         <img v-if="previewUrls.get(file)" :src="previewUrls.get(file)" alt="Vorschau" class="app-file-upload_preview" />
         <div class="app-file-upload_file">
           <span class="app-file-upload_name">{{ file.name }}</span>
-          <span class="app-file-upload_size">{{ formatSize(file.size) }}</span>
+          <span class="app-file-upload_size">{{ formatFileSize(file.size) }}</span>
         </div>
         <AppIconButton variant="ghost" aria-label="Datei entfernen" title="Datei entfernen" @click="remove(index)">✕</AppIconButton>
       </li>
@@ -62,6 +62,7 @@
 <script setup>
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
+import { formatFileSize } from '@utils/format'
 
 const props = defineProps({
   // Einzelmodus: File | null — mit `multiple`: File[]
@@ -145,7 +146,7 @@ function isAccepted(file) {
 
 function validate(file) {
   if (!isAccepted(file)) return `„${file.name}“: Dieser Dateityp ist hier nicht erlaubt.`
-  if (props.maxSize && file.size > props.maxSize) return `„${file.name}“ ist zu groß (max. ${formatSize(props.maxSize)}).`
+  if (props.maxSize && file.size > props.maxSize) return `„${file.name}“ ist zu groß (max. ${formatFileSize(props.maxSize)}).`
   return null
 }
 
@@ -201,8 +202,4 @@ function fileKey(file, index) {
   return `${index}-${file.name}-${file.size}-${file.lastModified}`
 }
 
-function formatSize(bytes) {
-  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`
-}
 </script>

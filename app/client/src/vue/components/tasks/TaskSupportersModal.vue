@@ -1,23 +1,17 @@
 <template>
-  <AppModal ref="modal" class="task-supporters-modal" title="Unterstützer verwalten" @close="close">
-    <form id="task-supporters-form" @submit.prevent="submit">
+  <AppModal ref="modal" class="task-supporters-modal" title="Unterstützer verwalten" @close="saver.flush()">
+    <div>
 
-      <div v-if="loadingMembers" class="task-supporters-modal_loading">Lade Mitglieder…</div>
+      <AppState v-if="loadingMembers" kind="loading">Lade Mitglieder…</AppState>
 
-      <div v-else-if="memberOptions.length === 0" class="task-supporters-modal_loading">
-        Keine weiteren Mitglieder in dieser Organisation.
-      </div>
+      <AppState v-else-if="memberOptions.length === 0">Keine weiteren Mitglieder in dieser Organisation.</AppState>
 
-      <MemberPicker v-else v-model="selected" :members="memberOptions" multiple show-select-all />
-
-      <div v-if="error" class="app-modal_error">{{ error }}</div>
-    </form>
+      <MemberPicker v-else v-model="selected" :members="memberOptions" multiple show-select-all @update:model-value="saver.schedule()" />
+    </div>
 
     <template #actions>
-      <AppButton variant="secondary" :disabled="saving" @click="close">Abbrechen</AppButton>
-      <AppButton type="submit" form="task-supporters-form" variant="primary" :disabled="saving || loadingMembers">
-        {{ saving ? 'Speichern…' : 'Speichern' }}
-      </AppButton>
+      <AppSaveState :state="saver.state.value" :error="saver.error.value" />
+      <AppButton variant="primary" @click="done">Fertig</AppButton>
     </template>
   </AppModal>
 </template>
@@ -28,6 +22,9 @@ import { useTasksStore } from '@stores/tasks'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import MemberPicker from '@components/ui/MemberPicker.vue'
+import AppState from '@components/ui/AppState.vue'
+import AppSaveState from '@components/ui/AppSaveState.vue'
+import { useDirectSave } from '@utils/useDirectSave'
 
 const props = defineProps({
   taskId: { type: Number, required: true },
@@ -39,14 +36,12 @@ const emit = defineEmits(['saved'])
 const store = useTasksStore()
 
 const modal = ref(null)
-const saving = ref(false)
 const loadingMembers = ref(false)
-const error = ref(null)
 const memberOptions = ref([])
 const selected = ref([])
 
 async function open() {
-  error.value = null
+  saver.reset()
   selected.value = [...props.currentSupporterIds]
   loadingMembers.value = true
   try {
@@ -62,24 +57,15 @@ function close() {
   modal.value?.close()
 }
 
-async function submit() {
-  saving.value = true
-  error.value = null
+// Jede Änderung wird direkt gespeichert
+const saver = useDirectSave(async () => {
+  const response = await store.updateTask(props.taskId, { SupporterIDs: selected.value.map(id => parseInt(id)) }, { silent: true })
+  if (!response.success) throw new Error(response.error || 'Fehler beim Speichern der Unterstützer.')
+  emit('saved', response.data.task)
+})
 
-  try {
-    const response = await store.updateTask(props.taskId, { SupporterIDs: selected.value.map(id => parseInt(id)) })
-
-    if (response.success) {
-      emit('saved', response.data.task)
-      close()
-    } else {
-      error.value = response.error || 'Fehler beim Speichern der Unterstützer.'
-    }
-  } catch (err) {
-    error.value = err.message || 'Unbekannter Fehler.'
-  } finally {
-    saving.value = false
-  }
+async function done() {
+  if (await saver.flush()) close()
 }
 
 defineExpose({ open, close })

@@ -17,19 +17,6 @@ export const PRICE_CLASS_COLORS = [
   { key: 'black', label: 'Schwarz' },
 ]
 
-const priceFormat = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
-
-/** 25 → "25,00 €" */
-export function formatPrice(value) {
-  return priceFormat.format(Number(value) || 0)
-}
-
-/** "Parkett · 25,00 €", ohne Klasse "Weitere Plätze" */
-export function priceGroupTitle(group) {
-  const title = group.Title ?? 'Weitere Plätze'
-  return group.Price !== null && group.Price !== undefined ? `${title} · ${formatPrice(group.Price)}` : title
-}
-
 /**
  * Sitz-id → Farbschlüssel, für SeatingViewer `seat-classes`. Gibt es Preisklassen,
  * bekommen Plätze ohne Klasse `none` (grauer Rand), damit sie auffallen.

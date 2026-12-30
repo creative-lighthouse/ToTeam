@@ -1,3 +1,5 @@
+import { formatTime } from '@utils/format'
+
 /**
  * Datums-Helfer für Kalender-Termine (DateStart/DateEnd als "YYYY-MM-DD").
  * Termine ohne DateEnd gelten als eintägig.
@@ -13,10 +15,6 @@ function parseDate(dateStr) {
 
 function toKey(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-function formatTime(time) {
-  return time ? time.substring(0, 5) : ''
 }
 
 export function isMultiDay(event) {

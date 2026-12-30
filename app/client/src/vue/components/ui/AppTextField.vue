@@ -5,26 +5,14 @@
   Kind eines .modalform verwenden:
 
     <AppTextField v-model="form.title" label="Titel *" :maxlength="40" placeholder="z.B. Mittagessen" required />
-    <AppTextField v-model="form.notes" label="Notiz" multiline :rows="3" :maxlength="500" />
 
   Weitere Attribute (placeholder, required, autocomplete, …) landen auf dem
-  <input>/<textarea>. Breite im Grid per `field-class`, z. B. "field field--3".
+  <input>. Breite im Grid per `field-class`, z. B. "field field--3".
 -->
 <template>
   <div :class="fieldClass">
     <label v-if="label" :for="inputId">{{ label }}</label>
-    <textarea
-      v-if="multiline"
-      :id="inputId"
-      v-bind="$attrs"
-      :value="modelValue"
-      :rows="rows"
-      :maxlength="maxlength || undefined"
-      :aria-describedby="maxlength ? countId : undefined"
-      @input="$emit('update:modelValue', $event.target.value)"
-    ></textarea>
     <input
-      v-else
       :id="inputId"
       v-bind="$attrs"
       :type="type"
@@ -55,8 +43,6 @@ const props = defineProps({
   label: { type: String, default: '' },
   type: { type: String, default: 'text' },
   maxlength: { type: Number, default: null },
-  multiline: { type: Boolean, default: false },
-  rows: { type: Number, default: 3 },
   fieldClass: { type: String, default: 'field' },
 })
 

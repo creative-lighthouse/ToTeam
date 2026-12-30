@@ -51,7 +51,7 @@
     .inventory-damage-list_resolved {
         font-size: 12px;
         font-weight: 700;
-        color: #2e7d32;
+        color: var(--ColorStatusGoodText);
     }
 
     .inventory-damage-list_description {
@@ -95,7 +95,6 @@
 }
 
 .inventory-damage-resolve-modal {
-    max-width: 440px;
     text-align: left;
 
     .inventory-damage-resolve-modal_target {
@@ -106,6 +105,5 @@
 }
 
 .inventory-damage-report-modal {
-    max-width: 520px;
     text-align: left;
 }

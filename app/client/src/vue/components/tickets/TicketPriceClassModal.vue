@@ -38,7 +38,7 @@
     <template #actions>
       <AppButton variant="secondary" :disabled="saving" @click="close">Abbrechen</AppButton>
       <AppButton type="submit" form="ticket-price-class-form" variant="primary" :disabled="saving || !form.title">
-        {{ saving ? 'Speichert…' : 'Speichern' }}
+        {{ saving ? 'Speichern…' : 'Speichern' }}
       </AppButton>
     </template>
   </AppModal>
@@ -50,6 +50,7 @@ import { useTicketsStore } from '@stores/tickets'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import { PRICE_CLASS_COLORS } from '@utils/priceClasses'
+import { confirmDialog } from '@utils/confirm'
 
 const props = defineProps({
   eventId: { type: Number, required: true },
@@ -100,7 +101,7 @@ async function submit() {
 }
 
 async function remove() {
-  if (!confirm(`Preisklasse „${priceClass.value.Title}“ löschen? Die Plätze verlieren ihre Klasse, schon gebuchte Tickets bleiben, wie sie sind.`)) return
+  if (!await confirmDialog({ title: `Preisklasse „${priceClass.value.Title}“ löschen?`, text: `Die Plätze verlieren ihre Klasse, schon gebuchte Tickets bleiben, wie sie sind.`, confirmLabel: 'Löschen', danger: true })) return
   try {
     const result = await store.deletePriceClass(priceClass.value.ID)
     emit('deleted', { ...result, id: priceClass.value.ID })

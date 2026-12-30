@@ -25,12 +25,12 @@
     </div>
 
     <div v-else class="script-roles-view_list">
-      <details v-for="role in roles" :key="role.ID" class="script-roles-view_role">
-        <summary class="script-roles-view_role-summary">
-          <span class="script-roles-view_role-title">{{ role.Title }}</span>
+      <AppDisclosure v-for="role in roles" :key="role.ID" class="script-roles-view_role">
+        <template #title><span class="script-roles-view_role-title">{{ role.Title }}</span></template>
+        <template #summary>
           <span v-if="role.Description" class="script-roles-view_role-description">{{ role.Description }}</span>
           <span class="script-roles-view_role-count">{{ castLabel(role) }}</span>
-        </summary>
+        </template>
 
         <!-- Anzeigemodus: schneller Überblick, Bearbeitung erfolgt über den Edit-Button im Modal -->
         <div class="script-roles-view_role-body">
@@ -41,7 +41,7 @@
               title="Bearbeiten"
               @click="editModal?.open(role)"
             >
-              <span class="icon-mask" :style="editIconStyle" />
+              <PencilIcon aria-hidden="true" />
             </AppIconButton>
             <AppIconButton
               variant="danger"
@@ -49,7 +49,7 @@
               title="Rolle löschen"
               @click="removeRole(role)"
             >
-              <span class="icon-mask" :style="trashIconStyle" />
+              <Trash2Icon aria-hidden="true" />
             </AppIconButton>
           </div>
 
@@ -59,7 +59,7 @@
 
           <ScriptRoleEventCasting :role="role" />
         </div>
-      </details>
+      </AppDisclosure>
     </div>
 
     <ScriptRoleEditModal ref="editModal" />
@@ -67,18 +67,17 @@
 </template>
 
 <script setup>
+import { PencilIcon, Trash2Icon } from '@lucide/vue'
 import { ref, computed } from 'vue'
 import { useSkriptStore } from '@stores/skript'
 import AppButton from '@components/ui/AppButton.vue'
+import AppDisclosure from '@components/ui/AppDisclosure.vue'
 import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import ScriptRoleEditModal from '@components/skript/ScriptRoleEditModal.vue'
 import ScriptRoleEventCasting from '@components/skript/ScriptRoleEventCasting.vue'
-import actionEdit from '../../../../icons/actions/action_edit.svg'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
+import { confirmDialog } from '@utils/confirm'
 
-const editIconStyle = { maskImage: `url("${actionEdit}")`, WebkitMaskImage: `url("${actionEdit}")` }
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const props = defineProps({
   // Skript-Seite (Text-Totem); Rollen unter TypeData.Roles
@@ -123,7 +122,7 @@ async function addRole() {
 }
 
 async function removeRole(role) {
-  if (!confirm(`Rolle "${role.Title}" wirklich löschen?`)) return
+  if (!await confirmDialog({ title: `Rolle „${role.Title}“ wirklich löschen?`, confirmLabel: 'Löschen', danger: true })) return
   const response = await store.deleteRole(role.ID)
   if (!response.success) {
     error.value = response.error || 'Fehler beim Löschen der Rolle.'

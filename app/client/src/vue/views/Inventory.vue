@@ -18,7 +18,7 @@
             :tabindex="tab === t.id ? 0 : -1"
             @click="setTab(t.id)"
           >
-            <span class="icon-mask" :style="t.iconStyle" aria-hidden="true" />
+            <component :is="t.icon" class="icon-mask" aria-hidden="true" />
             <span>{{ t.label }}</span>
           </button>
         </div>
@@ -47,7 +47,9 @@
         <AppSearchBar
           :model-value="store.filterSearch"
 :placeholder="kind === 'vehicle' ? 'Name, Kennzeichen/Nummer oder Besitzer suchen…' : 'Name, Inventarnummer oder Besitzer suchen…'"
+          :create-label="store.canCreatePrivate ? (kind === 'vehicle' ? 'Fahrzeug anlegen' : 'Objekt anlegen') : ''"
           @update:model-value="store.setSearchFilter"
+          @create="itemFormModal?.open({ kind })"
         >
           <template #actions>
             <AppIconButton
@@ -57,12 +59,11 @@
               title="Arten verwalten"
               @click="typeManagerModal?.open(kind)"
             >
-              <span class="icon-mask" :style="typesIconStyle" />
+              <TagsIcon class="icon-mask" aria-hidden="true" />
             </AppIconButton>
             <AppIconButton v-if="nfcSupported" variant="neutral" aria-label="NFC-Tag scannen" title="NFC-Tag scannen" @click="scanModal?.open()">
-              <span class="icon-mask" :style="nfcIconStyle" />
+              <NfcIcon class="icon-mask" aria-hidden="true" />
             </AppIconButton>
-            <AppButton v-if="store.canCreatePrivate" variant="primary" @click="itemFormModal?.open({ kind })">+ Neu</AppButton>
           </template>
           <template #filters>
             <select aria-label="Nach Besitzer filtern" :value="store.filterOrganization ?? ''" @change="onOwnerFilterChange($event.target.value)">
@@ -97,23 +98,16 @@
           </template>
         </AppSearchBar>
 
-        <div v-if="store.loading" class="section_infobox">
-          <p>Lade Inventar…</p>
-        </div>
+        <AppState v-if="store.loading" kind="loading">Lade Inventar…</AppState>
 
-        <div v-else-if="store.error" class="section_infobox error">
-          <p>Fehler: {{ store.error }}</p>
-          <AppButton variant="primary" @click="store.fetchItems(true)">Erneut versuchen</AppButton>
-        </div>
+        <AppState v-else-if="store.error" kind="error" @retry="store.fetchItems(true)">Fehler beim Laden: {{ store.error }}</AppState>
 
-        <div v-else-if="!store.organizations.length" class="section_infobox">
-          <p>In deinen Organisationen ist das Inventar nicht aktiviert.</p>
-        </div>
+        <AppState v-else-if="!store.organizations.length">In deinen Organisationen ist das Inventar nicht aktiviert.</AppState>
 
-        <div v-else-if="store.filteredItems.length === 0" class="section_infobox">
+        <AppState v-else-if="store.filteredItems.length === 0">
           <p v-if="kind === 'vehicle'">{{ store.vehicleCount ? 'Keine passenden Fahrzeuge gefunden.' : 'Noch keine Fahrzeuge im Inventar.' }}</p>
           <p v-else>{{ store.items.length ? 'Keine passenden Objekte gefunden.' : 'Noch keine Objekte im Inventar.' }}</p>
-        </div>
+        </AppState>
 
         <!-- Liste oder Karten: gleiches Markup, die Kartenansicht ordnet per CSS um -->
         <ul v-else class="inventory-list" :class="{ 'inventory-list--cards': viewMode === 'cards' }">
@@ -152,7 +146,7 @@
                   role="img"
                   :aria-label="badge.label"
                 >
-                  <span class="icon-mask" :style="stateIconStyle(badge.status)" />
+                  <component :is="stateIcon(badge.status)" class="icon-mask" aria-hidden="true" />
                   <span v-if="group.items.length > 1" class="inventory-state-icon_count">{{ badge.count }}</span>
                 </span>
               </span>
@@ -182,11 +176,12 @@
     />
     <InventoryRentalRequestModal ref="rentalModal" @saved="onRentalSaved" />
     <InventoryTypeManagerModal ref="typeManagerModal" />
-    <ScanNFCModal ref="scanModal" @scanned="onNfcScanned" />
+    <NfcScanModal ref="scanModal" @scanned="onNfcScanned" />
   </div>
 </template>
 
 <script setup>
+import { NfcIcon, TagsIcon, PackageIcon, CarIcon, DoorOpenIcon, WarehouseIcon, OctagonXIcon, WrenchIcon, ArrowRightIcon } from '@lucide/vue'
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePageHeaderStore } from '@stores/pageHeader'
@@ -202,33 +197,25 @@ import InventoryTypeManagerModal from '@components/inventory/InventoryTypeManage
 import InventoryRoomsTab from '@components/inventory/InventoryRoomsTab.vue'
 import InventoryGroupModal from '@components/inventory/InventoryGroupModal.vue'
 import { formatFieldValue, groupStatusBadges, numberRangeLabel } from '@utils/inventory'
-import actionPages from '../../../icons/actions/action_pages.svg'
-import actionInventory from '../../../icons/actions/action_inventory.svg'
-import actionCar from '../../../icons/actions/action_car.svg'
-import actionRoom from '../../../icons/actions/action_room.svg'
-import actionStorage from '../../../icons/actions/action_storage.svg'
 import InventoryStorageTab from '@components/inventory/InventoryStorageTab.vue'
 import { useStorageStore } from '@stores/storage'
-import actionNfc from '../../../icons/actions/action_nfc.svg'
 import { isNfcSupported, parseShareLink } from '@utils/nfc'
-import ScanNFCModal from '@components/ui/ScanNFCModal.vue'
+import NfcScanModal from '@components/ui/NfcScanModal.vue'
 import { useRoomsStore } from '@stores/rooms'
 import { getCookie, setCookie } from '@utils/cookies'
-import stateBroken from '../../../icons/states/state_broken.svg'
-import stateRepair from '../../../icons/states/state_repair.svg'
 // Noch kein eigenes Status-Icon für "ausgeliehen" — bei Bedarf hier austauschen
-import stateRentedOut from '../../../icons/actions/action_forward.svg'
+import { formatNumber } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
 usePageHeaderStore().setHeader('Inventar', 'Objekte und Räume deiner Organisationen – ausleihen und reservieren.')
 
-const maskStyle = icon => ({ maskImage: `url("${icon}")`, WebkitMaskImage: `url("${icon}")` })
 
 const TABS = [
-  { id: 'items', label: 'Objekte', iconStyle: maskStyle(actionInventory) },
-  { id: 'vehicles', label: 'Fahrzeuge', iconStyle: maskStyle(actionCar) },
-  { id: 'rooms', label: 'Räume', iconStyle: maskStyle(actionRoom) },
+  { id: 'items', label: 'Objekte', icon: PackageIcon },
+  { id: 'vehicles', label: 'Fahrzeuge', icon: CarIcon },
+  { id: 'rooms', label: 'Räume', icon: DoorOpenIcon },
   // Abgesetzt: keine Inventar-Objekte, sondern Lagerorte, die sie enthalten
-  { id: 'storage', label: 'Lager', iconStyle: maskStyle(actionStorage), separated: true },
+  { id: 'storage', label: 'Lager', icon: WarehouseIcon, separated: true },
 ]
 
 // Ansicht der Objekt-/Fahrzeugliste, wie bei den Aufgaben im Cookie gemerkt
@@ -240,7 +227,6 @@ const VIEW_MODES = [
 const viewMode = ref(getCookie(VIEW_MODE_COOKIE) === 'cards' ? 'cards' : 'list')
 watch(viewMode, mode => setCookie(VIEW_MODE_COOKIE, mode))
 
-const typesIconStyle = { maskImage: `url("${actionPages}")`, WebkitMaskImage: `url("${actionPages}")` }
 
 const route = useRoute()
 const router = useRouter()
@@ -255,11 +241,10 @@ const storageTab = ref(null)
 const roomsStore = useRoomsStore()
 
 // NFC: gescannte ToTeam-Links (Objekt oder Raum) öffnen direkt das passende Modal
-const nfcIconStyle = { maskImage: `url("${actionNfc}")`, WebkitMaskImage: `url("${actionNfc}")` }
 const nfcSupported = isNfcSupported()
 const scanModal = ref(null)
 
-/** Vom ScanNFCModal gelesener Link — bei Fehlern bleibt das Modal offen und scannt weiter */
+/** Vom NfcScanModal gelesener Link — bei Fehlern bleibt das Modal offen und scannt weiter */
 async function onNfcScanned(url) {
   const link = url ? parseShareLink(url) : null
   if (!link) {
@@ -346,7 +331,7 @@ function numberLabel(items) {
 function listFacts(items) {
   // Einzelnes Fahrzeug: Kilometerstand mit anzeigen
   const mileage = items.length === 1 && items[0].Kind === 'vehicle' && items[0].Mileage
-    ? [`${new Intl.NumberFormat('de-DE').format(items[0].Mileage)} km`]
+    ? [`${formatNumber(items[0].Mileage)} km`]
     : []
   const fields = (items[0].Fields || []).filter(f => f.ShowInList)
   return [...mileage, ...fields
@@ -363,14 +348,13 @@ function groupBadges(items) {
 }
 
 const STATE_ICONS = {
-  defective:  stateBroken,
-  in_repair:  stateRepair,
-  rented_out: stateRentedOut,
+  defective:  OctagonXIcon,
+  in_repair:  WrenchIcon,
+  rented_out: ArrowRightIcon,
 }
 
-function stateIconStyle(status) {
-  const icon = STATE_ICONS[status] || stateBroken
-  return { maskImage: `url("${icon}")`, WebkitMaskImage: `url("${icon}")` }
+function stateIcon(status) {
+  return STATE_ICONS[status] || OctagonXIcon
 }
 
 function openGroup(group) {

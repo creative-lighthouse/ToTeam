@@ -123,6 +123,8 @@ import { toast } from '@utils/toast'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
+import { confirmDialog } from '@utils/confirm'
+import { formatDateTime } from '@utils/format'
 
 /**
  * Kommentarspalte einer Text-Seite (Desktop rechts, auf schmalen Bildschirmen
@@ -161,11 +163,8 @@ const threads = computed(() => [...props.comments.list].sort((a, b) => {
   return pa - pb || a.ID - b.ID
 }))
 
-const dateShort = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-const dateFull = new Intl.DateTimeFormat('de-DE', { dateStyle: 'full', timeStyle: 'short' })
-const parse = value => new Date(String(value).replace(' ', 'T'))
-const shortDate = value => (value ? dateShort.format(parse(value)) : '')
-const fullDate = value => (value ? dateFull.format(parse(value)) : '')
+const shortDate = value => formatDateTime(value, { day: 'numeric', month: 'short' })
+const fullDate = value => formatDateTime(value, 'full')
 
 // Neuer Kommentar: Eingabe fokussieren
 watch(() => props.comments.draft, async draft => {
@@ -252,10 +251,11 @@ async function saveEdit(comment) {
 
 async function remove(comment) {
   const replies = comment.Replies?.length
-  const question = replies
-    ? `Kommentar samt ${replies} Antwort${replies === 1 ? '' : 'en'} löschen?`
-    : 'Kommentar löschen?'
-  if (!confirm(question)) return
+  if (!await confirmDialog({
+    title: replies ? `Kommentar samt ${replies} Antwort${replies === 1 ? '' : 'en'} löschen?` : 'Kommentar löschen?',
+    confirmLabel: 'Löschen',
+    danger: true,
+  })) return
   busy.value = true
   try {
     if (setList(await store.deleteComment(comment.ID))) {

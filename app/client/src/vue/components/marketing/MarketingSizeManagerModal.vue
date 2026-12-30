@@ -43,16 +43,16 @@
         <div class="marketing-size-manager-modal_item-actions">
           <template v-if="editingId === size.ID">
             <AppIconButton variant="primary" :aria-label="`Neuen Namen für „${size.Title}“ speichern`" title="Speichern" @click="saveRename(size)">
-              <span class="icon-mask" :style="checkIconStyle" />
+              <CheckIcon class="icon-mask" aria-hidden="true" />
             </AppIconButton>
             <AppIconButton variant="ghost" aria-label="Abbrechen" title="Abbrechen" @click="cancelRename">✕</AppIconButton>
           </template>
           <template v-else>
             <AppIconButton variant="primary" :aria-label="`„${size.Title}“ umbenennen`" title="Umbenennen" @click="startRename(size)">
-              <span class="icon-mask" :style="editIconStyle" />
+              <PencilIcon aria-hidden="true" />
             </AppIconButton>
             <AppIconButton variant="danger" :aria-label="`„${size.Title}“ löschen`" title="Löschen" @click="removeSize(size)">
-              <span class="icon-mask" :style="trashIconStyle" />
+              <Trash2Icon aria-hidden="true" />
             </AppIconButton>
           </template>
         </div>
@@ -63,6 +63,7 @@
 </template>
 
 <script setup>
+import { PencilIcon, Trash2Icon, CheckIcon } from '@lucide/vue'
 import { ref, computed } from 'vue'
 import { useMarketingStore } from '@stores/marketing'
 import { useOrganizationsStore } from '@stores/organizations'
@@ -70,13 +71,8 @@ import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import OrganizationPicker from '@components/ui/OrganizationPicker.vue'
-import actionEdit from '../../../../icons/actions/action_edit.svg'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
-import actionCheck from '../../../../icons/actions/action_check.svg'
+import { confirmDialog } from '@utils/confirm'
 
-const editIconStyle = { maskImage: `url("${actionEdit}")`, WebkitMaskImage: `url("${actionEdit}")` }
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
-const checkIconStyle = { maskImage: `url("${actionCheck}")`, WebkitMaskImage: `url("${actionCheck}")` }
 
 const props = defineProps({
   organizations: { type: Array, default: () => [] },
@@ -157,7 +153,7 @@ async function saveRename(size) {
 }
 
 async function removeSize(size) {
-  if (!confirm(`Größe "${size.Title}" wirklich löschen? Bereits erfasste Einträge bleiben erhalten.`)) return
+  if (!await confirmDialog({ title: `Größe „${size.Title}“ wirklich löschen?`, text: `Bereits erfasste Einträge bleiben erhalten.`, confirmLabel: 'Löschen', danger: true })) return
   const response = await store.deleteSize(size.ID)
   if (!response.success) {
     error.value = response.error || 'Fehler beim Löschen der Größe.'

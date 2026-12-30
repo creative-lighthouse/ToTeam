@@ -3,7 +3,6 @@
 // Settings modal
 .settings-modal {
     text-align: left;
-    max-width: 420px;
 
     .settings-section {
         padding: 4px 0;
@@ -15,12 +14,6 @@
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.06em;
-            color: var(--ColorGray);
-        }
-
-        .settings-section_loading {
-            padding: 8px 20px;
-            font-size: 14px;
             color: var(--ColorGray);
         }
     }
@@ -81,28 +74,6 @@
 
         &:hover {
             background-color: var(--ColorLightGray);
-        }
-
-        .settings-select_label {
-            font-size: 15px;
-            font-weight: 500;
-            flex: 1;
-        }
-
-        .settings-select_input {
-            font-size: 14px;
-            font-weight: 500;
-            padding: 4px 8px;
-            border: 1px solid var(--ColorGray, #aaa);
-            border-radius: var(--BorderRadiusSmall, 6px);
-            background-color: var(--ColorWhite);
-            color: var(--ColorBlack);
-            cursor: pointer;
-
-            &:focus {
-                outline: 2px solid var(--ColorPrimary);
-                outline-offset: 1px;
-            }
         }
     }
 }

@@ -39,6 +39,7 @@ import { useAuthStore } from '@stores/auth'
 import { useTextStore } from '@stores/text'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import ContextMenu from '@components/ui/ContextMenu.vue'
+import { toast } from '@utils/toast'
 
 const props = defineProps({
   event: { type: Object, required: true },
@@ -78,7 +79,7 @@ async function create(organizationId) {
   try {
     const response = await textStore.createAppointmentProtocol(props.event.ID, organizationId)
     if (!response?.success) {
-      alert('Fehler: ' + (response?.error || 'Protokoll konnte nicht angelegt werden.'))
+      toast.error('Fehler', { text: (response?.error || 'Protokoll konnte nicht angelegt werden.') })
       return
     }
     router.push({ path: `/text/${response.data.page.Hash}`, query: { edit: '1' } })

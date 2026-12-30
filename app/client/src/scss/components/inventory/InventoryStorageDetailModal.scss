@@ -3,8 +3,6 @@
 // Detailansicht eines Lagerpunkts (InventoryStorageDetailModal.vue), aufgebaut wie RoomDetailModal
 .inventory-storage-detail-modal {
     text-align: left;
-    max-width: 480px;
-    max-height: 90dvh;
 
     .inventory-storage-detail-modal_head {
         display: flex;
@@ -132,4 +130,9 @@
         font-size: 14px;
         color: var(--ColorGray);
     }
+}
+
+// Löschen links in der Aktionsleiste (wie in allen Detail-Modals)
+.inventory-storage-detail-modal_delete {
+    margin-right: auto;
 }

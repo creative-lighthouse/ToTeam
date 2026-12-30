@@ -1,0 +1,62 @@
+@use "../../base/variables" as *;
+
+// "+ Neu" neben der Suche bzw. auf Seiten mit AppFab: auf dem Handy übernimmt der Plus-Knopf
+.app-create-button {
+    @include media(max-medium) {
+        display: none !important;
+    }
+}
+
+// Schwebender Plus-Knopf (AppFab.vue): nur auf dem Handy, über dem App-Menü.
+// Liegt die Tab-Pille (AppTabNav) unten, rückt er darüber; die Toasts weichen
+// ihm aus (AppToasts.scss).
+.app-fab {
+    display: none;
+
+    @include media(max-medium) {
+        position: fixed;
+        z-index: 50;
+        right: 16px;
+        bottom: 96px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 56px;
+        height: 56px;
+        padding: 0;
+        border: none;
+        border-radius: 50%;
+        background-color: var(--ColorPrimary);
+        color: var(--ColorWhite);
+        box-shadow: var(--BoxShadowMenu);
+        cursor: pointer;
+        transition: background-color 0.2s ease-in-out, scale 0.1s ease-out;
+
+        &:active {
+            scale: 0.92;
+        }
+
+        &:focus-visible {
+            outline: 3px solid var(--ColorPrimary);
+            outline-offset: 3px;
+        }
+
+        @include hover {
+            background-color: var(--ColorPrimaryDark);
+        }
+
+        body:has(.app-tab-nav) & {
+            bottom: 146px;
+        }
+
+        // Über dem Hinweis "Als App öffnen" (PwaInstallBanner)
+        body:has(.pwa-banner) & {
+            bottom: 186px;
+        }
+
+        // Während einer Mehrfachauswahl liegt die Auswahlleiste unten
+        body:has(.section--MoneyAccountDetailPage-selecting) & {
+            display: none;
+        }
+    }
+}

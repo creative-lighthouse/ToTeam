@@ -1,5 +1,6 @@
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useEventsStore } from '@stores/events'
+import { formatTime } from '@utils/format'
 
 export function useEventParticipation(props, emit) {
   const eventsStore = useEventsStore()
@@ -15,11 +16,6 @@ export function useEventParticipation(props, emit) {
   const rideSeats = ref(1)
 
   const userParticipationType = computed(() => props.event.UserParticipation?.Type || null)
-
-  function formatTime(timeStr) {
-    if (!timeStr) return ''
-    return timeStr.substring(0, 5)
-  }
 
   watch(() => props.event.UserParticipation, (newVal) => {
     if (newVal?.CustomTimeframe) {

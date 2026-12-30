@@ -31,7 +31,7 @@ body.theme--dark .text-sheet-page {
     gap: 2px;
     padding: 4px 8px;
     border-radius: 999px;
-    background: #edf2fa;
+    background: var(--SheetHeaderActive);
     color: var(--ColorBlack);
 }
 

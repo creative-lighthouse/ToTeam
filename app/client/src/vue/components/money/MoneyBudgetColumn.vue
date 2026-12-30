@@ -50,6 +50,7 @@ import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { apiGet } from '@utils/api'
 import MoneyEntryRow from '@components/money/MoneyEntryRow.vue'
 import MoneyBudgetProgress from '@components/money/MoneyBudgetProgress.vue'
+import { formatCurrency } from '@utils/format'
 
 const props = defineProps({
   accountId: { type: Number, required: true },
@@ -160,7 +161,4 @@ watch(moreEl, el => {
 })
 onBeforeUnmount(() => observer?.disconnect())
 
-function formatCurrency(value) {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value || 0)
-}
 </script>

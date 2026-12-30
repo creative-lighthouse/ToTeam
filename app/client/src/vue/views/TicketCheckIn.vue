@@ -9,11 +9,13 @@
   -->
   <div class="section section--TicketCheckInPage" :class="{ 'has-menu': authStore.isAuthenticated }">
     <div class="section_content">
-      <div v-if="loading" class="section_infobox"><p>Lade Einlasskontrolle…</p></div>
-      <div v-else-if="error" class="section_infobox error">
+      <AppState v-if="loading" kind="loading">Lade Einlasskontrolle…</AppState>
+      <AppState v-else-if="error" kind="error">
         <p>{{ error }}</p>
-        <AppButton :to="{ name: 'EventDetail', params: { segment: route.params.segment } }" variant="secondary">Zum Event</AppButton>
-      </div>
+        <template #actions>
+          <AppButton :to="{ name: 'EventDetail', params: { segment: route.params.segment } }" variant="secondary">Zum Event</AppButton>
+        </template>
+      </AppState>
 
       <div v-else class="ticket-checkin_frame">
         <header class="ticket-checkin_head">
@@ -40,7 +42,7 @@
           </div>
         </header>
 
-        <AppTabNav v-model="tab" :tabs="tabs" class="ticket-checkin_tabs" />
+        <AppTabNav v-model="tab" :tabs="tabs" label="Einlass" class="ticket-checkin_tabs" />
 
         <!-- Plan -->
         <template v-if="tab === 'plan'">
@@ -64,7 +66,7 @@
 
         <!-- Liste der Buchungen -->
         <div v-else-if="tab === 'list'" class="ticket-checkin_list-card">
-          <input v-model="search" class="input" type="search" placeholder="Name, Buchungsnummer oder Platz" />
+          <AppSearchBar v-model="search" class="ticket-checkin_search app-search-bar--framed" placeholder="Name, Buchungsnummer oder Platz" />
           <p v-if="!filteredBookings.length" class="ticket-booking_hint">Keine Buchungen{{ search ? ' gefunden' : '' }}.</p>
           <ul class="ticket-checkin_bookings">
             <li v-for="booking in filteredBookings" :key="booking.ID" class="ticket-checkin_booking" :class="`is-${bookingStatus(booking)}`">
@@ -103,6 +105,7 @@ import { useTicketsStore } from '@stores/tickets'
 import { useAuthStore } from '@stores/auth'
 import { useOrgEventsStore } from '@stores/orgEvents'
 import AppButton from '@components/ui/AppButton.vue'
+import AppSearchBar from '@components/ui/AppSearchBar.vue'
 import AppTabNav from '@components/ui/AppTabNav.vue'
 import SeatingViewer from '@components/seating/SeatingViewer.vue'
 import TicketQrScanner from '@components/tickets/TicketQrScanner.vue'
@@ -110,6 +113,8 @@ import { seatDisplay } from '@utils/seatingItems'
 import { groupSeatLabels } from '@utils/seatLabels'
 import { toast } from '@utils/toast'
 import { seatClassColors } from '@utils/priceClasses'
+import { formatTime } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
 // Abgleich zwischen den Geräten
 const LIVE_MS = 2000
@@ -186,7 +191,7 @@ function seatHint(item) {
   const parts = []
   if (booking) parts.push(booking.Name || booking.Code)
   if (check) {
-    const time = check.At ? new Date(check.At).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : ''
+    const time = formatTime(check.At)
     const detail = [check.By && `von ${check.By}`, time && `um ${time}`].filter(Boolean).join(' ')
     parts.push(detail ? `besetzt (abgehakt ${detail})` : 'besetzt')
   }
@@ -257,7 +262,6 @@ function toggleBooking(booking) {
     undo: { seatIds, checked: !checked },
   })
 }
-
 
 async function onScan(text) {
   if (!text || !selectedShowId.value) return

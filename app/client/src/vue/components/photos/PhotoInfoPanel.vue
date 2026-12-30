@@ -23,7 +23,7 @@
       <button type="button" class="photo-info-panel_close" aria-label="Informationen schließen" @click="emit('close')">✕</button>
     </div>
 
-    <p v-if="!photo" class="photo-info-panel_loading">Lädt…</p>
+    <p v-if="!photo" class="photo-info-panel_loading">Lade…</p>
 
     <template v-else>
       <PhotoInlineText
@@ -138,8 +138,8 @@
       />
 
       <ul class="photo-info-panel_facts">
-        <li v-if="photo.TakenAt">Aufgenommen am {{ formatDateTime(photo.TakenAt) }}</li>
-        <li v-if="photo.UploadedBy">Hochgeladen von {{ photo.UploadedBy.Name }} am {{ formatDateShort(photo.Created) }}</li>
+        <li v-if="photo.TakenAt">Aufgenommen am {{ formatDateTime(photo.TakenAt, 'written') }}</li>
+        <li v-if="photo.UploadedBy">Hochgeladen von {{ photo.UploadedBy.Name }} am {{ formatDate(photo.Created, 'short') }}</li>
         <li v-if="photo.Width && photo.Height">{{ photo.Width }} × {{ photo.Height }} px</li>
         <li v-if="hasLocation">
           <a :href="osmLink" target="_blank" rel="noopener noreferrer">Aufnahmeort auf OpenStreetMap</a>
@@ -159,7 +159,7 @@
           :disabled="busy"
           @click="emit('remove')"
         >
-          <span class="icon-mask" :style="trashIconStyle" aria-hidden="true" />
+          <Trash2Icon aria-hidden="true" />
         </AppIconButton>
       </div>
     </template>
@@ -167,14 +167,14 @@
 </template>
 
 <script setup>
+import { Trash2Icon } from '@lucide/vue'
 import { computed } from 'vue'
 import { useAuthStore } from '@stores/auth'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import PhotoInlineText from '@components/photos/PhotoInlineText.vue'
 import PhotoTagSection from '@components/photos/PhotoTagSection.vue'
-import { formatPhotoDateShort as formatDateShort, formatPhotoDateTime as formatDateTime } from '@utils/photoUpload'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
+import { formatDate, formatDateTime } from '@utils/format'
 
 const props = defineProps({
   // Detailform aus GET /photos/detail/{id}, null solange sie lädt
@@ -190,7 +190,6 @@ const emit = defineEmits(['close', 'change', 'untag', 'remove'])
 const authStore = useAuthStore()
 
 const uid = `photo-info-${Math.random().toString(36).slice(2)}`
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 // Events der Organisation — das aktuelle bleibt wählbar, auch wenn die Auswahl noch lädt
 const eventOptions = computed(() => {

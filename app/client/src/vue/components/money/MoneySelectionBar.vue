@@ -40,7 +40,7 @@
           :disabled="busy"
           @click="emit('remove')"
         >
-          <span class="icon-mask" :style="trashIconStyle" aria-hidden="true" />
+          <Trash2Icon aria-hidden="true" />
         </AppIconButton>
       </div>
     </div>
@@ -48,9 +48,10 @@
 </template>
 
 <script setup>
+import { Trash2Icon } from '@lucide/vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
+import { formatCurrency } from '@utils/format'
 
 defineProps({
   count: { type: Number, required: true },
@@ -68,9 +69,5 @@ defineProps({
 
 const emit = defineEmits(['select-all', 'settle', 'remove', 'clear'])
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
-function formatCurrency(value) {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value || 0)
-}
 </script>

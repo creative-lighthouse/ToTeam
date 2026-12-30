@@ -20,16 +20,16 @@
 }
 
 .inventory-status-badge {
-    &--available  { background-color: var(--ColorStatusGoodAccent); color: #2e7d32; }
+    &--available  { background-color: var(--ColorStatusGoodAccent); color: var(--ColorStatusGoodText); }
     &--defective  { background-color: var(--ColorStatusBadAccent); color: var(--ColorStatusBad); }
-    &--in_repair  { background-color: var(--ColorStatusWarningAccent); color: #b07800; }
+    &--in_repair  { background-color: var(--ColorStatusWarningAccent); color: var(--ColorStatusWarningText); }
     &--retired    { background-color: var(--ColorVeryLightGray); color: var(--ColorGray); }
     &--rented_out { background-color: var(--ColorPrimaryLight); color: var(--ColorPrimary); }
 }
 
 .inventory-rental-badge {
-    &--requested   { background-color: var(--ColorStatusWarningAccent); color: #b07800; }
-    &--approved    { background-color: var(--ColorStatusGoodAccent); color: #2e7d32; }
+    &--requested   { background-color: var(--ColorStatusWarningAccent); color: var(--ColorStatusWarningText); }
+    &--approved    { background-color: var(--ColorStatusGoodAccent); color: var(--ColorStatusGoodText); }
     &--handed_over { background-color: var(--ColorPrimaryLight); color: var(--ColorPrimary); }
     &--rejected    { background-color: var(--ColorStatusBadAccent); color: var(--ColorStatusBad); }
 }

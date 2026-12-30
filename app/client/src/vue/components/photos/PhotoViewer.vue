@@ -80,11 +80,7 @@
             :disabled="downloading"
             @click="downloadCurrent"
           >
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 4v11" />
-              <path d="m7 10 5 5 5-5" />
-              <path d="M5 20h14" />
-            </svg>
+            <DownloadIcon :size="20" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -108,11 +104,13 @@
 </template>
 
 <script setup>
+import { DownloadIcon } from '@lucide/vue'
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { usePhotosStore } from '@stores/photos'
-import { formatPhotoDate } from '@utils/photoUpload'
 import PhotoViewerStage from '@components/photos/PhotoViewerStage.vue'
 import PhotoInfoPanel from '@components/photos/PhotoInfoPanel.vue'
+import { confirmDialog } from '@utils/confirm'
+import { formatDate } from '@utils/format'
 
 const props = defineProps({
   photos: { type: Array, required: true },
@@ -172,7 +170,7 @@ const position = computed(() => (index.value >= 0 ? index.value + 1 : 0))
 const caption = computed(() => {
   const p = currentDetail.value ?? currentPhoto.value
   if (!p) return null
-  const date = formatPhotoDate(p.TakenAt || p.Created)
+  const date = formatDate(p.TakenAt || p.Created, 'written')
   return p.Title ? { title: p.Title, meta: date } : { title: date, meta: null }
 })
 
@@ -351,7 +349,7 @@ async function untag() {
 }
 
 async function remove() {
-  if (!confirm('Dieses Foto wirklich löschen? Es wird auch im Bunny-Speicher der Organisation gelöscht.')) return
+  if (!await confirmDialog({ title: 'Dieses Foto wirklich löschen?', text: 'Es wird auch im Bunny-Speicher der Organisation gelöscht.', confirmLabel: 'Löschen', danger: true })) return
   const id = currentId.value
   // Danach das nächste Foto zeigen (am Ende das vorherige)
   const neighbor = nextPhoto.value ?? prevPhoto.value

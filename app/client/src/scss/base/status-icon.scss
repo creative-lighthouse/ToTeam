@@ -1,0 +1,12 @@
+@use "variables" as *;
+
+// Farben der Zustands-Icons aus utils/statusIcons.js (Lucide, Strich in currentColor)
+.status-icon {
+    flex-shrink: 0;
+
+    &--good { color: var(--ColorStatusGood); }
+    &--warning { color: var(--ColorStatusWarning); }
+    &--bad { color: var(--ColorStatusBad); }
+    &--neutral { color: var(--ColorGray); }
+    &--veggie { color: var(--ColorStatusGoodText); }
+}

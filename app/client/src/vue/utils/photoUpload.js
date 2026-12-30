@@ -153,22 +153,3 @@ export function formatCopyright(value) {
   return value ? `© ${value}` : ''
 }
 
-function parsePhotoDate(value) {
-  return value ? new Date(String(value).replace(' ', 'T')) : null
-}
-
-/** "7. November 2026" */
-export function formatPhotoDate(value) {
-  return parsePhotoDate(value)?.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) ?? ''
-}
-
-/** "07.11.26" */
-export function formatPhotoDateShort(value) {
-  return parsePhotoDate(value)?.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' }) ?? ''
-}
-
-/** "7. November 2026, 21:30 Uhr" */
-export function formatPhotoDateTime(value) {
-  const date = parsePhotoDate(value)
-  return date ? `${formatPhotoDate(value)}, ${date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr` : ''
-}

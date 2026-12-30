@@ -63,6 +63,7 @@ import { useTextStore } from '@stores/text'
 import { useSkriptStore } from '@stores/skript'
 import AppModal from '@components/ui/AppModal.vue'
 import AppButton from '@components/ui/AppButton.vue'
+import { confirmDialog } from '@utils/confirm'
 
 /**
  * Anwesenheit eines Protokolls: anwesende und abwesende Personen, für Bearbeiter
@@ -115,7 +116,7 @@ async function set(person, present) {
 }
 
 async function sync() {
-  if (props.page.TypeData?.Protocol?.Attendees?.length && !confirm('Anwesenheit neu aus den Zusagen übernehmen? Änderungen von Hand gehen dabei verloren.')) return
+  if (props.page.TypeData?.Protocol?.Attendees?.length && !await confirmDialog({ title: 'Anwesenheit neu aus den Zusagen übernehmen?', text: 'Änderungen von Hand gehen dabei verloren.', confirmLabel: 'Übernehmen' })) return
   syncing.value = true
   error.value = null
   try {

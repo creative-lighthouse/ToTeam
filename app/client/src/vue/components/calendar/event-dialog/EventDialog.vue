@@ -1,6 +1,7 @@
 <template>
   <AppModal
     ref="modal"
+    class="event-modal"
     :class="`event-modal--${event.Status}`"
     :menu="menu"
     @close="$emit('close')"

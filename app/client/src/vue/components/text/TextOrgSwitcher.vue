@@ -1,5 +1,5 @@
 <template>
-  <div class="text-org-switcher">
+  <div class="text-org-switcher" @keydown.esc="open && (open = false, button?.focus())">
     <button
       ref="button"
       type="button"

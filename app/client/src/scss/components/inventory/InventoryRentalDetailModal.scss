@@ -2,13 +2,6 @@
 
 .inventory-rental-detail-modal {
     text-align: left;
-    max-width: 560px;
-
-    .inventory-rental-detail-modal_loading {
-        padding: 32px 20px;
-        text-align: center;
-        color: var(--ColorGray);
-    }
 
     .inventory-rental-detail-modal_head {
         display: flex;
@@ -85,13 +78,6 @@
         background-color: var(--ColorStatusBadAccent) !important;
     }
 
-    .inventory-rental-detail-modal_item-number {
-        flex-shrink: 0;
-        font-family: monospace;
-        font-weight: 700;
-        color: var(--ColorPrimary);
-    }
-
     .inventory-rental-detail-modal_item-title {
         flex: 1;
         min-width: 0;
@@ -135,7 +121,7 @@
 
     .inventory-rental-detail-modal_condition--conditional,
     .inventory-rental-detail-modal_condition--do_not_use {
-        color: #b07800;
+        color: var(--ColorStatusWarningText);
     }
 
     .inventory-rental-detail-modal_decision-comment {
@@ -171,7 +157,6 @@
 }
 
 .inventory-rental-detail-modal {
-
     .inventory-rental-detail-modal_items li.inventory-rental-detail-modal_group {
         flex-direction: column;
         align-items: stretch;
@@ -213,7 +198,6 @@
 }
 
 .inventory-rental-detail-modal {
-
     .inventory-rental-detail-modal_mileage {
         list-style: none;
         margin: 0;
@@ -250,7 +234,6 @@
 }
 
 .inventory-rental-detail-modal {
-
     .inventory-rental-detail-modal_damage-alert {
         display: flex;
         align-items: flex-start;

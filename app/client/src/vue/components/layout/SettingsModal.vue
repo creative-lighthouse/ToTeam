@@ -23,7 +23,7 @@
       </div>
       <p v-if="pushMessage" class="settings-push_message" role="status">{{ pushMessage }}</p>
 
-      <div v-if="loadingPrefs" class="settings-section_loading">Lädt...</div>
+      <AppState v-if="loadingPrefs" kind="loading">Lade…</AppState>
 
       <template v-else>
         <AppToggle v-model="prefs.NotifyEvents" label="Termine" field-class="settings-toggle" @update:model-value="savePrefs" />
@@ -58,6 +58,7 @@ import { useDarkMode } from '@utils/theme'
 import AppModal from '@components/ui/AppModal.vue'
 import AppToggle from '@components/ui/AppToggle.vue'
 import AppButton from '@components/ui/AppButton.vue'
+import AppState from '@components/ui/AppState.vue'
 
 const uiStore = useUiStore()
 

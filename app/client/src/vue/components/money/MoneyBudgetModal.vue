@@ -41,6 +41,8 @@ import { useMoneyStore } from '@stores/money'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import AppToggle from '@components/ui/AppToggle.vue'
+import { confirmDialog } from '@utils/confirm'
+import { formatCurrency } from '@utils/format'
 
 const props = defineProps({
   accountId: { type: Number, required: true },
@@ -105,10 +107,6 @@ function close() {
   modal.value?.close()
 }
 
-function formatCurrency(value) {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value || 0)
-}
-
 async function submit() {
   if (!form.Title.trim() || amountError.value) return
 
@@ -148,7 +146,7 @@ async function submit() {
 
 async function remove() {
   if (!isEdit.value || deleting.value) return
-  if (!confirm(`Budget "${currentBudget.value.Title}" wirklich löschen? Buchungen bleiben erhalten, verlieren aber die Budget-Zuordnung.`)) return
+  if (!await confirmDialog({ title: `Budget „${currentBudget.value.Title}“ wirklich löschen?`, text: `Buchungen bleiben erhalten, verlieren aber die Budget-Zuordnung.`, confirmLabel: 'Löschen', danger: true })) return
 
   deleting.value = true
   error.value = null

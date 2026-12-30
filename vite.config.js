@@ -60,7 +60,6 @@ export default defineConfig(({ command }) => {
             sourcemap: true,
             rollupOptions: {
                 input: {
-                'main.js': './app/client/src/js/main.js',
                 'app.js': './app/client/src/vue/app.js',
                 'landing.js': './app/client/src/vue/landing.js',
                 'main.scss': './app/client/src/scss/main.scss',

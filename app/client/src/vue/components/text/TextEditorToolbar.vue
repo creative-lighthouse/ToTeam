@@ -38,6 +38,7 @@
 </template>
 
 <script setup>
+import { promptDialog } from '@utils/prompt'
 import { computed } from 'vue'
 import {
   BoldIcon, ItalicIcon, UnderlineIcon, StrikethroughIcon, HighlighterIcon, CodeIcon, LinkIcon,
@@ -83,9 +84,16 @@ function setBlock(value) {
   else chain().setHeading({ level: Number(value.slice(1)) }).run()
 }
 
-function setLink() {
+async function setLink() {
   const previous = props.editor.getAttributes('link').href || ''
-  const url = window.prompt('Link-Adresse (leer = Link entfernen):', previous)
+  const url = await promptDialog({
+    title: previous ? 'Link bearbeiten' : 'Link einfügen',
+    label: 'Adresse',
+    value: previous,
+    placeholder: 'https://…',
+    text: previous ? 'Leer lassen, um den Link zu entfernen.' : '',
+    inputmode: 'url',
+  })
   if (url === null) return
   if (url.trim() === '') {
     chain().extendMarkRange('link').unsetLink().run()

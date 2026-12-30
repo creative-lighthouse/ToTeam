@@ -48,28 +48,16 @@
         @pointerdown="keyboardNav = false"
         @focusout="onListFocusout"
       >
-        <label v-if="allowAll" class="org-picker_option">
-          <input
-            :type="multiple ? 'checkbox' : 'radio'"
-            :name="inputName"
-            :checked="isAllSelected"
-            @change="selectAll"
-          >
-          <span class="org-picker_name">Alle</span>
-        </label>
-
         <label
           v-for="org in filteredOrgs"
           :key="org.ID"
           class="org-picker_option"
-          :class="{ 'org-picker_option--disabled': allowAll && isAllSelected }"
         >
           <input
             :type="multiple ? 'checkbox' : 'radio'"
             :name="inputName"
             :value="org.ID"
             :checked="isSelected(org.ID)"
-            :disabled="allowAll && isAllSelected"
             @change="toggle(org.ID)"
           >
           <AppOrgLogo :src="org.LogoURL" alt="" :name="org.Title" :size="24" aria-hidden="true" />
@@ -96,9 +84,6 @@ const props = defineProps({
   modelValue: { type: [Number, String, Array], default: null },
   multiple: { type: Boolean, default: false },
   searchable: { type: Boolean, default: true },
-  // Zeigt eine zusätzliche "Alle"-Option, die die Einzelauswahl leert/deaktiviert
-  // (z.B. "alle Organisationen" statt einer konkreten Auswahl).
-  allowAll: { type: Boolean, default: false },
   // Name der Auswahl für Screenreader. Ohne Angabe wird die <label>-Überschrift
   // direkt vor dem Picker verwendet (so sind fast alle Formulare aufgebaut).
   label: { type: String, default: '' },
@@ -132,11 +117,6 @@ const filteredOrgs = computed(() => {
   return props.orgs.filter(o => o.Title?.toLowerCase().includes(q))
 })
 
-const isAllSelected = computed(() => {
-  if (!props.allowAll) return false
-  return props.multiple ? (props.modelValue?.length ?? 0) === 0 : !props.modelValue
-})
-
 function isSelected(id) {
   if (props.multiple) return (props.modelValue || []).includes(id)
   return props.modelValue === id
@@ -152,10 +132,6 @@ function toggle(id) {
     // Klick wählt und klappt ein; Pfeiltasten blättern nur
     if (!keyboardNav.value) collapse()
   }
-}
-
-function selectAll() {
-  emit('update:modelValue', props.multiple ? [] : null)
 }
 
 // ── Einzelauswahl einklappen ───────────────────────────────────────────────

@@ -48,7 +48,7 @@
         }
 
         .form-error {
-            color: #c0392b;
+            color: var(--ColorStatusBadText);
             font-size: 0.85rem;
             grid-column: 1 / -1;
         }

@@ -31,6 +31,7 @@ ToTeam ist erwachsen: Texte, Pläne und Tickets an einem Ort, und Organisationen
 - **Texte aufgeräumt**: Seiten gehören jetzt immer in ein Notizbuch (ältere Seiten stehen unter „Legacy“), und ein Rechtsklick oder langes Drücken auf Notizbücher und Seiten öffnet ein Menü zum Exportieren, Sperren, Schließen oder Löschen. Auf dem Handy fährt der Seitenbaum über „Seiten“ als Leiste von links herein, und die Kopfzeile einer Seite hat zwei Zeilen, damit mehr vom Titel zu sehen ist.
 - **Eigene Appbar**: mit Rechtsklick auf die Leiste oder in den Einstellungen bis zu fünf Totems in die Appbar ziehen — Dashboard und Mehr bleiben immer drin.
 - **Neue Kopfzeile**: Benachrichtigungen links, Profilmenü oben rechts — und hier die Neuigkeiten zu jeder Version.
+- **Einheitlicher bedienen**: Neues legst du überall mit „+ Neu“ an (gibt es mehrere Arten, fragt ToTeam nach), auf dem Handy mit dem runden Plus-Knopf unten rechts. Suchleisten, Aufklappbereiche, Lade- und Fehleranzeigen sehen überall gleich aus, und wenn etwas nicht lädt, gibt es „Erneut versuchen“.
 
 ## 0.4.0 – 10.11.2026
 

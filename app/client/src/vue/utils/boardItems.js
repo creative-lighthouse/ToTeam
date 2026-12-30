@@ -227,16 +227,6 @@ export function normalizePoints(raw) {
   return points.length >= 3 ? points.slice(0, 200) : DEFAULT_AREA_POINTS.map(point => [...point])
 }
 
-/** Eckpunkte einer Fläche in Weltkoordinaten (folgen der Drehung) */
-export function areaWorldPoints(item) {
-  const centerX = item.x + item.width / 2
-  const centerY = item.y + item.height / 2
-  return item.points.map(([px, py]) => {
-    const local = rotateVector((px - 0.5) * item.width, (py - 0.5) * item.height, item.rotation || 0)
-    return { x: centerX + local.x, y: centerY + local.y }
-  })
-}
-
 /**
  * Kasten und Anteile neu aus Eckpunkten im Eigensystem der Fläche (Pixel ab
  * ihrer linken oberen Ecke, ungedreht). Der Kasten umschließt die Punkte genau;
@@ -464,10 +454,6 @@ export function normalizeCrop(raw) {
     w,
     h,
   }
-}
-
-export function isCropped(crop) {
-  return !!crop && (crop.x > 0 || crop.y > 0 || crop.w < 1 || crop.h < 1)
 }
 
 /**

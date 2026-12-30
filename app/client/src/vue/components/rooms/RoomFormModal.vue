@@ -130,6 +130,7 @@ import InventoryFieldInputs from '@components/inventory/InventoryFieldInputs.vue
 import InventoryStorageSelect from '@components/inventory/InventoryStorageSelect.vue'
 import InventoryTypeModal from '@components/inventory/InventoryTypeModal.vue'
 import { useInventoryStore } from '@stores/inventory'
+import { confirmDialog } from '@utils/confirm'
 
 const emit = defineEmits(['saved'])
 const store = useRoomsStore()
@@ -153,7 +154,7 @@ function resetFiles(room = null) {
 }
 
 async function removeExisting(file) {
-  if (!confirm(`„${file.Name}“ wirklich löschen?`)) return
+  if (!await confirmDialog({ title: `„${file.Name}“ wirklich löschen?`, confirmLabel: 'Löschen', danger: true })) return
   const response = await store.removeFile(editingRoomId.value, file.ID)
   if (response.success) {
     existingImages.value = existingImages.value.filter(f => f.ID !== file.ID)

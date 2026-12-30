@@ -2,9 +2,7 @@
   <div class="section section--MealDetail">
     <div class="section_content">
 
-      <div v-if="loading" class="section_infobox">
-        <p>Lade Mahlzeit…</p>
-      </div>
+      <AppState v-if="loading" kind="loading">Lade Mahlzeit…</AppState>
 
       <div v-else-if="error" class="section_infobox error">
         <p>{{ error }}</p>
@@ -22,7 +20,7 @@
             class="meal-detail-hero_logo"
           />
           <div class="meal-detail-hero_info">
-            <p class="meal-detail-hero_date">{{ formatDate(meal.date) }} • {{ meal.time }} Uhr</p>
+            <p class="meal-detail-hero_date">{{ formatDay(meal.date) }} • {{ meal.time }} Uhr</p>
             <h2 class="meal-detail-hero_title">{{ meal.title }}</h2>
             <p class="meal-detail-hero_sub">
               {{ meal.appointmentTitle }}
@@ -38,7 +36,7 @@
               title="Verlauf anzeigen"
               @click="historyModal?.open()"
             >
-              <span class="icon-mask" :style="historyIconStyle" />
+              <HistoryIcon class="icon-mask" aria-hidden="true" />
             </AppIconButton>
             <AppIconButton
               v-if="meal.canManage"
@@ -47,7 +45,7 @@
               title="Mahlzeit bearbeiten"
               @click="openEditModal"
             >
-              <span class="icon-mask" :style="editIconStyle" />
+              <PencilIcon aria-hidden="true" />
             </AppIconButton>
           </div>
         </div>
@@ -119,7 +117,7 @@
                 title="Gericht hinzufügen"
                 @click="foodModal?.create(meal.id, meal.organizationId)"
               >
-                <span class="icon-mask" :style="addFoodIconStyle" />
+                <CookingPotIcon class="icon-mask" aria-hidden="true" />
               </AppIconButton>
               <AppButton
                 v-if="meal.acceptsContributions"
@@ -164,14 +162,14 @@
                     aria-label="Gericht bearbeiten"
                     @click="foodModal?.open(item)"
                   >
-                    <span class="icon-mask" :style="editIconStyle" />
+                    <PencilIcon aria-hidden="true" />
                   </AppIconButton>
                   <AppIconButton
                     variant="danger"
                     aria-label="Produkt löschen"
                     :disabled="deletingProductId === item.id"
                     @click="deleteProduct(item.id)"
-                  >×</AppIconButton>
+                  >✕</AppIconButton>
                 </template>
                 <template v-else-if="!item.isOrderable && (meal.canApprove || meal.canManage)" #trailing>
                   <AppIconButton
@@ -179,7 +177,7 @@
                     aria-label="Gericht bearbeiten"
                     @click="foodModal?.open(item)"
                   >
-                    <span class="icon-mask" :style="editIconStyle" />
+                    <PencilIcon aria-hidden="true" />
                   </AppIconButton>
                   <AppIconButton
                     v-if="!(item.status === 'New' && meal.canApprove) && meal.canManage"
@@ -187,7 +185,7 @@
                     aria-label="Gericht löschen"
                     :disabled="deletingProductId === item.id"
                     @click="deleteProduct(item.id)"
-                  >×</AppIconButton>
+                  >✕</AppIconButton>
                 </template>
 
                 <template v-if="item.isOrderable && item.totalOrdered > 0" #footer>
@@ -242,6 +240,7 @@
 </template>
 
 <script setup>
+import { PencilIcon, CookingPotIcon, HistoryIcon } from '@lucide/vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePageHeaderStore } from '@stores/pageHeader'
@@ -262,10 +261,10 @@ import FoodSuggestModal from '@components/food/FoodSuggestModal.vue'
 import FoodFormModal from '@components/food/FoodFormModal.vue'
 import FoodPreferenceLegend from '@components/food/FoodPreferenceLegend.vue'
 import HistoryModal from '@components/history/HistoryModal.vue'
-import actionHistory from '../../../icons/actions/action_history.svg'
-import actionAddFood from '../../../icons/actions/action_addfood.svg'
-import actionEdit from '../../../icons/actions/action_edit.svg'
 import { toast } from '@utils/toast'
+import { confirmDialog } from '@utils/confirm'
+import { formatDay } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -293,9 +292,6 @@ const deletingProductId     = ref(null)
 const decidingFoodId        = ref(null)
 const editModal = ref(null)
 const historyModal = ref(null)
-const historyIconStyle = { maskImage: `url("${actionHistory}")`, WebkitMaskImage: `url("${actionHistory}")` }
-const addFoodIconStyle = { maskImage: `url("${actionAddFood}")`, WebkitMaskImage: `url("${actionAddFood}")` }
-const editIconStyle = { maskImage: `url("${actionEdit}")`, WebkitMaskImage: `url("${actionEdit}")` }
 
 function openEditModal() {
   editModal.value?.open(meal.value)
@@ -345,7 +341,7 @@ async function respond(type) {
     const data = await apiGet(`/food/mealdetail/${route.params.id}`, false)
     meal.value = data.meal
   } catch (e) {
-    alert('Fehler: ' + e.message)
+    toast.error('Fehler', { text: e.message })
   } finally {
     responding.value = false
   }
@@ -448,7 +444,7 @@ async function respondFor(targetMemberId, type, { throwOnError = false } = {}) {
     meal.value = data.meal
   } catch (e) {
     if (throwOnError) throw e
-    alert('Fehler: ' + e.message)
+    toast.error('Fehler', { text: e.message })
   }
 }
 
@@ -472,18 +468,6 @@ function statusLabel(status) {
   return { New: 'Neu vorgeschlagen', Accepted: 'Angenommen', Rejected: 'Abgelehnt' }[status] ?? status
 }
 
-function formatDate(dateStr) {
-  if (!dateStr) return ''
-  const date     = new Date(dateStr + 'T00:00:00')
-  const today    = new Date(); today.setHours(0, 0, 0, 0)
-  const tomorrow = new Date(today); tomorrow.setDate(today.getDate() + 1)
-  if (date.getTime() === today.getTime())    return 'Heute'
-  if (date.getTime() === tomorrow.getTime()) return 'Morgen'
-  return new Intl.DateTimeFormat('de-DE', {
-    weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric',
-  }).format(date)
-}
-
 function changeQty(product, delta) {
   const current = userOrders.value[product.id] ?? 0
   let next = current + delta
@@ -502,7 +486,7 @@ async function saveOrders() {
     await apiPut(`/food/mealProductOrder/${meal.value.id}`, { orders: userOrders.value })
     await load()
   } catch (e) {
-    alert('Fehler: ' + e.message)
+    toast.error('Fehler', { text: e.message })
   } finally {
     ordersSaving.value = false
   }
@@ -527,14 +511,14 @@ async function decideFood(foodId, status) {
       meal.value.foods = meal.value.foods.filter(f => f.id !== foodId)
     }
   } catch (e) {
-    alert('Fehler: ' + e.message)
+    toast.error('Fehler', { text: e.message })
   } finally {
     decidingFoodId.value = null
   }
 }
 
 async function deleteProduct(productId) {
-  if (!confirm('Gericht wirklich löschen?')) return
+  if (!await confirmDialog({ title: 'Gericht wirklich löschen?', confirmLabel: 'Löschen', danger: true })) return
   deletingProductId.value = productId
   try {
     await apiDelete(`/food/mealProduct/${productId}`)
@@ -542,7 +526,7 @@ async function deleteProduct(productId) {
     const { [productId]: _, ...rest } = userOrders.value
     userOrders.value = rest
   } catch (e) {
-    alert('Fehler: ' + e.message)
+    toast.error('Fehler', { text: e.message })
   } finally {
     deletingProductId.value = null
   }

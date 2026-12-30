@@ -174,6 +174,7 @@ import AppToggle from '@components/ui/AppToggle.vue'
 import DateTimeRangeField from '@components/ui/DateTimeRangeField.vue'
 import ImageCropModal from '@components/ui/ImageCropModal.vue'
 import OrganizationPicker from '@components/ui/OrganizationPicker.vue'
+import { confirmDialog } from '@utils/confirm'
 
 const props = defineProps({
   // Organisationen, in denen man Termine verwalten darf (CALENDAR_MANAGE)
@@ -268,7 +269,7 @@ function resetGallery(images = []) {
 }
 
 async function removeGalleryImage(img) {
-  if (!confirm(`„${img.Name}“ wirklich aus der Galerie entfernen?`)) return
+  if (!await confirmDialog({ title: `„${img.Name}“ wirklich aus der Galerie entfernen?`, confirmLabel: 'Entfernen', danger: true })) return
   error.value = null
   try {
     const event = await orgEventsStore.removeGalleryImage(editingId.value, img.ID)

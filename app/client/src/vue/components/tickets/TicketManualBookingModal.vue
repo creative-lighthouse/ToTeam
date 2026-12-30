@@ -18,17 +18,14 @@
         Interne Notiz
         <textarea v-model="form.note" rows="2" maxlength="2000" placeholder="z.B. reserviert für den Vorstand, telefonische Buchung …" />
       </label>
-      <label v-if="form.email" class="field ticket-manual-booking-modal_check">
-        <input v-model="form.sendEmail" type="checkbox" />
-        Ticket an diese Adresse schicken
-      </label>
+      <AppToggle v-if="form.email" v-model="form.sendEmail" label="Ticket an diese Adresse schicken" />
       <div v-if="error" class="app-modal_error">{{ error }}</div>
     </form>
 
     <template #actions>
       <AppButton variant="secondary" :disabled="saving" @click="close">Abbrechen</AppButton>
       <AppButton type="submit" form="ticket-manual-booking-form" variant="primary" :disabled="saving">
-        {{ saving ? 'Speichert…' : 'Blockieren' }}
+        {{ saving ? 'Speichern…' : 'Blockieren' }}
       </AppButton>
     </template>
   </AppModal>
@@ -39,6 +36,7 @@ import { ref } from 'vue'
 import { useTicketsStore } from '@stores/tickets'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
+import AppToggle from '@components/ui/AppToggle.vue'
 
 // state = neuer Stand der Verwaltung (bookings/…); conflict = Plätze waren schon belegt
 const emit = defineEmits(['saved', 'conflict'])

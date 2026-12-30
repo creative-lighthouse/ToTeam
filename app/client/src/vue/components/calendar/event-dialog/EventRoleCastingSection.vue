@@ -10,7 +10,7 @@
         title="Auf der Event-Seite bearbeiten"
         :to="{ name: 'EventDetail', params: { segment: event.EventURLSegment } }"
       >
-        <span class="icon-mask" :style="editIconStyle" aria-hidden="true" />
+        <PencilIcon aria-hidden="true" />
       </AppIconButton>
     </div>
 
@@ -32,12 +32,12 @@
 </template>
 
 <script setup>
+import { PencilIcon } from '@lucide/vue'
 import { computed } from 'vue'
 import { useAuthStore } from '@stores/auth'
 import AppIconButton from '@components/ui/AppIconButton.vue'
-import actionEdit from '../../../../../icons/actions/action_edit.svg'
+import { formatDate, formatTime } from '@utils/format'
 
-const editIconStyle = { maskImage: `url("${actionEdit}")`, WebkitMaskImage: `url("${actionEdit}")` }
 
 const props = defineProps({
   event: { type: Object, required: true },
@@ -53,10 +53,9 @@ const visible = computed(() => {
 })
 
 const multiDay = computed(() => (props.event.DateEnd || props.event.DateStart) !== props.event.DateStart)
-const dayFormat = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' })
 
 function formatWhen(a) {
-  const time = a.TimeStart ? `${a.TimeStart} – ${a.TimeEnd}` : 'ganztägig'
-  return multiDay.value ? `${dayFormat.format(new Date(`${a.Date}T00:00:00Z`))}, ${time}` : time
+  const time = a.TimeStart ? `${formatTime(a.TimeStart)} – ${formatTime(a.TimeEnd)}` : 'ganztägig'
+  return multiDay.value ? `${formatDate(a.Date, 'weekdayShort')}, ${time}` : time
 }
 </script>

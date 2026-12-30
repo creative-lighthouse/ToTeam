@@ -130,7 +130,7 @@
 :aria-controls="`${uid}-options`"
         @click="showOptions = !showOptions"
       >
-        <span class="icon-mask" :style="eyeIconStyle" aria-hidden="true" />
+        <EyeIcon class="icon-mask" aria-hidden="true" />
       </AppIconButton>
       <AppIconButton
         v-if="!inline"
@@ -141,16 +141,17 @@
 :aria-controls="`${uid}-schedule`"
         @click="showSchedule = !showSchedule"
       >
-        <span class="icon-mask" :style="timeIconStyle" aria-hidden="true" />
+        <ClockIcon class="icon-mask" aria-hidden="true" />
       </AppIconButton>
       <AppButton type="submit" variant="primary" class="feed-composer_submit" :disabled="saving || (isEmpty && !event) || textLength > MAX_LENGTH">
-        {{ saving ? 'Wird gespeichert…' : submitLabel }}
+        {{ saving ? 'Speichern…' : submitLabel }}
       </AppButton>
     </div>
   </form>
 </template>
 
 <script setup>
+import { ClockIcon, EyeIcon } from '@lucide/vue'
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useEditor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
@@ -158,9 +159,8 @@ import { useAnnouncementsStore } from '@stores/announcements'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
-import actionEye from '../../../../icons/actions/action_eye.svg'
-import actionTime from '../../../../icons/actions/action_time.svg'
 import AppSegmentedToggle from '@components/ui/AppSegmentedToggle.vue'
+import { formatDateTime } from '@utils/format'
 
 const props = defineProps({
   // Geteiltes Event (Summary bzw. öffentliche Daten) — der Text ist dann optional
@@ -179,8 +179,6 @@ const uid = `feed-composer-${Math.random().toString(36).slice(2, 8)}`
 // Interne Events lassen sich nur intern für ihre Organisation teilen (prüft auch das Backend)
 const eventIsInternal = computed(() => !!props.event && !props.event.IsPublic)
 
-const eyeIconStyle = { maskImage: `url("${actionEye}")`, WebkitMaskImage: `url("${actionEye}")` }
-const timeIconStyle = { maskImage: `url("${actionTime}")`, WebkitMaskImage: `url("${actionTime}")` }
 
 // Wie FeedPost::MAX_LENGTH im Backend (Zeichen ohne Formatierung)
 const MAX_LENGTH = 2000
@@ -249,10 +247,9 @@ function toLocalInput(date) {
 }
 const minReleaseDate = computed(() => toLocalInput(new Date()))
 const isScheduled = computed(() => !!releaseDate.value && new Date(releaseDate.value) > new Date())
-const dateTimeFormat = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
 const scheduleText = computed(() => [
-  isScheduled.value && `Geplant für ${dateTimeFormat.format(new Date(releaseDate.value))}.`,
-  expiryDate.value && `Sichtbar bis ${dateTimeFormat.format(new Date(expiryDate.value))}.`,
+  isScheduled.value && `Geplant für ${formatDateTime(releaseDate.value, 'short')}.`,
+  expiryDate.value && `Sichtbar bis ${formatDateTime(expiryDate.value, 'short')}.`,
 ].filter(Boolean).join(' ') || null)
 const error = ref(null)
 

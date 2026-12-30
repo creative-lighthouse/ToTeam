@@ -5,13 +5,9 @@
   <div class="section section--InventoryItemPublicPage">
     <div class="section_content">
 
-      <div v-if="loading" class="section_infobox">
-        <p>Lade Lagerpunkt…</p>
-      </div>
+      <AppState v-if="loading" kind="loading">Lade Lagerpunkt…</AppState>
 
-      <div v-else-if="error" class="section_infobox error">
-        <p>{{ error }}</p>
-      </div>
+      <AppState v-else-if="error" kind="error">{{ error }}</AppState>
 
       <!-- Gleiches Layout wie die geteilte Objektseite (pages/InventoryItemPublicPage.scss) -->
       <article v-else-if="location" class="inventory-public">
@@ -93,6 +89,7 @@ import { formatFieldValue } from '@utils/inventory'
 import AppButton from '@components/ui/AppButton.vue'
 import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
 import InventoryStorageContents from '@components/inventory/InventoryStorageContents.vue'
+import AppState from '@components/ui/AppState.vue'
 
 const route = useRoute()
 const router = useRouter()

@@ -185,6 +185,10 @@ body {
     --ColorStatusWarningAccent: #fff8df;
     --ColorStatusBad: #F44336;
     --ColorStatusBadAccent: #ffe7e5;
+    // Text in Statusfarbe auf den Accent-Flächen (Badges, Hinweise) — im Dark Mode hell
+    --ColorStatusGoodText: #2e7d32;
+    --ColorStatusWarningText: #b07800;
+    --ColorStatusBadText: #c62828;
 
     // Marker ausgeliehener Objekte ohne Namen — wie FALLBACK_COLOR in utils/eventItems.js
     --ColorPlanItem: #e67e22;
@@ -315,6 +319,9 @@ body.theme--dark {
     --ColorStatusWarningAccent: #3a3216;
     --ColorStatusBad: #f6685e;
     --ColorStatusBadAccent: #3d1f1d;
+    --ColorStatusGoodText: #8fd694;
+    --ColorStatusWarningText: #f0c75e;
+    --ColorStatusBadText: #ff8a80;
 
     --BoardDefault: #1e242c;
     --BoardDefaultBorder: #39414b;

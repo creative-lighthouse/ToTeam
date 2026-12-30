@@ -8,8 +8,8 @@
       </p>
     </header>
 
-    <p v-if="loading" class="text-archive_empty">Lade…</p>
-    <p v-else-if="!pages.length" class="text-archive_empty">Es gibt keine geschlossenen Notizbücher.</p>
+    <AppState v-if="loading" kind="loading">Lade…</AppState>
+    <AppState v-else-if="!pages.length">Es gibt keine geschlossenen Notizbücher.</AppState>
     <ul v-else class="text-archive_list">
       <li v-for="page in pages" :key="page.ID" class="text-archive_item">
         <router-link :to="`/text/${page.Hash}`" class="text-archive_link">
@@ -45,6 +45,8 @@ import { useTextStore } from '@stores/text'
 import { toast } from '@utils/toast'
 import AppButton from '@components/ui/AppButton.vue'
 import TextPageIcon from '@components/text/TextPageIcon.vue'
+import { formatDate } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
 /**
  * Archiv des Text-Totems (views/Text.vue, `/text?view=archive`): die
@@ -55,11 +57,6 @@ const router = useRouter()
 const pages = ref([])
 const loading = ref(false)
 const busy = ref(null)
-
-const dateFormat = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' })
-function formatDate(value) {
-  return value ? dateFormat.format(new Date(value.replace(' ', 'T'))) : ''
-}
 
 async function load() {
   if (!store.organizationId) return

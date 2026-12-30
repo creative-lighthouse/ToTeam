@@ -6,7 +6,7 @@
   <AppModal
     ref="modal"
     class="app-confirm-modal"
-    :class="{ 'app-confirm-modal--danger': request?.danger }"
+    :class="{ 'app-confirm-modal--danger': request?.danger, 'app-confirm-modal--no-text': !paragraphs.length }"
     :title="request?.title || ''"
     @close="finish(false)"
   >

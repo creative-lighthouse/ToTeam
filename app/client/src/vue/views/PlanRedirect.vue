@@ -1,13 +1,14 @@
 <template>
   <div class="section">
     <div class="section_content">
-      <p v-if="error" class="section_infobox error">{{ error }}</p>
-      <p v-else class="section_infobox">Öffne Plan…</p>
+      <AppState v-if="error" kind="error">{{ error }}</AppState>
+      <AppState v-else kind="loading">Öffne Plan…</AppState>
     </div>
   </div>
 </template>
 
 <script setup>
+import AppState from '@components/ui/AppState.vue'
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTextStore } from '@stores/text'

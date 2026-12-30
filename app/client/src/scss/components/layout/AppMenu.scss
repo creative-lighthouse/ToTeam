@@ -404,15 +404,6 @@
 }
 
 // Nur für Screenreader (z.B. "ungelesen" hinter der Zahl im Badge)
-.nav_sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-}
-
 // Zahl offener Aufgaben an einem Menüpunkt (wie die Mitteilungen im Header)
 .AppMenu .nav_icon {
     position: relative;

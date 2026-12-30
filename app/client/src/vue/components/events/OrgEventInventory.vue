@@ -33,18 +33,17 @@
         title="Notiz bearbeiten"
         @click="emit('edit', item)"
       >
-        <span class="icon-mask" :style="editIconStyle" aria-hidden="true" />
+        <PencilIcon aria-hidden="true" />
       </AppIconButton>
     </li>
   </ul>
 </template>
 
 <script setup>
+import { PencilIcon } from '@lucide/vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import { itemBadgeStyle, itemMarkerText } from '@utils/eventItems'
-import actionEdit from '../../../../icons/actions/action_edit.svg'
 
-const editIconStyle = { maskImage: `url("${actionEdit}")`, WebkitMaskImage: `url("${actionEdit}")` }
 
 const props = defineProps({
   // items aus GET /maps/eventPlans/{id}

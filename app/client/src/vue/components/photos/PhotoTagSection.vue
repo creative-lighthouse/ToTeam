@@ -30,7 +30,7 @@
           :aria-label="`${item.label} entfernen`"
           :disabled="disabled"
           @click="emit('remove', item)"
-        >×</button>
+        >✕</button>
       </li>
       <li v-if="canAdd && !adding">
         <button

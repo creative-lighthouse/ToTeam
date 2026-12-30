@@ -1,28 +1,23 @@
 <template>
-  <AppModal ref="modal" class="task-rooms-modal" title="Räume verwalten" @close="close">
-    <form id="task-rooms-form" @submit.prevent="submit">
+  <AppModal ref="modal" class="task-rooms-modal" title="Räume verwalten" @close="saver.flush()">
+    <div>
 
-      <div v-if="loadingRooms" class="task-rooms-modal_loading">Lade Räume…</div>
+      <AppState v-if="loadingRooms" kind="loading">Lade Räume…</AppState>
 
-      <div v-else-if="roomOptions.length === 0" class="task-rooms-modal_loading">
-        Keine Räume in dieser Organisation.
-      </div>
+      <AppState v-else-if="roomOptions.length === 0">Keine Räume in dieser Organisation.</AppState>
 
-      <div v-else class="task-rooms-modal_list">
-        <label v-for="r in roomOptions" :key="r.ID" class="task-rooms-modal_option">
-          <input type="checkbox" :value="r.ID" v-model="selected" />
-          <span>{{ r.Title }}</span>
-        </label>
-      </div>
-
-      <div v-if="error" class="app-modal_error">{{ error }}</div>
-    </form>
+      <AppChipSelect
+        v-else
+        v-model="selected"
+        aria-label="Räume"
+        @update:model-value="saver.schedule()"
+        :options="roomOptions.map(r => ({ value: r.ID, label: r.Title }))"
+      />
+    </div>
 
     <template #actions>
-      <AppButton variant="secondary" :disabled="saving" @click="close">Abbrechen</AppButton>
-      <AppButton type="submit" form="task-rooms-form" variant="primary" :disabled="saving || loadingRooms">
-        {{ saving ? 'Speichern…' : 'Speichern' }}
-      </AppButton>
+      <AppSaveState :state="saver.state.value" :error="saver.error.value" />
+      <AppButton variant="primary" @click="done">Fertig</AppButton>
     </template>
   </AppModal>
 </template>
@@ -33,6 +28,10 @@ import { useTasksStore } from '@stores/tasks'
 import { useRoomsStore } from '@stores/rooms'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
+import AppChipSelect from '@components/ui/AppChipSelect.vue'
+import AppState from '@components/ui/AppState.vue'
+import AppSaveState from '@components/ui/AppSaveState.vue'
+import { useDirectSave } from '@utils/useDirectSave'
 
 const props = defineProps({
   taskId: { type: Number, required: true },
@@ -44,14 +43,12 @@ const tasksStore = useTasksStore()
 const roomsStore = useRoomsStore()
 
 const modal = ref(null)
-const saving = ref(false)
 const loadingRooms = ref(false)
-const error = ref(null)
 const roomOptions = ref([])
 const selected = ref([])
 
 async function open() {
-  error.value = null
+  saver.reset()
   selected.value = [...props.currentRoomIds]
   loadingRooms.value = true
   try {
@@ -67,24 +64,15 @@ function close() {
   modal.value?.close()
 }
 
-async function submit() {
-  saving.value = true
-  error.value = null
+// Jede Änderung wird direkt gespeichert
+const saver = useDirectSave(async () => {
+  const response = await tasksStore.updateTask(props.taskId, { RoomIDs: selected.value.map(id => parseInt(id)) }, { silent: true })
+  if (!response.success) throw new Error(response.error || 'Fehler beim Speichern der Räume.')
+  emit('saved', response.data.task)
+})
 
-  try {
-    const response = await tasksStore.updateTask(props.taskId, { RoomIDs: selected.value.map(id => parseInt(id)) })
-
-    if (response.success) {
-      emit('saved', response.data.task)
-      close()
-    } else {
-      error.value = response.error || 'Fehler beim Speichern der Räume.'
-    }
-  } catch (err) {
-    error.value = err.message || 'Unbekannter Fehler.'
-  } finally {
-    saving.value = false
-  }
+async function done() {
+  if (await saver.flush()) close()
 }
 
 defineExpose({ open, close })

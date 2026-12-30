@@ -15,7 +15,7 @@
                     aria-label="QR-Code anzeigen"
                     @click="qrModal?.open()"
                 >
-                    <img src="/app/client/icons/actions/action_qrcode.svg" alt="">
+                    <QrCodeIcon aria-hidden="true" />
                 </AppIconButton>
 
                 <div class="profile-image">
@@ -50,7 +50,7 @@
                         </tr>
                         <tr v-if="profile.Joindate">
                             <th>Mitglied seit</th>
-                            <td>{{ formatDate(profile.Joindate) }}</td>
+                            <td>{{ formatDate(profile.Joindate) || '–' }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -80,6 +80,7 @@
 </template>
 
 <script setup>
+import { QrCodeIcon } from '@lucide/vue'
 import { orgPath } from '@utils/orgLinks'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
@@ -89,6 +90,7 @@ import QrCodeModal from '@components/ui/QrCodeModal.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
+import { formatDate } from '@utils/format'
 
 const route    = useRoute()
 const loading  = ref(true)
@@ -120,12 +122,6 @@ onMounted(async () => {
     loading.value = false
   }
 })
-
-function formatDate(dateStr) {
-  if (!dateStr) return '–'
-  const d = new Date(dateStr + 'T00:00:00')
-  return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
-}
 
 function calcAge(dateStr) {
   if (!dateStr) return '–'

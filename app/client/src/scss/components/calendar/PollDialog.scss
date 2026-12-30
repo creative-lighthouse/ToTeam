@@ -108,7 +108,8 @@
         cursor: pointer;
         transition: background-color 0.15s ease, border-color 0.15s ease;
 
-        img {
+        img,
+        svg {
             width: 18px;
             height: 18px;
             opacity: 0.45;
@@ -121,7 +122,8 @@
         &--positive { --vote-color: var(--ColorStatusGood);    --vote-accent: var(--ColorStatusGoodAccent); }
 
         @include hover {
-            img {
+            img,
+            svg {
                 opacity: 1;
                 filter: none;
             }
@@ -132,7 +134,8 @@
             background-color: var(--vote-accent);
             color: var(--ColorBlack);
 
-            img {
+            img,
+            svg {
                 opacity: 1;
                 filter: none;
             }
@@ -158,7 +161,6 @@
 }
 
 .poll-finalize-modal {
-    max-width: 480px;
     text-align: left;
 
     .poll-finalize-modal_count {
@@ -168,8 +170,8 @@
         font-size: 12px;
         font-weight: 700;
 
-        &--accept  { background-color: var(--ColorStatusGoodAccent); color: #2e7d32; }
-        &--maybe   { background-color: var(--ColorStatusWarningAccent); color: #b07800; }
+        &--accept  { background-color: var(--ColorStatusGoodAccent); color: var(--ColorStatusGoodText); }
+        &--maybe   { background-color: var(--ColorStatusWarningAccent); color: var(--ColorStatusWarningText); }
         &--decline { background-color: var(--ColorStatusBadAccent); color: var(--ColorStatusBad); }
     }
 

@@ -23,7 +23,7 @@
       @click="$emit('style', { [b.key]: styleState[b.key] ? null : 1 })"
     ><component :is="b.icon" :size="16" /></button>
 
-    <div class="sheet-toolbar_color">
+    <div class="sheet-toolbar_color" @keydown.esc.stop="palette = null">
       <button type="button" class="sheet-toolbar_btn" title="Textfarbe" @click="toggle('c')">
         <BaselineIcon :size="16" />
         <span class="sheet-toolbar_swatch" :style="{ background: styleState.c || 'currentColor' }" />

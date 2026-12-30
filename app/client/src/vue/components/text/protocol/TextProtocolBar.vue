@@ -14,9 +14,9 @@
             @blur="editingDate = false"
           />
           <button v-else-if="canEdit" type="button" class="text-protocol-summary_count" title="Datum ändern" @click="startDate">
-            {{ protocol.ProtocolDate ? formatDate(protocol.ProtocolDate) : 'Datum setzen' }}
+            {{ protocol.ProtocolDate ? formatDate(protocol.ProtocolDate, 'weekday') : 'Datum setzen' }}
           </button>
-          <span v-else>{{ protocol.ProtocolDate ? formatDate(protocol.ProtocolDate) : '—' }}</span>
+          <span v-else>{{ protocol.ProtocolDate ? formatDate(protocol.ProtocolDate, 'weekday') : '—' }}</span>
         </dd>
       </div>
       <div class="text-protocol-summary_fact">
@@ -53,6 +53,8 @@ import { CalendarDaysIcon, CalendarClockIcon, UsersIcon, ExternalLinkIcon } from
 import { useTextStore } from '@stores/text'
 import TextProtocolAttendanceModal from '@components/text/protocol/TextProtocolAttendanceModal.vue'
 import TextAppointmentPickerModal from '@components/text/protocol/TextAppointmentPickerModal.vue'
+import { toast } from '@utils/toast'
+import { formatDate } from '@utils/format'
 
 /**
  * Protokoll-Leiste eines Dokuments mit verknüpftem Termin: Datum, Termin und
@@ -77,11 +79,6 @@ const appointmentLink = computed(() => ({
   query: { date: protocol.value.Appointment.DateStart, eventID: protocol.value.Appointment.ID },
 }))
 
-const dateFormat = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })
-function formatDate(value) {
-  return dateFormat.format(new Date(`${value}T12:00:00`))
-}
-
 async function startDate() {
   editingDate.value = true
   await nextTick()
@@ -92,7 +89,7 @@ async function startDate() {
 async function saveDate(value) {
   editingDate.value = false
   const response = await store.saveProtocol(props.page.ID, { ProtocolDate: value || null })
-  if (!response?.success) alert('Fehler: ' + (response?.error || 'Datum konnte nicht gespeichert werden.'))
+  if (!response?.success) toast.error('Fehler', { text: (response?.error || 'Datum konnte nicht gespeichert werden.') })
 }
 
 defineExpose({ openPicker: () => pickerModal.value?.open() })

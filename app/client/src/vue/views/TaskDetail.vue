@@ -2,13 +2,10 @@
   <div class="section section--TaskDetailPage">
     <div class="section_content">
 
-      <div v-if="loading" class="section_infobox">
-        <p>Lade Aufgabe…</p>
-      </div>
+      <AppState v-if="loading" kind="loading">Lade Aufgabe…</AppState>
 
-      <div v-else-if="!task" class="section_infobox">
-        <p>Aufgabe nicht gefunden.</p>
-      </div>
+      <AppState v-else-if="loadError" kind="error" @retry="loadTask(route.params.hash)">Fehler beim Laden: {{ loadError }}</AppState>
+      <AppState v-else-if="!task">Aufgabe nicht gefunden.</AppState>
 
       <div v-else class="task-detail">
 
@@ -44,22 +41,22 @@
           <div class="task-detail_header-actions">
             <!-- Share link button -->
             <AppIconButton variant="neutral" :aria-label="copied ? 'Kopiert!' : 'Link teilen'" :title="copied ? 'Kopiert!' : 'Link teilen'" @click="copyShareLink">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+              <Share2Icon aria-hidden="true" />
             </AppIconButton>
 
             <!-- History button -->
             <AppIconButton variant="neutral" aria-label="Verlauf anzeigen" title="Verlauf anzeigen" @click="historyModal?.open()">
-              <span class="icon-mask" :style="historyIconStyle" />
+              <HistoryIcon class="icon-mask" aria-hidden="true" />
             </AppIconButton>
 
             <!-- Edit button -->
             <AppIconButton v-if="task.CanEdit" variant="primary" aria-label="Aufgabe bearbeiten" title="Aufgabe bearbeiten" @click="editModal?.open()">
-              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              <PencilIcon aria-hidden="true" />
             </AppIconButton>
 
             <!-- Delete button -->
             <AppIconButton v-if="task.CanDelete" variant="danger" aria-label="Aufgabe löschen" title="Aufgabe löschen" @click="deleteModal?.open()">
-              <span class="icon-mask" :style="trashIconStyle" />
+              <Trash2Icon aria-hidden="true" />
             </AppIconButton>
           </div>
         </div>
@@ -122,14 +119,14 @@
           <div class="task-detail_rooms-header">
             <h3 class="hl3">Räume</h3>
             <AppIconButton variant="neutral" aria-label="Raum hinzufügen" title="Raum hinzufügen" @click="roomsModal?.open()">
-              <span class="icon-mask" :style="addRoomIconStyle" />
+              <DoorOpenIcon class="icon-mask" aria-hidden="true" />
             </AppIconButton>
           </div>
 
           <div v-if="task.Rooms?.length" class="task-detail_room-chips">
             <span v-for="r in task.Rooms" :key="r.ID" class="task-detail_room-chip">{{ r.Title }}</span>
           </div>
-          <div v-else class="section_infobox"><p>Diese Aufgabe ist noch keinem Raum zugeordnet.</p></div>
+          <AppState v-else>Diese Aufgabe ist noch keinem Raum zugeordnet.</AppState>
         </div>
 
         <!-- Subtasks -->
@@ -137,7 +134,7 @@
           <div class="task-detail_subtasks-header">
             <h3 class="hl3">Unteraufgaben</h3>
             <AppIconButton variant="primary" aria-label="Unteraufgabe hinzufügen" title="Unteraufgabe hinzufügen" @click="subtaskModal?.open()">
-              <span class="icon-mask" :style="addTaskIconStyle" />
+              <ListPlusIcon class="icon-mask" aria-hidden="true" />
             </AppIconButton>
           </div>
 
@@ -145,7 +142,7 @@
 
           <template v-if="task.SubTasks?.length">
             <!-- Filter und Ansicht wie in der Übersicht, aber lokal (unabhängig von deren Filtern) -->
-            <AppSearchBar v-model="subFilters.search" placeholder="Unteraufgaben suchen…">
+            <AppSearchBar v-model="subFilters.search" class="app-search-bar--framed" placeholder="Unteraufgaben suchen…">
               <template #filters>
                 <TaskFilterControls
                   v-model:organization-id="subFilters.organizationId"
@@ -166,12 +163,14 @@
               @open="openTask"
               @move="onSubtaskMove"
             />
-            <div v-else class="section_infobox">
+            <AppState v-else>
               <p>Keine passenden Unteraufgaben.</p>
-              <AppButton size="small" variant="secondary" @click="resetSubFilters">Filter zurücksetzen</AppButton>
-            </div>
+              <template #actions>
+                <AppButton size="small" variant="secondary" @click="resetSubFilters">Filter zurücksetzen</AppButton>
+              </template>
+            </AppState>
           </template>
-          <div v-else class="section_infobox"><p>Noch keine Unteraufgaben.</p></div>
+          <AppState v-else>Noch keine Unteraufgaben.</AppState>
         </div>
 
       </div>
@@ -230,6 +229,7 @@
 </template>
 
 <script setup>
+import { Trash2Icon, DoorOpenIcon, HistoryIcon, ListPlusIcon, PencilIcon, Share2Icon } from '@lucide/vue'
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTasksStore } from '@stores/tasks'
@@ -254,15 +254,8 @@ import TaskEditModal from '@components/tasks/TaskEditModal.vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import HistoryModal from '@components/history/HistoryModal.vue'
-import actionAddRoom from '../../../icons/actions/action_addroom.svg'
-import actionAddTask from '../../../icons/actions/action_addtask.svg'
-import actionHistory from '../../../icons/actions/action_history.svg'
-import actionTrash from '../../../icons/actions/action_trash.svg'
+import AppState from '@components/ui/AppState.vue'
 
-const addRoomIconStyle = { maskImage: `url("${actionAddRoom}")`, WebkitMaskImage: `url("${actionAddRoom}")` }
-const addTaskIconStyle = { maskImage: `url("${actionAddTask}")`, WebkitMaskImage: `url("${actionAddTask}")` }
-const historyIconStyle = { maskImage: `url("${actionHistory}")`, WebkitMaskImage: `url("${actionHistory}")` }
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const route = useRoute()
 const router = useRouter()
@@ -273,6 +266,7 @@ pageHeaderStore.setHeader('Aufgabe')
 
 const task = ref(null)
 const loading = ref(true)
+const loadError = ref(null)
 const copied = ref(false)
 const changingStatus = ref(false)
 const supportersModal = ref(null)
@@ -387,6 +381,7 @@ function onTaskDeleted() {
 
 async function loadTask(hash) {
   loading.value = true
+  loadError.value = null
   let found = null
 
   // Try from store cache first
@@ -399,7 +394,11 @@ async function loadTask(hash) {
       found = store.tasks.find(t => t.Hash === hash) ?? null
     }
     if (!found) {
-      found = await store.fetchTaskByHash(hash)
+      try {
+        found = await store.fetchTaskByHash(hash)
+      } catch (err) {
+        loadError.value = err.message
+      }
     }
   }
 
@@ -424,7 +423,7 @@ async function copyShareLink() {
     copied.value = true
     setTimeout(() => { copied.value = false }, 2000)
   } catch {
-    prompt('Link kopieren:', url)
+    toast.error('Link konnte nicht kopiert werden', { text: url, duration: 0 })
   }
 }
 

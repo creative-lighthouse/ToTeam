@@ -1,5 +1,5 @@
 <template>
-  <AppModal ref="modal" class="poll-dialog" @close="$emit('close')">
+  <AppModal ref="modal" class="event-modal poll-dialog" @close="$emit('close')">
     <template #header>
       <AppOrgLogo
         v-if="primaryOrg"
@@ -11,7 +11,7 @@
       <div class="event_title">
         <h2 class="hl2">{{ event.Title }}</h2>
         <p class="poll-badge" title="Terminfindung">
-          <span class="poll-badge_icon" :style="scheduleIconStyle" aria-hidden="true"></span>
+          <CalendarClockIcon class="poll-badge_icon" aria-hidden="true" />
         </p>
       </div>
     </template>
@@ -23,7 +23,7 @@
               aria-label="Terminfindung bearbeiten"
               @click="$emit('edit-poll', event)"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              <PencilIcon aria-hidden="true" />
             </AppIconButton>
           </div>
 
@@ -93,7 +93,7 @@
                     :title="`${choice.label} (${count(option, choice.value)})`"
                     @click="vote(option, choice.value)"
                   >
-                    <img :src="choice.icon" alt="">
+                    <component :is="choice.icon" :class="statusIconClass(choice.entry)" aria-hidden="true" />
                     <span aria-hidden="true">{{ count(option, choice.value) }}</span>
                   </button>
                 </div>
@@ -150,15 +150,8 @@ import { vContextMenu, profileMenuItem } from '@utils/contextMenu'
 import { vRovingFocus } from '@utils/rovingFocus'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
 import PollFinalizeModal from '@components/calendar/PollFinalizeModal.vue'
-import ScheduleIcon from '../../../../icons/actions/action_schedule.svg'
-import AcceptIcon from '../../../../icons/states/participation_accept.svg'
-import MaybeIcon from '../../../../icons/states/participation_maybe.svg'
-import DeclineIcon from '../../../../icons/states/participation_decline.svg'
-
-const scheduleIconStyle = {
-  maskImage: `url("${ScheduleIcon}")`,
-  WebkitMaskImage: `url("${ScheduleIcon}")`,
-}
+import { CalendarClockIcon, PencilIcon } from '@lucide/vue'
+import { PARTICIPATION_ICONS, statusIconClass } from '@utils/statusIcons'
 
 const props = defineProps({
   event: { type: Object, required: true }
@@ -187,9 +180,9 @@ const statusMessage = ref(null)
 const votingOptionId = ref(null)
 
 const VOTE_OPTIONS = [
-  { value: 'Decline', label: 'Absagen', tone: 'negative', icon: DeclineIcon },
-  { value: 'Maybe', label: 'Vielleicht', tone: 'warning', icon: MaybeIcon },
-  { value: 'Accept', label: 'Zusagen', tone: 'positive', icon: AcceptIcon },
+  { value: 'Decline', label: 'Absagen', tone: 'negative', icon: PARTICIPATION_ICONS.Decline.icon, entry: PARTICIPATION_ICONS.Decline },
+  { value: 'Maybe', label: 'Vielleicht', tone: 'warning', icon: PARTICIPATION_ICONS.Maybe.icon, entry: PARTICIPATION_ICONS.Maybe },
+  { value: 'Accept', label: 'Zusagen', tone: 'positive', icon: PARTICIPATION_ICONS.Accept.icon, entry: PARTICIPATION_ICONS.Accept },
 ]
 
 // Anzahl direkt aus den Participations zählen statt aus VotedYes/-Maybe/-No:

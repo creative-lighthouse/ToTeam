@@ -2,11 +2,11 @@
   <div class="section section--MoneyAccountDetailPage">
     <div class="section_content">
 
-      <div v-if="loading" class="section_infobox"><p>Lade Budget…</p></div>
+      <AppState v-if="loading" kind="loading">Lade Budget…</AppState>
 
-      <div v-else-if="!budget" class="section_infobox">
-        <p>Budget nicht gefunden.</p>
-      </div>
+      <AppState v-else-if="store.error" kind="error" @retry="reload">Fehler beim Laden: {{ store.error }}</AppState>
+
+      <AppState v-else-if="!budget">Budget nicht gefunden.</AppState>
 
       <div v-else class="money-detail">
 
@@ -22,7 +22,7 @@
               aria-label="Budget bearbeiten"
               @click="budgetModal?.open(budget)"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              <PencilIcon aria-hidden="true" />
             </AppIconButton>
             <AppIconButton
               v-if="account.Permissions.canManageBudgets"
@@ -30,7 +30,7 @@
               aria-label="Budget löschen"
               @click="removeBudget"
             >
-              <span class="icon-mask" :style="trashIconStyle" />
+              <Trash2Icon aria-hidden="true" />
             </AppIconButton>
           </div>
         </div>
@@ -47,10 +47,10 @@
         <section class="money-section">
           <div class="money-section_heading-row">
             <h3 class="hl3 money-section_title">Buchungen ({{ entries.length }})</h3>
-            <AppButton v-if="canEnterEntry" size="default" variant="primary" @click="openEntryModal(null)">+ Buchung</AppButton>
+            <AppButton v-if="canEnterEntry" class="app-create-button" size="default" variant="primary" aria-label="Buchung erfassen" title="Buchung erfassen" @click="openEntryModal(null)">+ Neu</AppButton>
           </div>
 
-          <div v-if="entries.length === 0" class="section_infobox"><p>Noch keine Buchungen für dieses Budget erfasst.</p></div>
+          <AppState v-if="entries.length === 0">Noch keine Buchungen für dieses Budget erfasst.</AppState>
 
           <div v-else class="money-entry-list">
             <div
@@ -70,13 +70,7 @@
       </div>
     </div>
 
-    <!-- Floating action button -->
-    <button
-      v-if="canEnterEntry"
-      class="money-fab"
-      title="Ausgabe/Einnahme erfassen"
-      @click="openEntryModal(null)"
-    >+ Buchung</button>
+    <AppFab v-if="canEnterEntry" label="Buchung erfassen" @click="openEntryModal(null)" />
 
     <MoneyEntryModal
       v-if="account"
@@ -105,6 +99,7 @@
 </template>
 
 <script setup>
+import { Trash2Icon, PencilIcon } from '@lucide/vue'
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { toast } from '@utils/toast'
 import { useRoute, useRouter } from 'vue-router'
@@ -117,10 +112,12 @@ import MoneyEntryRow from '@components/money/MoneyEntryRow.vue'
 import MoneyBudgetProgress from '@components/money/MoneyBudgetProgress.vue'
 import MoneySettleModal from '@components/money/MoneySettleModal.vue'
 import AppButton from '@components/ui/AppButton.vue'
+import AppFab from '@components/ui/AppFab.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
-import actionTrash from '../../../icons/actions/action_trash.svg'
+import { confirmDialog } from '@utils/confirm'
+import { formatCurrency } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const route = useRoute()
 const router = useRouter()
@@ -141,10 +138,6 @@ const settleModal = ref(null)
 const canEnterEntry = computed(() =>
   !!(account.value?.Permissions.canEnterDeposit || account.value?.Permissions.canEnterWithdrawal)
 )
-
-function formatCurrency(value) {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value || 0)
-}
 
 function openEntryModal(entry) {
   entryModal.value?.open(entry, entry ? null : budget.value?.ID ?? null)
@@ -170,7 +163,7 @@ function openEntryDetail(entry) {
 
 async function removeBudget() {
   if (!budget.value) return
-  if (!confirm(`Budget "${budget.value.Title}" wirklich löschen? Buchungen bleiben erhalten, verlieren aber die Budget-Zuordnung.`)) return
+  if (!await confirmDialog({ title: `Budget „${budget.value.Title}“ wirklich löschen?`, text: `Buchungen bleiben erhalten, verlieren aber die Budget-Zuordnung.`, confirmLabel: 'Löschen', danger: true })) return
 
   const response = await store.removeBudget(budget.value.ID)
   if (response.success) {

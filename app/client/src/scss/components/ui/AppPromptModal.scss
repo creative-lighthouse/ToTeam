@@ -1,0 +1,17 @@
+@use "../../base/variables" as *;
+
+// Eingabedialog (ui/AppPromptModal, utils/prompt.js)
+.app-prompt-modal {
+    text-align: left;
+
+    .app-modal_body {
+        padding: 16px;
+    }
+}
+
+.app-prompt-modal_text {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ColorDarkGray);
+}

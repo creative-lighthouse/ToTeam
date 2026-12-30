@@ -3,22 +3,18 @@
     <div class="section_content">
 
       <!-- Search + Add button row -->
-      <AppSearchBar v-model="search" placeholder="Links durchsuchen…">
-        <template v-if="adminOrgIDs.length > 0" #actions>
-          <AppButton variant="primary" @click="openAddModal">+ Link hinzufügen</AppButton>
-        </template>
-      </AppSearchBar>
+      <AppSearchBar
+        v-model="search"
+        placeholder="Links durchsuchen…"
+        :create-label="adminOrgIDs.length > 0 ? 'Link hinzufügen' : ''"
+        @create="openAddModal"
+      />
 
       <!-- Loading -->
-      <div v-if="loading" class="section_infobox">
-        <p>Lade Links…</p>
-      </div>
+      <AppState v-if="loading" kind="loading">Lade Links…</AppState>
 
       <!-- Error -->
-      <div v-else-if="loadError" class="section_infobox error">
-        <p>Fehler beim Laden: {{ loadError }}</p>
-        <AppButton variant="primary" @click="fetchLinks">Erneut versuchen</AppButton>
-      </div>
+      <AppState v-else-if="loadError" kind="error" @retry="fetchLinks">Fehler beim Laden: {{ loadError }}</AppState>
 
       <!-- Links list -->
       <div v-else class="links-list">
@@ -40,8 +36,8 @@
               class="link-item__icon"
               :class="link.LinkKind === 'file' ? 'link-item__icon--file' : 'link-item__icon--external'"
             >
-              <svg v-if="link.LinkKind === 'file'" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <svg v-else xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              <DownloadIcon v-if="link.LinkKind === 'file'" :size="20" aria-hidden="true" />
+              <LinkIcon v-else :size="20" aria-hidden="true" />
             </span>
             <div class="link-item__body">
               <span class="link-item__title">{{ link.Title }}</span>
@@ -68,22 +64,20 @@
               :aria-label="`Link „${link.Title}“ bearbeiten`"
               @click="openEditModal(link)"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              <PencilIcon aria-hidden="true" />
             </AppIconButton>
             <AppIconButton
               variant="danger"
               :aria-label="`Link „${link.Title}“ löschen`"
               @click="deleteLink(link)"
             >
-              <span class="icon-mask" :style="trashIconStyle" />
+              <Trash2Icon aria-hidden="true" />
             </AppIconButton>
           </div>
         </div>
 
         <!-- Empty state -->
-        <div v-if="filteredLinks.length === 0" class="section_infobox">
-          <p>Keine Links gefunden.</p>
-        </div>
+        <AppState v-if="filteredLinks.length === 0">Keine Links gefunden.</AppState>
       </div>
 
     </div>
@@ -162,6 +156,7 @@
 </template>
 
 <script setup>
+import { DownloadIcon, LinkIcon, PencilIcon, Trash2Icon } from '@lucide/vue'
 import { ref, computed, onMounted } from 'vue'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import { apiGet, apiPost, apiPut, apiDelete, apiPostForm, clearCacheForEndpoint } from '@utils/api'
@@ -173,9 +168,10 @@ import AppToggle from '@components/ui/AppToggle.vue'
 import AppSegmentedToggle from '@components/ui/AppSegmentedToggle.vue'
 import AppFileUpload from '@components/ui/AppFileUpload.vue'
 import OrganizationPicker from '@components/ui/OrganizationPicker.vue'
-import actionTrash from '../../../icons/actions/action_trash.svg'
+import { confirmDialog } from '@utils/confirm'
+import { toast } from '@utils/toast'
+import AppState from '@components/ui/AppState.vue'
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 usePageHeaderStore().setHeader('Links', 'Wichtige Links und Ressourcen für dein Team.')
 
@@ -357,13 +353,13 @@ async function submitModal() {
 }
 
 async function deleteLink(link) {
-  if (!confirm(`Link „${link.Title}" wirklich löschen?`)) return
+  if (!await confirmDialog({ title: `Link „${link.Title}“ wirklich löschen?`, confirmLabel: 'Löschen', danger: true })) return
   try {
     await apiDelete(`/links/remove/${link.ID}`)
     await clearCacheForEndpoint('/links')
     await fetchLinks()
   } catch (e) {
-    alert('Fehler beim Löschen: ' + e.message)
+    toast.error('Fehler beim Löschen', { text: e.message })
   }
 }
 

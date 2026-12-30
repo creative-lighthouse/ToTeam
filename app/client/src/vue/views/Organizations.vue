@@ -1,25 +1,14 @@
 <template>
   <div class="section section--OrganizationsPage">
     <div class="section_content">
-      <AppSearchBar v-model="search" placeholder="Organisationen durchsuchen…">
-        <template #actions>
-          <AppButton variant="primary" title="Organisation erstellen" aria-label="Organisation erstellen" @click="createModal?.open()">+ Neu</AppButton>
-        </template>
-      </AppSearchBar>
+      <AppSearchBar v-model="search" placeholder="Organisationen durchsuchen…" create-label="Organisation erstellen" @create="createModal?.open()" />
 
-      <div v-if="store.loading" class="section_infobox">
-        <p>Lade Organisationen...</p>
-      </div>
+      <AppState v-if="store.loading" kind="loading">Lade Organisationen…</AppState>
 
-      <div v-else-if="store.error" class="section_infobox">
-        <p>Fehler beim Laden: {{ store.error }}</p>
-        <AppButton variant="primary" @click="store.fetchOrganizations(true)">Erneut versuchen</AppButton>
-      </div>
+      <AppState v-else-if="store.error" kind="error" @retry="store.fetchOrganizations(true)">Fehler beim Laden: {{ store.error }}</AppState>
 
       <template v-else>
-        <div v-if="filteredOrganizations.length === 0" class="section_infobox">
-          <p>Keine Organisationen gefunden.</p>
-        </div>
+        <AppState v-if="filteredOrganizations.length === 0">Keine Organisationen gefunden.</AppState>
 
         <div v-else class="organizations-list">
           <OrganizationCard
@@ -51,6 +40,7 @@ import OrganizationCreateModal from '@components/organizations/OrganizationCreat
 import OrgGuestClaimModal from '@components/organizations/OrgGuestClaimModal.vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppSearchBar from '@components/ui/AppSearchBar.vue'
+import AppState from '@components/ui/AppState.vue'
 
 const route = useRoute()
 const store = useOrganizationsStore()

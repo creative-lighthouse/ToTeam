@@ -1,7 +1,7 @@
 <template>
   <AppModal
     ref="modal"
-    class="calendar-entry-create-modal"
+    class="event-modal calendar-entry-create-modal"
     :title="headerTitle"
     :tabs="visibleTabs"
     :tab="activeTab"
@@ -168,7 +168,7 @@
                                 :disabled="poll.options.length <= 2"
                                 @click="removePollOption(index)"
                             >
-                                <span class="icon-mask" :style="trashIconStyle" />
+                                <Trash2Icon aria-hidden="true" />
                             </AppIconButton>
                         </div>
                     </div>
@@ -193,10 +193,10 @@
           :disabled="absenceSubmitting"
           @click="deleteAbsence"
         >
-          <span class="icon-mask" :style="trashIconStyle" />
+          <Trash2Icon aria-hidden="true" />
         </AppIconButton>
         <AppButton type="submit" form="absence-form" variant="primary" :disabled="absenceSubmitting">
-          {{ absenceSubmitting ? 'Wird gespeichert…' : (editMode === 'absence' ? 'Speichern' : 'Abwesenheit eintragen') }}
+          {{ absenceSubmitting ? 'Speichern…' : (editMode === 'absence' ? 'Speichern' : 'Abwesenheit eintragen') }}
         </AppButton>
       </template>
       <template v-else-if="activeTab === 'appointment' && canManageContent">
@@ -209,10 +209,10 @@
           :disabled="apptSubmitting"
           @click="deleteAppointment"
         >
-          <span class="icon-mask" :style="trashIconStyle" />
+          <Trash2Icon aria-hidden="true" />
         </AppIconButton>
         <AppButton type="submit" form="appointment-form" variant="primary" :disabled="apptSubmitting">
-          {{ apptSubmitting ? 'Wird gespeichert…' : (editMode === 'appointment' ? 'Speichern' : 'Termin erstellen') }}
+          {{ apptSubmitting ? 'Speichern…' : (editMode === 'appointment' ? 'Speichern' : 'Termin erstellen') }}
         </AppButton>
       </template>
       <template v-else-if="activeTab === 'poll' && canManageContent">
@@ -225,10 +225,10 @@
           :disabled="pollSubmitting"
           @click="deletePoll"
         >
-          <span class="icon-mask" :style="trashIconStyle" />
+          <Trash2Icon aria-hidden="true" />
         </AppIconButton>
         <AppButton type="submit" form="poll-form" variant="primary" :disabled="pollSubmitting">
-          {{ pollSubmitting ? 'Wird gespeichert…' : (editMode === 'poll' ? 'Speichern' : 'Terminfindung erstellen') }}
+          {{ pollSubmitting ? 'Speichern…' : (editMode === 'poll' ? 'Speichern' : 'Terminfindung erstellen') }}
         </AppButton>
       </template>
     </template>
@@ -236,6 +236,7 @@
 </template>
 
 <script setup>
+import { Trash2Icon } from '@lucide/vue'
 import { ref, computed, watch } from 'vue'
 import { useOrganizationsStore } from '@stores/organizations'
 import { useEventsStore } from '@stores/events'
@@ -247,9 +248,8 @@ import AppModal from '@components/ui/AppModal.vue'
 import InviteePicker from '@components/ui/InviteePicker.vue'
 import DateTimeRangeField from '@components/ui/DateTimeRangeField.vue'
 import AppToggle from '@components/ui/AppToggle.vue'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
+import { confirmDialog } from '@utils/confirm'
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const emit = defineEmits([
   'appointment-created', 'absence-created', 'poll-created',
@@ -360,7 +360,7 @@ async function submitAbsence() {
 }
 
 async function deleteAbsence() {
-  if (!confirm('Abwesenheit wirklich löschen?')) return
+  if (!await confirmDialog({ title: 'Abwesenheit wirklich löschen?', confirmLabel: 'Löschen', danger: true })) return
   absenceSubmitting.value = true
   try {
     savedThisSession.value = true
@@ -498,7 +498,7 @@ async function submitAppointment() {
 }
 
 async function deleteAppointment() {
-  if (!confirm('Termin wirklich löschen?')) return
+  if (!await confirmDialog({ title: 'Termin wirklich löschen?', confirmLabel: 'Löschen', danger: true })) return
   apptSubmitting.value = true
   try {
     savedThisSession.value = true
@@ -591,7 +591,7 @@ async function submitPoll() {
 }
 
 async function deletePoll() {
-  if (!confirm('Terminfindung wirklich löschen?')) return
+  if (!await confirmDialog({ title: 'Terminfindung wirklich löschen?', confirmLabel: 'Löschen', danger: true })) return
   pollSubmitting.value = true
   try {
     savedThisSession.value = true

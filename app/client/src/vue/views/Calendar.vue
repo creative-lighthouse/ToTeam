@@ -11,7 +11,7 @@
                 <!-- Month Navigation -->
                 <div class="calendar-header">
                     <AppIconButton variant="neutral" aria-label="Vorheriger Monat" @click="previousMonth">
-                        <span class="icon-mask" :style="backIconStyle" />
+                        <ChevronLeftIcon class="icon-mask" aria-hidden="true" />
                     </AppIconButton>
                     <!-- aria-live: Monatswechsel (auch per Pfeiltasten) wird angesagt -->
                     <h2 aria-live="polite">{{ monthYearDisplay }}</h2>
@@ -23,7 +23,7 @@
                         @click="jumptotoday"
                     >Heute</AppButton>
                     <AppIconButton variant="neutral" aria-label="Nächster Monat" @click="nextMonth">
-                        <span class="icon-mask" :style="forwardIconStyle" />
+                        <ChevronRightIcon class="icon-mask" aria-hidden="true" />
                     </AppIconButton>
                 </div>
 
@@ -202,6 +202,7 @@
 </template>
 
 <script setup>
+import { ChevronLeftIcon, ChevronRightIcon } from '@lucide/vue'
 import { ref, computed, onMounted, nextTick, watch, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useEventsStore } from '@stores/events'
@@ -220,12 +221,9 @@ import CalendarIcsLinkModal from '@components/calendar/CalendarIcsLinkModal.vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
-import actionForward from '../../../icons/actions/action_forward.svg'
-import actionBack from '../../../icons/actions/action_back.svg'
+import { formatDate, toIsoDate } from '@utils/format'
 
 // Masked so the arrows take the button's text color (white on hover)
-const backIconStyle = { maskImage: `url("${actionBack}")`, WebkitMaskImage: `url("${actionBack}")` }
-const forwardIconStyle = { maskImage: `url("${actionForward}")`, WebkitMaskImage: `url("${actionForward}")` }
 
 const eventsStore = useEventsStore()
 const authStore = useAuthStore()
@@ -248,15 +246,14 @@ const currentYear = ref(new Date().getFullYear())
 
 // Initialize with today's date
 const today = new Date()
-const todayFormatted = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+const todayFormatted = toIsoDate(today)
 const selectedDate = ref(todayFormatted)
 
 const weekDays = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
 
 // Calendar computeds
 const monthYearDisplay = computed(() => {
-  const date = new Date(currentYear.value, currentMonth.value - 1)
-  return date.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })
+  return formatDate(new Date(currentYear.value, currentMonth.value - 1), 'monthYear')
 })
 
 const daysInMonth = computed(() => {
@@ -334,15 +331,7 @@ const selectedDayEvents = computed(() => {
 })
 
 const selectedDateDisplay = computed(() => {
-  if (!selectedDate.value) return ''
-  const [year, month, day] = selectedDate.value.split('-')
-  const date = new Date(year, month - 1, day)
-  return date.toLocaleDateString('de-DE', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  })
+  return formatDate(selectedDate.value, 'full')
 })
 
 // Calendar methods
@@ -381,8 +370,7 @@ const getEventDotsForDay = (day, month = currentMonth.value, year = currentYear.
 const isOwnAbsence = a => a.MemberID === authStore.user?.ID
 
 function formatAbsenceDate(dateStr) {
-  const [y, m, d] = dateStr.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })
+  return formatDate(dateStr, 'dayMonthLong')
 }
 
 // "Deine Abwesenheit bearbeiten, 3. Oktober bis 6. Oktober, Urlaub"
@@ -424,8 +412,7 @@ watch(calendarDays, () => {
 }, { immediate: true })
 
 function dayLabel(cell) {
-  const date = new Date(cell.year, cell.month - 1, cell.day)
-  const parts = [date.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })]
+  const parts = [formatDate(new Date(cell.year, cell.month - 1, cell.day), 'full')]
   if (isToday(cell.day, cell.month, cell.year)) parts.push('heute')
   if (!monthLoading.value || !cell.isCurrentMonth) {
     const events = getEventsCountForDay(cell.day, cell.month, cell.year)
@@ -577,7 +564,7 @@ const jumptotoday = async () => {
   const now = new Date()
   const newYear = now.getFullYear()
   const newMonth = now.getMonth() + 1
-  const todayKey = `${newYear}-${String(newMonth).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const todayKey = toIsoDate(now)
 
   if (!isCurrentMonth.value) {
     currentYear.value = newYear

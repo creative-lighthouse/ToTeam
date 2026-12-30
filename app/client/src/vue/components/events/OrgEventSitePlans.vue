@@ -36,7 +36,7 @@
           :disabled="busy"
           @click="remove(plan)"
         >
-          <span class="icon-mask" :style="trashIconStyle" aria-hidden="true" />
+          <Trash2Icon aria-hidden="true" />
         </AppIconButton>
       </li>
     </ul>
@@ -49,10 +49,9 @@
 import { ref } from 'vue'
 import { useOrgEventsStore } from '@stores/orgEvents'
 import AppIconButton from '@components/ui/AppIconButton.vue'
-import { PresentationIcon, UnlinkIcon } from '@lucide/vue'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
+import { PresentationIcon, UnlinkIcon, Trash2Icon } from '@lucide/vue'
+import { confirmDialog } from '@utils/confirm'
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const props = defineProps({
   event: { type: Object, required: true },
@@ -82,7 +81,7 @@ function planLink(plan) {
 
 async function unlink(plan) {
   const hint = plan.PlacedCount ? ' Die Objekte darauf gelten danach als nicht platziert, ihre Notizen bleiben erhalten.' : ''
-  if (!confirm(`„${plan.Title}“ nicht mehr für dieses Event verwenden? Der Plan selbst bleibt, die Ebenen des Events darin werden ausgeblendet.${hint}`)) return
+  if (!await confirmDialog({ title: `„${plan.Title}“ nicht mehr für dieses Event verwenden?`, text: `Der Plan selbst bleibt, die Ebenen des Events darin werden ausgeblendet.${hint}`, confirmLabel: 'Nicht mehr verwenden' })) return
   busy.value = true
   error.value = null
   try {
@@ -96,7 +95,7 @@ async function unlink(plan) {
 
 async function remove(plan) {
   const hint = plan.PlacedCount ? ' Die Objekte darauf gelten danach als nicht platziert, ihre Notizen bleiben erhalten.' : ''
-  if (!confirm(`Plan „${plan.Title}“ dieses Events löschen?${hint}`)) return
+  if (!await confirmDialog({ title: `Plan „${plan.Title}“ löschen?`, text: `Der Plan wird für dieses Event gelöscht.${hint}`, confirmLabel: 'Löschen', danger: true })) return
   busy.value = true
   error.value = null
   try {

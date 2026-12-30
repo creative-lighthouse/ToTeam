@@ -1,5 +1,5 @@
 import { VueNodeViewRenderer } from '@tiptap/vue-3'
-import { TextImage as BaseImage, PageLink as BasePageLink, Callout as BaseCallout, Decision } from '@shared/textSchema'
+import { TextImage as BaseImage, PageLink as BasePageLink, Callout as BaseCallout } from '@shared/textSchema'
 import TextImageView from '@components/text/editor/TextImageView.vue'
 import TextPageLinkView from '@components/text/editor/TextPageLinkView.vue'
 import TextCalloutView from '@components/text/editor/TextCalloutView.vue'
@@ -26,4 +26,3 @@ export const Callout = BaseCallout.extend({
   },
 })
 
-export { Decision }

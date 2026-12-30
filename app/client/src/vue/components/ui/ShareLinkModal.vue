@@ -35,6 +35,7 @@ import { ref, nextTick } from 'vue'
 import QRCode from 'qrcode'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
+import { confirmDialog } from '@utils/confirm'
 
 const emit = defineEmits(['changed'])
 
@@ -101,7 +102,7 @@ async function share() {
 }
 
 async function revoke() {
-  if (!confirm('Link deaktivieren? Bereits verteilte Links und QR-Codes funktionieren danach nicht mehr.')) return
+  if (!await confirmDialog({ title: 'Link deaktivieren?', text: 'Bereits verteilte Links und QR-Codes funktionieren danach nicht mehr.', confirmLabel: 'Deaktivieren', danger: true })) return
   busy.value = true
   try {
     const response = await request(true)

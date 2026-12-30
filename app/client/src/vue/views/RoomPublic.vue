@@ -2,13 +2,9 @@
   <div class="section section--InventoryItemPublicPage">
     <div class="section_content">
 
-      <div v-if="loading" class="section_infobox">
-        <p>Lade Raum…</p>
-      </div>
+      <AppState v-if="loading" kind="loading">Lade Raum…</AppState>
 
-      <div v-else-if="error" class="section_infobox error">
-        <p>{{ error }}</p>
-      </div>
+      <AppState v-else-if="error" kind="error">{{ error }}</AppState>
 
       <!-- Gleiches Layout wie die geteilte Objektseite (pages/InventoryItemPublicPage.scss) -->
       <article v-else-if="room" class="inventory-public">
@@ -81,12 +77,14 @@ import { useAuthStore } from '@stores/auth'
 import { useRoomsStore } from '@stores/rooms'
 import { useInventoryStore } from '@stores/inventory'
 import { usePageHeaderStore } from '@stores/pageHeader'
-import { formatFieldValue, formatFileSize } from '@utils/inventory'
+import { formatFieldValue } from '@utils/inventory'
 import AppButton from '@components/ui/AppButton.vue'
 import AppLightbox from '@components/ui/AppLightbox.vue'
 import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
 import RoomFormModal from '@components/rooms/RoomFormModal.vue'
 import InventoryRentalRequestModal from '@components/inventory/InventoryRentalRequestModal.vue'
+import { formatFileSize } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
 const route = useRoute()
 const router = useRouter()

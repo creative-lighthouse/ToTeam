@@ -2,13 +2,6 @@
 
 .inventory-item-detail-modal {
     text-align: left;
-    max-width: 560px;
-
-    .inventory-item-detail-modal_loading {
-        padding: 32px 20px;
-        text-align: center;
-        color: var(--ColorGray);
-    }
 
     .inventory-item-detail-modal_head {
         display: flex;
@@ -160,7 +153,6 @@
 }
 
 .inventory-item-detail-modal {
-
     .inventory-item-detail-modal_group {
         margin: 0;
         padding: 8px 12px;
@@ -182,7 +174,6 @@
 }
 
 .inventory-item-detail-modal {
-
     .inventory-item-detail-modal_rental {
         flex-wrap: wrap;
     }

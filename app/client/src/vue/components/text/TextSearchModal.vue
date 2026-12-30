@@ -1,17 +1,12 @@
 <template>
-  <AppModal ref="modal" class="text-search-modal" title="Texte durchsuchen" @close="close">
-    <label class="text-search-modal_field">
-      <SearchIcon :size="20" aria-hidden="true" />
-      <input
-        ref="input"
-        v-model="query"
-        type="search"
-        :placeholder="placeholder"
-        aria-label="Suchbegriff"
-        @keydown.enter.prevent="openFirst"
-      />
-      <span v-if="searching" class="text-search-modal_spinner" aria-hidden="true" />
-    </label>
+  <AppModal ref="modal" class="app-modal--wide text-search-modal" title="Texte durchsuchen" @close="close">
+    <AppSearchBar
+      ref="input"
+      v-model="query"
+      :placeholder="placeholder"
+      :loading="searching"
+      @keydown.enter.prevent="openFirst"
+    />
 
     <p v-if="!query.trim()" class="text-search-modal_hint">
       Durchsucht Titel und Inhalt aller Seiten, die du sehen darfst. Mehrere Wörter müssen alle vorkommen.
@@ -78,9 +73,9 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
-import { SearchIcon } from '@lucide/vue'
 import { useTextStore } from '@stores/text'
 import AppModal from '@components/ui/AppModal.vue'
+import AppSearchBar from '@components/ui/AppSearchBar.vue'
 import TextPageIcon from '@components/text/TextPageIcon.vue'
 
 /**

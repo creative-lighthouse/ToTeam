@@ -5,7 +5,7 @@
       <p class="text-home_lead">Wissen, Anleitungen, Skripte, Tabellen und Protokolle eurer Organisation an einem Ort.</p>
     </header>
 
-    <p v-if="loading" class="text-home_hint">Lade…</p>
+    <AppState v-if="loading" kind="loading">Lade…</AppState>
 
     <template v-else>
       <section v-if="notebooks.length" class="text-home_section">
@@ -14,7 +14,7 @@
           <router-link v-for="book in notebooks" :key="book.ID" :to="`/text/${book.Hash}`" class="text-home_book">
             <TextPageIcon :icon="book.Icon" type="notebook" :size="28" class="text-home_book-icon" />
             <span class="text-home_book-title">{{ book.Title }}</span>
-            <span class="text-home_meta">{{ book.PageCount }} Seite{{ book.PageCount === 1 ? '' : 'n' }} · {{ relative(book.LastEdited) }}</span>
+            <span class="text-home_meta">{{ book.PageCount }} Seite{{ book.PageCount === 1 ? '' : 'n' }} · {{ formatRelative(book.LastEdited) }}</span>
             <span v-if="book.Events?.length" class="text-home_events">
               <span v-for="event in book.Events" :key="event.ID" class="text-home_event"><CalendarRangeIcon :size="12" /> {{ event.Title }}</span>
             </span>
@@ -37,7 +37,7 @@
             <span v-if="page.Path" class="text-home_card-path">{{ page.Path }}</span>
             <span v-if="page.Excerpt" class="text-home_card-excerpt">{{ page.Excerpt }}</span>
             <span class="text-home_meta">
-              {{ page.LastEditedBy?.Name ? `${page.LastEditedBy.Name} · ` : '' }}{{ relative(page.LastEdited) }}
+              {{ page.LastEditedBy?.Name ? `${page.LastEditedBy.Name} · ` : '' }}{{ formatRelative(page.LastEdited) }}
             </span>
           </router-link>
         </div>
@@ -52,6 +52,8 @@ import { BookOpenIcon, ClockIcon, CalendarRangeIcon, PlusIcon } from '@lucide/vu
 import { useTextStore } from '@stores/text'
 import AppButton from '@components/ui/AppButton.vue'
 import TextPageIcon from '@components/text/TextPageIcon.vue'
+import { formatRelative } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
 /** Startseite des Text-Totems: Notizbücher und zuletzt bearbeitete Seiten der Organisation */
 defineEmits(['create'])
@@ -60,19 +62,6 @@ const store = useTextStore()
 const loading = ref(true)
 const recent = ref([])
 const notebooks = ref([])
-
-const rtf = new Intl.RelativeTimeFormat('de-DE', { numeric: 'auto' })
-function relative(value) {
-  if (!value) return ''
-  const seconds = (new Date(value.replace(' ', 'T')).getTime() - Date.now()) / 1000
-  const steps = [[60, 'second'], [60, 'minute'], [24, 'hour'], [7, 'day'], [4.35, 'week'], [12, 'month'], [Infinity, 'year']]
-  let amount = seconds
-  for (const [size, unit] of steps) {
-    if (Math.abs(amount) < size) return rtf.format(Math.round(amount), unit)
-    amount /= size
-  }
-  return ''
-}
 
 async function load() {
   if (!store.organizationId) return

@@ -150,7 +150,7 @@
             </span>
           </nav>
         </header>
-        <p class="text-page_loading">Lade Seite…</p>
+        <AppState kind="loading">Lade Seite…</AppState>
       </article>
       <div v-else-if="pageError" class="text-main_info"><p>{{ pageError }}</p></div>
       <TextPageView
@@ -208,6 +208,7 @@ import TextSearchModal from '@components/text/TextSearchModal.vue'
 import TextHome from '@components/text/TextHome.vue'
 import TextArchive from '@components/text/TextArchive.vue'
 import { storedTextMode } from '@utils/textEditor/textMode'
+import AppState from '@components/ui/AppState.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -337,7 +338,7 @@ const NEW_TITLES = { notebook: 'Neues Notizbuch', board: 'Neues Board', seating:
 async function createOfType(type, parentId) {
   const response = await store.createPage({ Type: type, ParentID: parentId || 0, Title: NEW_TITLES[type] || 'Neue Seite' })
   if (!response.success) {
-    alert('Fehler: ' + (response.error || 'Seite konnte nicht angelegt werden.'))
+    toast.error('Fehler', { text: (response.error || 'Seite konnte nicht angelegt werden.') })
     return
   }
   newPageId.value = response.data.page.ID

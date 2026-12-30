@@ -12,8 +12,7 @@
         <script type="module" src="$Vite('app/client/src/vue/landing.js')"></script>
 
         <!-- Favicons -->
-        <link rel="apple-touch-icon" sizes="120x120" href="/_resources/app/client/icons/apple-touch-icon_120.png" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/_resources/app/client/icons/apple-touch-icon_180.png" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/_resources/app/client/icons/pwa/icons/apple-icon-180.png" />
         <link rel="mask-icon" href="/_resources/app/client/icons/ToTeam-safari-pinned-tab.svg" color="#4E9DAE" />
         <link rel="icon" type="image/png" sizes="128x128" href="/_resources/app/client/icons/ToTeam-Favicon-x128.png" />
         <link rel="icon" type="image/png" sizes="64x64" href="/_resources/app/client/icons/ToTeam-Favicon-x64.png" />

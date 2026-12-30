@@ -1,6 +1,6 @@
 <template>
   <AppModal ref="modal" class="inventory-rental-detail-modal" title="Ausleihe" @close="close">
-    <div v-if="loading" class="inventory-rental-detail-modal_loading">Lade Ausleihe…</div>
+    <AppState v-if="loading" kind="loading">Lade Ausleihe…</AppState>
 
     <template v-else-if="rental">
       <div class="inventory-rental-detail-modal_head">
@@ -10,7 +10,7 @@
 
       <!-- Bei der Rücknahme sofort sichtbar, was während der Ausleihe kaputt gegangen ist -->
       <p v-if="rental.CanReturn && openDamages.length" class="inventory-rental-detail-modal_damage-alert" role="alert">
-        <span class="icon-mask" :style="problemIconStyle" aria-hidden="true" />
+        <TriangleAlertIcon class="icon-mask" aria-hidden="true" />
         <span>{{ openDamages.length === 1 ? '1 Schaden wurde' : `${openDamages.length} Schäden wurden` }} während der Ausleihe gemeldet – bitte bei der Rücknahme prüfen.</span>
       </p>
 
@@ -200,7 +200,7 @@
 
     <template v-if="rental" #actions>
       <AppIconButton variant="neutral" aria-label="Verlauf" title="Verlauf" class="inventory-rental-detail-modal_history" @click="historyModal?.open()">
-        <span class="icon-mask" :style="historyIconStyle" />
+        <HistoryIcon class="icon-mask" aria-hidden="true" />
       </AppIconButton>
       <template v-if="mileageStep">
         <AppButton variant="secondary" :disabled="busy" @click="mileageStep = null">Zurück</AppButton>
@@ -231,9 +231,10 @@
 </template>
 
 <script setup>
+import { HistoryIcon, TriangleAlertIcon } from '@lucide/vue'
 import { ref, reactive, computed } from 'vue'
 import { useInventoryStore, CONDITION_OPTIONS } from '@stores/inventory'
-import { formatDate, formatDateRange } from '@utils/inventory'
+import { formatDateRange } from '@utils/inventory'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
@@ -243,14 +244,13 @@ import AppSegmentedToggle from '@components/ui/AppSegmentedToggle.vue'
 import HistoryModal from '@components/history/HistoryModal.vue'
 import InventoryDamageList from '@components/inventory/InventoryDamageList.vue'
 import InventoryDamageReportModal from '@components/inventory/InventoryDamageReportModal.vue'
-import actionHistory from '../../../../icons/actions/action_history.svg'
-import stateProblem from '../../../../icons/states/state_problem.svg'
+import { confirmDialog } from '@utils/confirm'
+import { formatDate, formatNumber } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
 const emit = defineEmits(['changed', 'closed'])
 const store = useInventoryStore()
 
-const historyIconStyle = { maskImage: `url("${actionHistory}")`, WebkitMaskImage: `url("${actionHistory}")` }
-const problemIconStyle = { maskImage: `url("${stateProblem}")`, WebkitMaskImage: `url("${stateProblem}")` }
 
 const modal = ref(null)
 const historyModal = ref(null)
@@ -270,9 +270,9 @@ const canApprove = computed(() =>
 )
 
 const STATUS_CONFIRM = {
-  cancelled:   'Ausleihe wirklich stornieren?',
-  handed_over: 'Wurde alles übergeben?',
-  returned:    'Wurde alles zurückgegeben?',
+  cancelled:   { title: 'Ausleihe wirklich stornieren?', confirmLabel: 'Stornieren', danger: true },
+  handed_over: { title: 'Wurde alles übergeben?', confirmLabel: 'Ja, übergeben' },
+  returned:    { title: 'Wurde alles zurückgegeben?', confirmLabel: 'Ja, zurückgegeben' },
 }
 
 async function open(rentalId) {
@@ -298,7 +298,7 @@ function close() {
 
 async function decide(kind) {
   if (!rental.value) return
-  if (kind === 'reject' && !confirm('Antrag wirklich ablehnen?')) return
+  if (kind === 'reject' && !await confirmDialog({ title: 'Antrag wirklich ablehnen?', confirmLabel: 'Ablehnen', danger: true })) return
   busy.value = true
   error.value = null
   try {
@@ -381,9 +381,8 @@ async function reload() {
 // Fahrzeuge der Ausleihe (für Kilometerstände)
 const vehicles = computed(() => (rental.value?.Items || []).filter(i => i.IsVehicle))
 
-const kmFormat = new Intl.NumberFormat('de-DE')
 function formatKm(km) {
-  return km ? `${kmFormat.format(km)} km` : '–'
+  return km ? `${formatNumber(km)} km` : '–'
 }
 
 // Übergabe/Rückgabe mit Fahrzeugen: erst Kilometerstände abfragen (optional)
@@ -411,7 +410,7 @@ async function changeStatus(status) {
     startMileageStep(status)
     return
   }
-  if (!confirm(STATUS_CONFIRM[status])) return
+  if (!await confirmDialog(STATUS_CONFIRM[status])) return
   await submitStatus(status)
 }
 

@@ -13,7 +13,7 @@
           :disabled="busy"
           @click="detach(account)"
         >
-          <span class="icon-mask" :style="trashIconStyle" aria-hidden="true" />
+          <Trash2Icon aria-hidden="true" />
         </AppIconButton>
       </header>
 
@@ -50,14 +50,15 @@
 </template>
 
 <script setup>
+import { Trash2Icon } from '@lucide/vue'
 import { ref } from 'vue'
 import { useMoneyStore } from '@stores/money'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import MoneyBudgetProgress from '@components/money/MoneyBudgetProgress.vue'
-import actionTrash from '../../../../icons/actions/action_trash.svg'
+import { confirmDialog } from '@utils/confirm'
+import { formatCurrency } from '@utils/format'
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
 
 const props = defineProps({
   event: { type: Object, required: true },
@@ -71,10 +72,6 @@ const emit = defineEmits(['update'])
 const store = useMoneyStore()
 const busy = ref(false)
 const error = ref(null)
-
-function formatCurrency(value) {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value || 0)
-}
 
 function targetPercent(account) {
   return Math.max(0, Math.min(100, (account.CachedCurrentBalance / account.TargetAmount) * 100))
@@ -91,7 +88,7 @@ function totalBudget(account) {
 }
 
 async function detach(account) {
-  if (!confirm(`Kasse „${account.Title}“ von diesem Event lösen? Die Kasse samt Buchungen bleibt erhalten.`)) return
+  if (!await confirmDialog({ title: `Kasse „${account.Title}“ von diesem Event lösen?`, text: `Die Kasse samt Buchungen bleibt erhalten.`, confirmLabel: 'Lösen', danger: true })) return
   busy.value = true
   error.value = null
   try {

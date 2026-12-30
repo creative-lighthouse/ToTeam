@@ -26,6 +26,7 @@
 <script setup>
 import { computed } from 'vue'
 import MoneyEntrySettleBadge from '@components/money/MoneyEntrySettleBadge.vue'
+import { formatCurrency, formatDate } from '@utils/format'
 
 const props = defineProps({
   entry: { type: Object, required: true },
@@ -38,12 +39,4 @@ const amountClass = computed(() =>
   props.entry.ChangeType === 'Deposit' ? 'money-entry_amount--deposit' : 'money-entry_amount--withdrawal'
 )
 
-function formatCurrency(value) {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value || 0)
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return ''
-  return new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(dateStr))
-}
 </script>

@@ -25,22 +25,19 @@
       @change="doc => $emit('change', doc)"
     />
 
-    <AppModal ref="picker" class="text-notebook-events-modal" title="Events zuordnen" @close="picker?.close()">
-      <p v-if="loadingEvents" class="text-protocol-assign_hint">Lade Events…</p>
-      <p v-else-if="!allEvents.length" class="text-protocol-assign_hint">Die Organisation hat noch keine Events.</p>
-      <ul v-else class="text-notebook-events-modal_list">
-        <li v-for="event in allEvents" :key="event.ID">
-          <label>
-            <input v-model="selected" type="checkbox" :value="event.ID" />
-            <span>{{ event.Title }}</span>
-            <small v-if="event.DateStart">{{ formatDate(event.DateStart) }}</small>
-          </label>
-        </li>
-      </ul>
-      <p v-if="error" class="app-modal_error">{{ error }}</p>
+    <AppModal ref="picker" class="text-notebook-events-modal" title="Events zuordnen" @close="saver.flush()">
+      <AppState v-if="loadingEvents" kind="loading">Lade Events…</AppState>
+      <AppState v-else-if="!allEvents.length">Die Organisation hat noch keine Events.</AppState>
+      <AppChipSelect
+        v-else
+        v-model="selected"
+        aria-label="Events"
+        @update:model-value="saver.schedule()"
+        :options="allEvents.map(event => ({ value: event.ID, label: event.DateStart ? `${event.Title} (${formatDate(event.DateStart)})` : event.Title }))"
+      />
       <template #actions>
-        <AppButton variant="secondary" @click="picker?.close()">Abbrechen</AppButton>
-        <AppButton :disabled="saving" @click="saveEvents">{{ saving ? 'Speichern…' : 'Speichern' }}</AppButton>
+        <AppSaveState :state="saver.state.value" :error="saver.error.value" />
+        <AppButton variant="primary" @click="closePicker">Fertig</AppButton>
       </template>
     </AppModal>
   </div>
@@ -51,8 +48,13 @@ import { ref, computed } from 'vue'
 import { CalendarRangeIcon, PencilIcon } from '@lucide/vue'
 import { useTextStore } from '@stores/text'
 import AppButton from '@components/ui/AppButton.vue'
+import AppState from '@components/ui/AppState.vue'
+import AppChipSelect from '@components/ui/AppChipSelect.vue'
 import AppModal from '@components/ui/AppModal.vue'
+import AppSaveState from '@components/ui/AppSaveState.vue'
+import { useDirectSave } from '@utils/useDirectSave'
 import TextEditor from '@components/text/TextEditor.vue'
+import { formatDate } from '@utils/format'
 
 /**
  * Seitentyp "Notizbuch": funktioniert wie ein Dokument, enthält aber weitere
@@ -71,16 +73,11 @@ const picker = ref(null)
 const allEvents = ref([])
 const selected = ref([])
 const loadingEvents = ref(false)
-const saving = ref(false)
-const error = ref(null)
 
 const events = computed(() => props.page.TypeData?.Events || [])
 
-const dateFormat = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' })
-const formatDate = value => dateFormat.format(new Date(`${value}T12:00:00`))
-
 async function openPicker() {
-  error.value = null
+  saver.reset()
   picker.value?.open()
   loadingEvents.value = true
   try {
@@ -92,19 +89,14 @@ async function openPicker() {
   }
 }
 
-async function saveEvents() {
-  saving.value = true
-  error.value = null
-  try {
-    const response = await store.savePageEvents(props.page.ID, selected.value)
-    if (!response.success) {
-      error.value = response.error || 'Speichern fehlgeschlagen.'
-      return
-    }
-    picker.value?.close()
-  } finally {
-    saving.value = false
-  }
+// Jede Änderung wird direkt gespeichert
+const saver = useDirectSave(async () => {
+  const response = await store.savePageEvents(props.page.ID, selected.value)
+  if (!response.success) throw new Error(response.error || 'Speichern fehlgeschlagen.')
+})
+
+async function closePicker() {
+  if (await saver.flush()) picker.value?.close()
 }
 
 defineExpose({ setContent: doc => editor.value?.setContent(doc) })

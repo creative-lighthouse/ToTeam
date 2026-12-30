@@ -2,12 +2,9 @@
   <div class="section section--MoneyPage">
     <div class="section_content">
 
-      <div v-if="loading" class="section_infobox"><p>Lade Kassen…</p></div>
+      <AppState v-if="loading" kind="loading">Lade Kassen…</AppState>
 
-      <div v-else-if="error" class="section_infobox error">
-        <p>Fehler: {{ error }}</p>
-        <AppButton variant="primary" @click="load">Erneut versuchen</AppButton>
-      </div>
+      <AppState v-else-if="error" kind="error" @retry="load">Fehler beim Laden: {{ error }}</AppState>
 
       <template v-else>
         <div class="money-toolbar">
@@ -16,12 +13,12 @@
           </AppButton>
         </div>
 
-        <div v-if="store.accounts.length === 0" class="section_infobox">
+        <AppState v-if="store.accounts.length === 0">
           <p>Du bist noch keiner Kasse zugeordnet.</p>
           <p v-if="adminOrgs.length === 0" class="money-hint">
-            Nur Admins einer Organisation können neue Kassen anlegen – frag einen Admin deiner Organisation, dir eine Kasse einzurichten.
+          Nur Admins einer Organisation können neue Kassen anlegen – frag einen Admin deiner Organisation, dir eine Kasse einzurichten.
           </p>
-        </div>
+        </AppState>
 
         <div v-else class="money-account-list">
           <button
@@ -72,6 +69,8 @@ import { usePageHeaderStore } from '@stores/pageHeader'
 import MoneyAccountModal from '@components/money/MoneyAccountModal.vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
+import { formatCurrency } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
 const router = useRouter()
 const store = useMoneyStore()
@@ -85,10 +84,6 @@ const error = computed(() => store.error)
 const adminOrgs = computed(() =>
   organizationsStore.organizations.filter(o => o.Permissions?.includes('MONEY_ACCOUNTS_CREATE'))
 )
-
-function formatCurrency(value) {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value || 0)
-}
 
 function targetPercent(account) {
   if (!account.TargetAmount) return 0

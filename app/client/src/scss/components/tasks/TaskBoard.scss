@@ -46,27 +46,12 @@
     }
 
     // Status group (collapsible section) within the list view
-    .task-board_group-header {
-        display: flex;
-        align-items: center;
+    // Kopfzeile der Gruppe (AppDisclosure)
+    .task-board_group > .app-disclosure_heading .app-disclosure_toggle {
         gap: 8px;
-        width: 100%;
         padding: 8px 4px;
-        border: none;
         border-bottom: 2px solid rgba(0, 0, 0, 0.06);
-        background: transparent;
         color: var(--ColorGray);
-        cursor: pointer;
-        text-align: left;
-    }
-
-    .task-board_group-chevron {
-        flex-shrink: 0;
-        transition: transform 0.15s ease;
-
-        &--collapsed {
-            transform: rotate(-90deg);
-        }
     }
 
     .task-board_group-title,

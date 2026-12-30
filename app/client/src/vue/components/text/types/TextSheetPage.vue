@@ -159,6 +159,7 @@ import {
   colName, cellRef, normalizeSheet, shiftCells, parseTsv, toTsv,
 } from '@utils/sheetModel'
 import { evaluateSheet, formatValue, isFormulaError } from '@utils/sheetFormula'
+import { toast } from '@utils/toast'
 
 /**
  * Seitentyp "Tabelle", angelehnt an Google Tabellen: Raster mit Spaltenköpfen
@@ -729,7 +730,7 @@ async function pasteFromClipboard() {
   try {
     pasteText(await navigator.clipboard.readText())
   } catch {
-    alert('Bitte mit Strg+V einfügen.')
+    toast.info('Bitte mit Strg+V einfügen.')
   }
 }
 

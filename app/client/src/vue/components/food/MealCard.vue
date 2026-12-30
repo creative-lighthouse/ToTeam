@@ -24,10 +24,10 @@
 
     <div class="meal-card_counts">
       <span class="meal-card_count" :title="`${meal.acceptCount} Zusagen`">
-        <img :src="AcceptIcon" alt="Zusagen">{{ meal.acceptCount }}
+        <CircleCheckIcon class="status-icon status-icon--good" role="img" aria-label="Zusagen" />{{ meal.acceptCount }}
       </span>
       <span class="meal-card_count" :title="`${meal.declineCount} Absagen`">
-        <img :src="DeclineIcon" alt="Absagen">{{ meal.declineCount }}
+        <CircleXIcon class="status-icon status-icon--bad" role="img" aria-label="Absagen" />{{ meal.declineCount }}
       </span>
     </div>
 
@@ -43,8 +43,7 @@
 import { computed } from 'vue'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
 import ParticipationIcon from '@components/calendar/ParticipationIcon.vue'
-import AcceptIcon from '../../../../icons/states/participation_accept.svg'
-import DeclineIcon from '../../../../icons/states/participation_decline.svg'
+import { CircleCheckIcon, CircleXIcon } from '@lucide/vue'
 
 const props = defineProps({
   meal: { type: Object, required: true },

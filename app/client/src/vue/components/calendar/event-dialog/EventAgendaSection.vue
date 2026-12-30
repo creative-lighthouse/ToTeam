@@ -9,7 +9,7 @@
         aria-label="Tagesordnung bearbeiten"
         @click="agendaModal?.open()"
       >
-        <span class="icon-mask" :style="editIconStyle"></span>
+        <PencilIcon aria-hidden="true" />
       </AppIconButton>
       <AppIconButton
         v-if="canAddMeal"
@@ -17,7 +17,7 @@
         aria-label="Mahlzeit hinzufügen"
         @click="mealModal?.open()"
       >
-        <span class="icon-mask" :style="addFoodIconStyle"></span>
+        <CookingPotIcon class="icon-mask" aria-hidden="true" />
       </AppIconButton>
     </div>
 
@@ -73,6 +73,7 @@
 </template>
 
 <script setup>
+import { PencilIcon, CookingPotIcon } from '@lucide/vue'
 import { ref, computed } from 'vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
@@ -82,11 +83,7 @@ import FoodFormModal from '@components/food/FoodFormModal.vue'
 import { useEventsStore } from '@stores/events'
 import EventAgendaModal from './EventAgendaModal.vue'
 import EventAgendaMeal from './EventAgendaMeal.vue'
-import EditIcon from '../../../../../icons/actions/action_edit.svg'
-import AddFoodIcon from '../../../../../icons/actions/action_addfood.svg'
 
-const editIconStyle = { maskImage: `url("${EditIcon}")`, WebkitMaskImage: `url("${EditIcon}")` }
-const addFoodIconStyle = { maskImage: `url("${AddFoodIcon}")`, WebkitMaskImage: `url("${AddFoodIcon}")` }
 
 const props = defineProps({
   event: { type: Object, required: true },

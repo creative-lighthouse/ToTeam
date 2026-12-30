@@ -214,7 +214,7 @@
     }
 
     &--defective  { background-color: var(--ColorStatusBadAccent); color: var(--ColorStatusBad); }
-    &--in_repair  { background-color: var(--ColorStatusWarningAccent); color: #b07800; }
+    &--in_repair  { background-color: var(--ColorStatusWarningAccent); color: var(--ColorStatusWarningText); }
     &--rented_out { background-color: var(--ColorPrimaryLight); color: var(--ColorPrimary); }
 }
 

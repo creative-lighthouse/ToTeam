@@ -17,3 +17,12 @@
     -webkit-mask-position: center;
     -webkit-mask-size: contain;
 }
+
+// Lucide-Icons, die eine alte Masken-Stelle ersetzt haben, behalten die Klasse,
+// damit alle Größen-/Farbregeln (".foo .icon-mask { width … }") weiter greifen —
+// gezeichnet wird aber mit Strich in currentColor, ohne Fläche und Maske.
+svg.icon-mask {
+    background-color: transparent;
+    mask-image: none;
+    -webkit-mask-image: none;
+}

@@ -45,19 +45,6 @@ export const useStorageStore = defineStore('storage', () => {
     return childrenByParent.value.get(id) ?? []
   }
 
-  /** Titel vom obersten sichtbaren Lagerpunkt bis zu diesem */
-  function pathOf(id) {
-    const path = []
-    const seen = new Set()
-    let current = byId.value.get(id)
-    while (current && !seen.has(current.ID)) {
-      seen.add(current.ID)
-      path.unshift(current.Title)
-      current = current.ParentID ? byId.value.get(current.ParentID) : null
-    }
-    return path
-  }
-
   /** IDs aller (auch indirekt) enthaltenen Lagerpunkte */
   function descendantIds(id) {
     const ids = new Set()
@@ -263,7 +250,6 @@ export const useStorageStore = defineStore('storage', () => {
     canCreatePrivate,
     byId,
     childrenOf,
-    pathOf,
     descendantIds,
     totalContents,
     flatTree,

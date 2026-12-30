@@ -2,7 +2,6 @@
 
 .inventory-rental-request-modal {
     text-align: left;
-    max-width: 560px;
 
     .inventory-rental-request-modal_hint {
         margin: 0;
@@ -90,15 +89,7 @@
     }
 }
 
-.inventory-rental-request-modal .inventory-rental-request-modal_item-private {
-    flex-shrink: 0;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--ColorPrimary);
-}
-
 .inventory-rental-request-modal {
-
     .inventory-rental-request-modal_row {
         display: flex;
         align-items: center;

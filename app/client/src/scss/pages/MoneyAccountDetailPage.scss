@@ -141,91 +141,28 @@
         margin: 0;
     }
 
-    // ── Akkordeon (Budgets, Schulden) ───────────────────────
-    // Kopfzeile (Titel + Zusammenfassung + Chevron) klappt den Inhalt auf
-    .money-accordion_toggle {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        width: 100%;
-        padding: 4px 0;
-        margin: 0 0 8px;
-        border: none;
-        background: none;
-        font: inherit;
-        color: inherit;
-        text-align: left;
-        cursor: pointer;
-
-        &:disabled {
-            cursor: default;
+    // ── Akkordeon (Budgets, Schulden) — AppDisclosure ────────
+    .money-accordion {
+        .app-disclosure_toggle {
+            gap: 16px;
+            margin: 0 0 8px;
         }
 
-        &:focus-visible {
-            outline: 2px solid var(--ColorPrimary);
-            outline-offset: 2px;
-            border-radius: var(--BorderRadiusSmall);
+        // Steht als <span> im Button, soll aber wie die <h3>-Überschriften aussehen
+        .money-section_title {
+            margin: 0;
+            font-size: 1.17em;
+            font-weight: 700;
         }
-    }
 
-    // Steht als <span> im Button, soll aber wie die <h3>-Überschriften aussehen
-    .money-accordion_title {
-        margin: 0;
-        flex-shrink: 0;
-        font-size: 1.17em;
-        font-weight: 700;
-    }
-
-    // Zusammenfassung in einer Zeile neben dem Titel (z. B. Balken + Betrag)
-    .money-accordion_summary {
-        flex: 1;
-        min-width: 0;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-
-        .money-progress {
+        .app-disclosure_summary .money-progress {
             flex: 1;
             min-width: 40px;
-        }
-    }
-
-    // Chevron aus zwei Rahmenkanten (wie AppCollapse), dreht beim Öffnen nach oben
-    .money-accordion_chevron {
-        width: 8px;
-        height: 8px;
-        margin: 0 4px 0 auto;
-        border-right: 2px solid var(--ColorGray);
-        border-bottom: 2px solid var(--ColorGray);
-        transform: translateY(-2px) rotate(45deg);
-        transition: transform 0.2s ease;
-        flex-shrink: 0;
-    }
-
-    // Höhe animieren ohne feste Maximalhöhe: Grid-Zeile von 0fr auf 1fr
-    .money-accordion_content {
-        display: grid;
-        grid-template-rows: 0fr;
-        transition: grid-template-rows 0.2s ease;
-    }
-
-    .money-accordion_inner {
-        min-height: 0;
-        overflow: hidden;
-    }
-
-    .money-accordion--open {
-        .money-accordion_chevron {
-            transform: translateY(2px) rotate(-135deg);
-        }
-
-        .money-accordion_content {
-            grid-template-rows: 1fr;
         }
 
         // Platz für die Schatten der Karten, die sonst abgeschnitten
         // würden — nur offen, sonst schaut eingeklappt ein Streifen heraus
-        .money-accordion_inner {
+        &.app-disclosure--open .app-disclosure_inner {
             padding: 2px;
             margin: -2px;
         }
@@ -325,13 +262,6 @@
         min-width: 0;
     }
 
-    .money-entry_actions {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        flex-shrink: 0;
-    }
-
     .money-entry_top {
         display: flex;
         align-items: center;
@@ -406,7 +336,7 @@
     }
 
     .money-entry_pending-badge {
-        color: #b07800;
+        color: var(--ColorStatusWarningText);
         font-weight: 700;
     }
 
@@ -422,27 +352,3 @@
     }
 }
 
-// ── Floating action button ──────────────────────────────────
-.money-fab {
-    position: fixed;
-    right: 20px;
-    bottom: 90px;
-    z-index: 50;
-    background-color: var(--ColorPrimary);
-    color: var(--ColorWhite);
-    border: none;
-    border-radius: 50px;
-    padding: 14px 20px;
-    font-weight: 700;
-    box-shadow: var(--BoxShadowMenu);
-    cursor: pointer;
-
-    &:hover {
-        background-color: var(--ColorPrimaryDark);
-    }
-}
-
-// Während einer Mehrfachauswahl liegt die Auswahlleiste unten — der schwebende Button weicht
-.section--MoneyAccountDetailPage-selecting .money-fab {
-    display: none;
-}

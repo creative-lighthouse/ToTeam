@@ -29,7 +29,13 @@
       </nav>
 
       <!-- In einem Ordner: Suche, Ansicht, Hochladen -->
-      <PhotoSearchBar v-if="level === 'photos' || level === 'mine'" v-model="search" :options="options">
+      <PhotoSearchBar
+        v-if="level === 'photos' || level === 'mine'"
+        v-model="search"
+        :options="options"
+        :create-label="level === 'photos' && currentOrg?.CanUpload && currentOrg?.Configured ? 'Fotos hochladen' : ''"
+        @create="openUpload"
+      >
         <template #actions>
           <AppViewToggle v-model="viewMode" :options="VIEW_MODES" />
           <AppIconButton
@@ -39,14 +45,9 @@
             :disabled="!store.total"
             @click="openSlideshow"
           >
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>
+            <PlayIcon :size="18" fill="currentColor" aria-hidden="true" />
           </AppIconButton>
           <!-- Kein Zahnrad hier: der Foto-Speicher gehört zur Organisation, nicht zum Event -->
-          <AppButton
-            v-if="level === 'photos' && currentOrg?.CanUpload && currentOrg?.Configured"
-            variant="primary"
-            @click="openUpload"
-          >+ Hochladen</AppButton>
         </template>
       </PhotoSearchBar>
 
@@ -57,21 +58,16 @@
             aria-label="Foto-Speicher einrichten"
             title="Foto-Speicher (Bunny) einrichten"
             @click="openSettings"
-          ><span class="icon-mask" :style="settingsIconStyle" /></AppIconButton>
+          ><SettingsIcon class="icon-mask" aria-hidden="true" /></AppIconButton>
         </div>
       </div>
 
-      <div v-if="store.error" class="section_infobox error">
-        <p>Fehler: {{ store.error }}</p>
-        <AppButton variant="primary" @click="loadLevel">Erneut versuchen</AppButton>
-      </div>
+      <AppState v-if="store.error" kind="error" @retry="loadLevel">Fehler beim Laden: {{ store.error }}</AppState>
 
       <!-- Ebene 1: Organisationen -->
       <template v-else-if="level === 'orgs'">
-        <div v-if="store.loading" class="section_infobox"><p>Lade Organisationen…</p></div>
-        <div v-else-if="!store.organizations.length" class="section_infobox">
-          <p>In keiner deiner Organisationen ist bisher ein Foto-Speicher eingerichtet.</p>
-        </div>
+        <AppState v-if="store.loading" kind="loading">Lade Organisationen…</AppState>
+        <AppState v-else-if="!store.organizations.length">In keiner deiner Organisationen ist bisher ein Foto-Speicher eingerichtet.</AppState>
         <ul v-else class="photos-folders">
           <li v-for="org in store.organizations" :key="org.ID">
             <PhotoFolder
@@ -97,7 +93,7 @@
           <AppButton v-if="currentOrg.CanManageStorage" variant="primary" size="small" @click="openSettings">Einrichten</AppButton>
         </div>
 
-        <div v-if="store.foldersLoading" class="section_infobox"><p>Lade Ordner…</p></div>
+        <AppState v-if="store.foldersLoading" kind="loading">Lade Ordner…</AppState>
         <ul v-else-if="store.folders" class="photos-folders">
           <li v-for="ev in store.folders.events" :key="ev.ID">
             <PhotoFolder
@@ -121,12 +117,12 @@
 
       <!-- Ebene 3: die Fotos eines Events bzw. ohne Event -->
       <template v-else>
-        <div v-if="store.loading" class="section_infobox"><p>Lade Fotos…</p></div>
-        <div v-else-if="store.items.length === 0" class="section_infobox">
+        <AppState v-if="store.loading" kind="loading">Lade Fotos…</AppState>
+        <AppState v-else-if="store.items.length === 0">
           <p v-if="activeSearch">Keine Fotos zu „{{ activeSearch }}“.</p>
           <p v-else-if="level === 'mine'">Du bist bisher auf keinem Foto markiert.</p>
-          <p v-else>Hier gibt es noch keine Fotos.<template v-if="currentOrg?.CanUpload && currentOrg?.Configured"> Lade die ersten über „+ Hochladen“ hoch.</template></p>
-        </div>
+          <p v-else>Hier gibt es noch keine Fotos.<template v-if="currentOrg?.CanUpload && currentOrg?.Configured"> Lade die ersten über „+ Neu“ hoch.</template></p>
+        </AppState>
         <template v-else>
           <p class="photos-count">{{ photoCount(store.total) }}</p>
           <PhotoList
@@ -188,6 +184,7 @@
 </template>
 
 <script setup>
+import { SettingsIcon, PlayIcon } from '@lucide/vue'
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePhotosStore } from '@stores/photos'
@@ -210,7 +207,8 @@ import PhotoDropOverlay from '@components/photos/PhotoDropOverlay.vue'
 import { classifyDraggedItems } from '@utils/photoUpload'
 import PhotoViewer from '@components/photos/PhotoViewer.vue'
 import PhotoStorageSettingsModal from '@components/photos/PhotoStorageSettingsModal.vue'
-import actionSettings from '../../../icons/actions/action_settings.svg'
+import { confirmDialog } from '@utils/confirm'
+import AppState from '@components/ui/AppState.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -223,7 +221,6 @@ const bulkTagModal = ref(null)
 const settingsModal = ref(null)
 const moreEl = ref(null)
 
-const settingsIconStyle = { maskImage: `url("${actionSettings}")`, WebkitMaskImage: `url("${actionSettings}")` }
 
 // ── Wo bin ich? (alles steht in der URL, damit Zurück und Links funktionieren) ──
 // ?organization=ID            → Event-Ordner der Organisation
@@ -573,7 +570,7 @@ function onBulkTagged({ updated, skipped }) {
 async function removeSelected() {
   const ids = [...selected.value]
   if (!ids.length || bulkBusy.value) return
-  if (!confirm(`${photoCount(ids.length)} wirklich löschen? Sie werden auch im Bunny-Speicher der Organisation gelöscht.`)) return
+  if (!await confirmDialog({ title: `${photoCount(ids.length)} wirklich löschen?`, text: `Sie werden auch im Bunny-Speicher der Organisation gelöscht.`, confirmLabel: 'Löschen', danger: true })) return
   bulkBusy.value = true
   bulkError.value = null
   try {

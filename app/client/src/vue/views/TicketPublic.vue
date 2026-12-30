@@ -1,8 +1,8 @@
 <template>
   <div class="section section--TicketPublicPage">
     <div class="section_content">
-      <div v-if="loading" class="section_infobox"><p>Lade Ticket…</p></div>
-      <div v-else-if="error" class="section_infobox error"><p>{{ error }}</p></div>
+      <AppState v-if="loading" kind="loading">Lade Ticket…</AppState>
+      <AppState v-else-if="error" kind="error">{{ error }}</AppState>
 
       <template v-else-if="booking">
         <p v-if="justBooked && !cancelled" class="ticket-public_success" role="status">
@@ -94,6 +94,8 @@ import TicketPoweredBy from '@components/tickets/TicketPoweredBy.vue'
 import TicketPriceGroups from '@components/tickets/TicketPriceGroups.vue'
 import { seatClassColors } from '@utils/priceClasses'
 import { formatAddress } from '@utils/orgEvents'
+import { confirmDialog } from '@utils/confirm'
+import AppState from '@components/ui/AppState.vue'
 
 const route = useRoute()
 const store = useTicketsStore()
@@ -171,7 +173,7 @@ async function drawQr() {
 
 async function cancel() {
   const seats = booking.value.Seats.length === 1 ? 'deinen Platz' : `deine ${booking.value.Seats.length} Plätze`
-  if (!confirm(`Buchung wirklich stornieren? Damit gibst du ${seats} wieder frei.`)) return
+  if (!await confirmDialog({ title: `Buchung wirklich stornieren?`, text: `Damit gibst du ${seats} wieder frei.`, confirmLabel: 'Stornieren', danger: true })) return
   cancelling.value = true
   actionError.value = null
   try {

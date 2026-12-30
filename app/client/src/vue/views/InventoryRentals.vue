@@ -13,19 +13,14 @@
             </optgroup>
           </select>
         </div>
-        <AppButton v-if="store.organizations.length" variant="primary" @click="requestModal?.open({ organizationId: presetContext })">
-          + Ausleihe
+        <AppButton v-if="store.organizations.length" variant="primary" aria-label="Ausleihe anfragen" @click="requestModal?.open({ organizationId: presetContext })">
+          + Neu
         </AppButton>
       </div>
 
-      <div v-if="store.rentalsLoading" class="section_infobox">
-        <p>Lade Ausleihen…</p>
-      </div>
+      <AppState v-if="store.rentalsLoading" kind="loading">Lade Ausleihen…</AppState>
 
-      <div v-else-if="store.rentalsError" class="section_infobox error">
-        <p>Fehler: {{ store.rentalsError }}</p>
-        <AppButton variant="primary" @click="store.fetchRentals(true)">Erneut versuchen</AppButton>
-      </div>
+      <AppState v-else-if="store.rentalsError" kind="error" @retry="store.fetchRentals(true)">Fehler beim Laden: {{ store.rentalsError }}</AppState>
 
       <template v-else>
         <section v-for="group in groups" :key="group.key" class="inventory-rentals-group">
@@ -68,7 +63,7 @@
                   :title="`${rental.OpenDamageCount} offene Schadensmeldung(en)`"
                   :aria-label="`${rental.OpenDamageCount} offene Schadensmeldung(en)`"
                 >
-                  <span class="icon-mask" :style="problemIconStyle" />
+                  <TriangleAlertIcon class="icon-mask" aria-hidden="true" />
                   {{ rental.OpenDamageCount }}
                 </span>
                 <span v-if="rental.CanDecide" class="inventory-rental-entry_action">Entscheiden</span>
@@ -78,11 +73,11 @@
           </ul>
         </section>
 
-        <AppCollapse
+        <AppDisclosure
           v-for="section in archiveSections"
           :key="section.key"
           :title="`${section.title} (${section.rentals.length})`"
-          class="inventory-rentals-archive"
+          class="inventory-rentals-archive app-disclosure--card"
         >
           <ul class="inventory-rentals-list">
             <li v-for="rental in section.rentals" :key="rental.ID">
@@ -101,14 +96,14 @@
                   :title="`${rental.OpenDamageCount} offene Schadensmeldung(en)`"
                   :aria-label="`${rental.OpenDamageCount} offene Schadensmeldung(en)`"
                 >
-                  <span class="icon-mask" :style="problemIconStyle" />
+                  <TriangleAlertIcon class="icon-mask" aria-hidden="true" />
                   {{ rental.OpenDamageCount }}
                 </span>
                 <span class="inventory-rental-badge" :class="`inventory-rental-badge--${rental.Status}`">{{ rental.StatusLabel }}</span>
               </button>
             </li>
           </ul>
-        </AppCollapse>
+        </AppDisclosure>
       </template>
 
     </div>
@@ -119,21 +114,22 @@
 </template>
 
 <script setup>
+import { TriangleAlertIcon } from '@lucide/vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import { useInventoryStore } from '@stores/inventory'
 import { formatDateRange } from '@utils/inventory'
-import stateProblem from '../../../icons/states/state_problem.svg'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppButton from '@components/ui/AppButton.vue'
-import AppCollapse from '@components/ui/AppCollapse.vue'
+import AppDisclosure from '@components/ui/AppDisclosure.vue'
 import InventoryRentalRequestModal from '@components/inventory/InventoryRentalRequestModal.vue'
 import InventoryRentalDetailModal from '@components/inventory/InventoryRentalDetailModal.vue'
+import { formatNumber } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
 usePageHeaderStore().setHeader('Ausleihen', 'Anträge, laufende und geplante Ausleihen und Raumreservierungen.')
 
-const problemIconStyle = { maskImage: `url("${stateProblem}")`, WebkitMaskImage: `url("${stateProblem}")` }
 
 const route = useRoute()
 const router = useRouter()
@@ -213,7 +209,7 @@ function itemSummary(rental) {
   const driven = rental.Items
     .filter(i => i.IsVehicle && i.StartMileage && i.EndMileage)
     .reduce((sum, i) => sum + (i.EndMileage - i.StartMileage), 0)
-  return driven ? `${summary} · ${new Intl.NumberFormat('de-DE').format(driven)} km gefahren` : summary
+  return driven ? `${summary} · ${formatNumber(driven)} km gefahren` : summary
 }
 
 function openRental(id) {

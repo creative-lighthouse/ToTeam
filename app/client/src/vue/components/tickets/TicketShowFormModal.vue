@@ -12,7 +12,7 @@
         <select @change="takeAppointment($event.target.value)">
           <option value="">— Termin wählen (optional) —</option>
           <option v-for="appt in appointments" :key="appt.ID" :value="appt.ID">
-            {{ formatDate(appt.DateStart) }}{{ appt.TimeStart ? `, ${appt.TimeStart.slice(0, 5)}` : '' }} · {{ appt.Title }}
+            {{ formatDate(appt.DateStart, 'weekday') }}{{ appt.TimeStart ? `, ${formatTime(appt.TimeStart)}` : '' }} · {{ appt.Title }}
           </option>
         </select>
       </label>
@@ -61,10 +61,7 @@
         </select>
       </label>
 
-      <label class="field ticket-show-form-modal_check">
-        <input v-model="form.bookingOpen" type="checkbox" :disabled="!form.seatingPlanId" />
-        Buchung geöffnet
-      </label>
+      <AppToggle v-model="form.bookingOpen" label="Buchung geöffnet" :disabled="!form.seatingPlanId" />
 
       <div v-if="error" class="app-modal_error">{{ error }}</div>
     </form>
@@ -72,7 +69,7 @@
     <template #actions>
       <AppButton variant="secondary" :disabled="saving" @click="close">Abbrechen</AppButton>
       <AppButton type="submit" form="ticket-show-form" variant="primary" :disabled="saving || !form.date || !form.seatingPlanId">
-        {{ saving ? 'Speichert…' : 'Speichern' }}
+        {{ saving ? 'Speichern…' : 'Speichern' }}
       </AppButton>
     </template>
   </AppModal>
@@ -83,6 +80,9 @@ import { ref, computed } from 'vue'
 import { useTicketsStore } from '@stores/tickets'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
+import { confirmDialog } from '@utils/confirm'
+import AppToggle from '@components/ui/AppToggle.vue'
+import { formatDate, formatTime } from '@utils/format'
 
 const props = defineProps({
   eventId: { type: Number, required: true },
@@ -102,10 +102,6 @@ const saving = ref(false)
 const error = ref(null)
 
 const lockPlan = computed(() => !!show.value?.TakenCount)
-
-function formatDate(date) {
-  return new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(date))
-}
 
 function open(existing = null) {
   show.value = existing
@@ -165,7 +161,7 @@ async function submit() {
 async function remove() {
   const count = show.value.BookingCount
   const warning = count ? `\n\nAuch ${count === 1 ? 'die eine Buchung' : `alle ${count} Buchungen`} werden gelöscht — die Gäste werden nicht benachrichtigt.` : ''
-  if (!confirm(`Vorstellung „${show.value.DateLabel}“ löschen?${warning}`)) return
+  if (!await confirmDialog({ title: `Vorstellung „${show.value.DateLabel}“ löschen?`, text: warning.trim(), confirmLabel: 'Löschen', danger: true })) return
   try {
     await store.deleteShow(show.value.ID)
     emit('deleted', show.value.ID)

@@ -1,27 +1,21 @@
 <template>
-  <AppModal ref="modal" class="org-member-roles-modal" :title="`Rollen für ${memberName}`" @close="close">
-    <form id="org-member-roles-form" @submit.prevent="submit">
+  <AppModal ref="modal" class="org-member-roles-modal" :title="`Rollen für ${memberName}`" @close="saver.flush()">
+    <div>
 
-      <div v-if="availableRoles.length === 0" class="org-member-roles-modal_empty">
-        Diese Organisation hat noch keine Rollen.
-      </div>
+      <AppState v-if="availableRoles.length === 0">Diese Organisation hat noch keine Rollen.</AppState>
 
-      <div v-else class="org-member-roles-modal_list">
-        <label v-for="role in availableRoles" :key="role.ID" class="form-checkbox">
-          <input type="checkbox" :value="role.ID" v-model="selected" />
-          {{ role.Title }}
-        </label>
-      </div>
-
-      <div v-if="error" class="app-modal_error">{{ error }}</div>
-
-    </form>
+      <AppChipSelect
+        v-else
+        v-model="selected"
+        aria-label="Rollen"
+        @update:model-value="saver.schedule()"
+        :options="availableRoles.map(role => ({ value: role.ID, label: role.Title }))"
+      />
+    </div>
 
     <template #actions>
-      <AppButton variant="secondary" :disabled="saving" @click="close">Abbrechen</AppButton>
-      <AppButton type="submit" form="org-member-roles-form" variant="primary" :disabled="saving">
-        {{ saving ? 'Speichern…' : 'Speichern' }}
-      </AppButton>
+      <AppSaveState :state="saver.state.value" :error="saver.error.value" />
+      <AppButton variant="primary" @click="done">Fertig</AppButton>
     </template>
   </AppModal>
 </template>
@@ -31,6 +25,10 @@ import { ref } from 'vue'
 import { useOrgRolesStore } from '@stores/orgRoles'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
+import AppChipSelect from '@components/ui/AppChipSelect.vue'
+import AppState from '@components/ui/AppState.vue'
+import AppSaveState from '@components/ui/AppSaveState.vue'
+import { useDirectSave } from '@utils/useDirectSave'
 
 const props = defineProps({
   membershipId: { type: Number, required: true },
@@ -42,13 +40,11 @@ const emit = defineEmits(['saved'])
 const orgRolesStore = useOrgRolesStore()
 
 const modal = ref(null)
-const saving = ref(false)
-const error = ref(null)
 const selected = ref([])
 
 function open() {
   selected.value = [...props.currentRoleIds]
-  error.value = null
+  saver.reset()
   modal.value?.open()
 }
 
@@ -56,24 +52,15 @@ function close() {
   modal.value?.close()
 }
 
-async function submit() {
-  saving.value = true
-  error.value = null
+// Jede Änderung wird direkt gespeichert
+const saver = useDirectSave(async () => {
+  const response = await orgRolesStore.assignRolesToMember(props.membershipId, selected.value.map(id => parseInt(id)))
+  if (!response.success) throw new Error(response.error || 'Fehler beim Speichern der Rollen.')
+  emit('saved', response.data.membership)
+})
 
-  try {
-    const response = await orgRolesStore.assignRolesToMember(props.membershipId, selected.value.map(id => parseInt(id)))
-
-    if (response.success) {
-      emit('saved', response.data.membership)
-      close()
-    } else {
-      error.value = response.error || 'Fehler beim Speichern der Rollen.'
-    }
-  } catch (err) {
-    error.value = err.message || 'Unbekannter Fehler.'
-  } finally {
-    saving.value = false
-  }
+async function done() {
+  if (await saver.flush()) close()
 }
 
 defineExpose({ open, close })

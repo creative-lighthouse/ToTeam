@@ -18,16 +18,17 @@
     <p v-else class="food-suggestions-modal_empty">Du hast noch nichts vorgeschlagen.</p>
 
     <template #actions>
-      <AppButton variant="secondary" @click="close">Schließen</AppButton>
+      <AppButton variant="secondary" @click="close">Fertig</AppButton>
     </template>
   </AppModal>
 </template>
 
 <script setup>
 import { ref } from 'vue'
-import { formatMealDayShort, PREFERENCE_LABELS } from '@utils/food'
+import { PREFERENCE_LABELS } from '@utils/food'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
+import { formatDate } from '@utils/format'
 
 defineProps({
   // myFoods aus GET /food
@@ -40,7 +41,7 @@ const modal = ref(null)
 
 function context(food) {
   if (food.mealId) {
-    return `${food.mealTitle}, ${formatMealDayShort(food.date)} ${food.mealTime} Uhr · ${food.eventTitle ?? food.appointmentTitle}`
+    return `${food.mealTitle}, ${formatDate(food.date, 'weekdayShort')} ${food.mealTime} Uhr · ${food.eventTitle ?? food.appointmentTitle}`
   }
   return food.eventTitle ? `für ${food.eventTitle} · noch keiner Mahlzeit zugeordnet` : food.organizationTitle
 }

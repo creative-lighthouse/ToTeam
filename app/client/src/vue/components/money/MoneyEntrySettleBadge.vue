@@ -17,6 +17,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useAuthStore } from '@stores/auth'
+import { formatCurrency } from '@utils/format'
 
 const props = defineProps({
   entry: { type: Object, required: true },
@@ -54,7 +55,4 @@ const title = computed(() => {
   return props.canSettle ? `${base} – Zahlung erfassen` : `${base} – Details ansehen`
 })
 
-function formatCurrency(value) {
-  return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value || 0)
-}
 </script>

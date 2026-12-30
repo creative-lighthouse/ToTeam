@@ -4,7 +4,7 @@
       <!-- Mahlzeiten nur zur Orientierung (bearbeitet werden sie im Termin) -->
       <div v-if="item.meal" class="event-agenda-modal_meal">
         <span class="event-agenda-modal_meal-time">{{ item.meal.RenderTime }}</span>
-        <span class="icon-mask event-agenda-modal_meal-icon" :style="foodIconStyle" aria-hidden="true"></span>
+        <UtensilsIcon class="icon-mask event-agenda-modal_meal-icon" aria-hidden="true" />
         <span class="event-agenda-modal_meal-title">{{ item.meal.Title }}</span>
       </div>
 
@@ -26,7 +26,7 @@
             aria-label="Tagesordnungspunkt entfernen"
             @click="removeRow(item.row)"
           >
-            <span class="icon-mask" :style="trashIconStyle" />
+            <Trash2Icon aria-hidden="true" />
           </AppIconButton>
         </div>
 
@@ -66,16 +66,14 @@
 </template>
 
 <script setup>
+import { Trash2Icon, UtensilsIcon } from '@lucide/vue'
 import { ref, computed, onBeforeUnmount } from 'vue'
 import { useEventsStore } from '@stores/events'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
-import actionTrash from '../../../../../icons/actions/action_trash.svg'
-import actionFood from '../../../../../icons/actions/action_food.svg'
+import { confirmDialog } from '@utils/confirm'
 
-const trashIconStyle = { maskImage: `url("${actionTrash}")`, WebkitMaskImage: `url("${actionTrash}")` }
-const foodIconStyle = { maskImage: `url("${actionFood}")`, WebkitMaskImage: `url("${actionFood}")` }
 
 const props = defineProps({
   event: { type: Object, required: true },
@@ -137,7 +135,7 @@ async function removeRow(row) {
   if (row.saving) return
   clearTimeout(saveTimers[row._key])
   if (row.ID) {
-    if (!confirm('Diesen Tagesordnungspunkt wirklich löschen?')) return
+    if (!await confirmDialog({ title: 'Diesen Tagesordnungspunkt wirklich löschen?', confirmLabel: 'Löschen', danger: true })) return
     row.saving = true
     try {
       await eventsStore.deleteAgendaPoint(row.ID)

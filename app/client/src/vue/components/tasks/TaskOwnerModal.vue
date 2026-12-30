@@ -1,12 +1,10 @@
 <template>
-  <AppModal ref="modal" class="task-owner-modal" title="Verantwortlichen ändern" @close="close">
-    <form id="task-owner-form" @submit.prevent="submit">
+  <AppModal ref="modal" class="task-owner-modal" title="Verantwortlichen ändern" @close="saver.flush()">
+    <div>
 
-      <div v-if="loadingMembers" class="task-owner-modal_loading">Lade Mitglieder…</div>
+      <AppState v-if="loadingMembers" kind="loading">Lade Mitglieder…</AppState>
 
-      <div v-else-if="memberOptions.length === 0" class="task-owner-modal_loading">
-        Keine Mitglieder in dieser Organisation.
-      </div>
+      <AppState v-else-if="memberOptions.length === 0">Keine Mitglieder in dieser Organisation.</AppState>
 
       <MemberPicker
         v-else
@@ -15,16 +13,13 @@
         pin-self
         :self-id="authStore.user?.ID ?? null"
         autofocus
+        @update:model-value="onSelect"
       />
-
-      <div v-if="error" class="app-modal_error">{{ error }}</div>
-    </form>
+    </div>
 
     <template #actions>
-      <AppButton variant="secondary" :disabled="saving" @click="close">Abbrechen</AppButton>
-      <AppButton type="submit" form="task-owner-form" variant="primary" :disabled="saving || loadingMembers || !selected">
-        {{ saving ? 'Speichern…' : 'Speichern' }}
-      </AppButton>
+      <AppSaveState :state="saver.state.value" :error="saver.error.value" />
+      <AppButton variant="primary" @click="done">Fertig</AppButton>
     </template>
   </AppModal>
 </template>
@@ -36,6 +31,9 @@ import { useAuthStore } from '@stores/auth'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import MemberPicker from '@components/ui/MemberPicker.vue'
+import AppState from '@components/ui/AppState.vue'
+import AppSaveState from '@components/ui/AppSaveState.vue'
+import { useDirectSave } from '@utils/useDirectSave'
 
 const props = defineProps({
   taskId: { type: Number, required: true },
@@ -47,14 +45,13 @@ const store = useTasksStore()
 const authStore = useAuthStore()
 
 const modal = ref(null)
-const saving = ref(false)
 const loadingMembers = ref(false)
-const error = ref(null)
 const memberOptions = ref([])
 const selected = ref(null)
 
 async function open() {
-  error.value = null
+  saver.reset()
+  savedOwnerId = props.currentOwnerId || 0
   selected.value = props.currentOwnerId || null
   loadingMembers.value = true
   try {
@@ -69,31 +66,25 @@ function close() {
   modal.value?.close()
 }
 
-async function submit() {
+// Die Auswahl wird direkt gespeichert — etwas verzögert, weil die Pfeiltasten
+// in der Liste die Auswahl schon beim Durchblättern ändern. Ohne Auswahl
+// (abgewählt) bleibt der bisherige Verantwortliche.
+let savedOwnerId = 0
+const saver = useDirectSave(async () => {
   const id = parseInt(selected.value)
-  if (!id) return
-  if (id === props.currentOwnerId) {
-    close()
-    return
-  }
+  if (!id || id === savedOwnerId) return
+  const response = await store.updateTask(props.taskId, { OwnerID: id }, { silent: true })
+  if (!response.success) throw new Error(response.error || 'Verantwortlicher konnte nicht geändert werden.')
+  savedOwnerId = id
+  emit('saved', response.data.task)
+}, { delay: 800 })
 
-  saving.value = true
-  error.value = null
+function onSelect(id) {
+  if (parseInt(id)) saver.schedule()
+}
 
-  try {
-    const response = await store.updateTask(props.taskId, { OwnerID: id })
-
-    if (response.success) {
-      emit('saved', response.data.task)
-      close()
-    } else {
-      error.value = response.error || 'Verantwortlicher konnte nicht geändert werden.'
-    }
-  } catch (err) {
-    error.value = err.message || 'Unbekannter Fehler.'
-  } finally {
-    saving.value = false
-  }
+async function done() {
+  if (await saver.flush()) close()
 }
 
 defineExpose({ open, close })

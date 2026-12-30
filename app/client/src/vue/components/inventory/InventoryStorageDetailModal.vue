@@ -11,7 +11,7 @@
         <!-- Räume haben ihren eigenen Teilen-Link/NFC-Tag im Räume-Tab -->
         <div v-if="location.CanEditDetails" class="inventory-storage-detail-modal_toolbar">
           <AppIconButton variant="neutral" aria-label="Teilen" title="Öffentlichen Link teilen" @click="openShare">
-            <span class="icon-mask" :style="shareIconStyle" />
+            <QrCodeIcon class="icon-mask" aria-hidden="true" />
           </AppIconButton>
           <AppIconButton
             v-if="nfcSupported"
@@ -21,7 +21,10 @@
             :disabled="nfcLoading"
             @click="openNfc"
           >
-            <span class="icon-mask" :style="nfcIconStyle" />
+            <NfcIcon class="icon-mask" aria-hidden="true" />
+          </AppIconButton>
+          <AppIconButton variant="primary" aria-label="Lagerpunkt bearbeiten" title="Bearbeiten" @click="emit('edit', location)">
+            <PencilIcon aria-hidden="true" />
           </AppIconButton>
         </div>
       </div>
@@ -76,20 +79,29 @@
     <p v-else class="inventory-storage-detail-modal_empty">Dieser Lagerpunkt wurde nicht gefunden.</p>
 
     <template v-if="location" #actions>
-      <AppButton v-if="location.CanDelete" variant="danger" @click="emit('delete', location)">Löschen</AppButton>
+      <AppIconButton
+        v-if="location.CanDelete"
+        variant="danger"
+        class="inventory-storage-detail-modal_delete"
+        aria-label="Lagerpunkt löschen"
+        title="Löschen"
+        @click="emit('delete', location)"
+      >
+        <Trash2Icon aria-hidden="true" />
+      </AppIconButton>
       <AppButton v-if="canCreate" variant="secondary" @click="emit('add-inside', location)">+ Lagerpunkt hierin</AppButton>
-      <AppButton v-if="location.CanEditDetails" variant="primary" @click="emit('edit', location)">Bearbeiten</AppButton>
       <!-- Raum: Details, Bearbeiten und Löschen im Räume-Tab -->
       <AppButton v-if="location.IsRoom && location.Room" variant="primary" @click="openRoom">Raum öffnen</AppButton>
-      <AppButton v-if="!location.CanDelete && !canCreate && !location.CanEditDetails && !location.IsRoom" variant="secondary" @click="close">Schließen</AppButton>
+      <AppButton v-if="!location.CanDelete && !canCreate && !location.IsRoom" variant="secondary" @click="close">Fertig</AppButton>
     </template>
   </AppModal>
 
   <ShareLinkModal ref="shareModal" />
-  <WriteNFCModal ref="nfcModal" />
+  <NfcWriteModal ref="nfcModal" />
 </template>
 
 <script setup>
+import { PencilIcon, Trash2Icon, NfcIcon, QrCodeIcon } from '@lucide/vue'
 import { ref, computed } from 'vue'
 import { useStorageStore } from '@stores/storage'
 import { formatFieldValue } from '@utils/inventory'
@@ -98,10 +110,9 @@ import AppModal from '@components/ui/AppModal.vue'
 import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import ShareLinkModal from '@components/ui/ShareLinkModal.vue'
-import WriteNFCModal, { isNfcWriteSupported } from '@components/ui/WriteNFCModal.vue'
-import actionQrcode from '../../../../icons/actions/action_qrcode.svg'
-import actionNfc from '../../../../icons/actions/action_nfc.svg'
+import NfcWriteModal, { isNfcWriteSupported } from '@components/ui/NfcWriteModal.vue'
 import InventoryStorageContents from '@components/inventory/InventoryStorageContents.vue'
+import { toast } from '@utils/toast'
 
 defineProps({
   // ob der Nutzer Lagerpunkte anlegen darf (für "+ Lagerpunkt hierin")
@@ -148,8 +159,6 @@ const facts = computed(() =>
 const shareModal = ref(null)
 const nfcModal = ref(null)
 const nfcLoading = ref(false)
-const shareIconStyle = { maskImage: `url("${actionQrcode}")`, WebkitMaskImage: `url("${actionQrcode}")` }
-const nfcIconStyle = { maskImage: `url("${actionNfc}")`, WebkitMaskImage: `url("${actionNfc}")` }
 // Web NFC nur in Chrome auf Android — sonst bleibt der Button unsichtbar
 const nfcSupported = isNfcWriteSupported()
 
@@ -164,7 +173,7 @@ async function openNfc() {
   try {
     const response = await store.shareLocation(location.value.ID)
     if (!response.success) {
-      alert(response.error || 'Link konnte nicht erstellt werden.')
+      toast.error('Fehler', { text: response.error || 'Link konnte nicht erstellt werden.' })
       return
     }
     nfcModal.value?.open({ title: location.value.Title, url: response.data.url })

@@ -2,7 +2,7 @@
   <div class="active-sessions">
     <h3 class="active-sessions_title">Aktive Sitzungen</h3>
 
-    <div v-if="loading" class="empty-hint">Wird geladen…</div>
+    <div v-if="loading" class="empty-hint">Lade…</div>
     <div v-else-if="sessions.length === 0" class="empty-hint">Keine aktiven Sitzungen gefunden.</div>
 
     <ul v-else class="active-sessions_list">
@@ -11,7 +11,7 @@
           <strong>{{ session.DeviceLabel }}</strong>
           <span v-if="session.IsCurrent" class="active-sessions_current-badge">Dieses Gerät</span>
           <span class="active-sessions_meta">
-            {{ session.IPAddress }} · zuletzt aktiv {{ formatDate(session.LastUsedAt) }}
+            {{ session.IPAddress }} · zuletzt aktiv {{ formatDateTime(session.LastUsedAt) }}
           </span>
         </div>
         <AppButton
@@ -34,6 +34,7 @@
 import { ref, onMounted } from 'vue'
 import { apiGet, apiDelete } from '@utils/api'
 import AppButton from '@components/ui/AppButton.vue'
+import { formatDateTime } from '@utils/format'
 
 const sessions = ref([])
 const loading = ref(false)
@@ -67,12 +68,6 @@ async function revoke(session) {
   } finally {
     revokingID.value = null
   }
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return '–'
-  const d = new Date(dateStr.replace(' ', 'T'))
-  return d.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 onMounted(load)

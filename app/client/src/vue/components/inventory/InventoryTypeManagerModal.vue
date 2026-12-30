@@ -26,14 +26,14 @@
           </span>
         </div>
         <AppIconButton variant="primary" :aria-label="`Art „${type.Title}“ bearbeiten`" title="Bearbeiten" @click="typeModal?.openForEdit(type)">
-          <span class="icon-mask" :style="editIconStyle" />
+          <PencilIcon aria-hidden="true" />
         </AppIconButton>
       </li>
     </ul>
 
     <template #actions>
-      <AppButton variant="secondary" @click="close">Schließen</AppButton>
-      <AppButton variant="primary" :disabled="!selectedOrgId" @click="typeModal?.open(selectedOrgId, appliesTo)">+ Neue Art</AppButton>
+      <AppButton variant="secondary" @click="close">Fertig</AppButton>
+      <AppButton variant="primary" :disabled="!selectedOrgId" aria-label="Art anlegen" @click="typeModal?.open(selectedOrgId, appliesTo)">+ Neu</AppButton>
     </template>
   </AppModal>
 
@@ -41,6 +41,7 @@
 </template>
 
 <script setup>
+import { PencilIcon } from '@lucide/vue'
 import { ref, computed } from 'vue'
 import { useInventoryStore } from '@stores/inventory'
 import AppButton from '@components/ui/AppButton.vue'
@@ -49,9 +50,7 @@ import AppModal from '@components/ui/AppModal.vue'
 import OrganizationPicker from '@components/ui/OrganizationPicker.vue'
 import AppSegmentedToggle from '@components/ui/AppSegmentedToggle.vue'
 import InventoryTypeModal from '@components/inventory/InventoryTypeModal.vue'
-import actionEdit from '../../../../icons/actions/action_edit.svg'
 
-const editIconStyle = { maskImage: `url("${actionEdit}")`, WebkitMaskImage: `url("${actionEdit}")` }
 
 const store = useInventoryStore()
 

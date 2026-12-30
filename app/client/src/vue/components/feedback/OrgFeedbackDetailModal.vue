@@ -6,7 +6,7 @@
     :menu="menuItems"
     @close="close"
   >
-    <div v-if="loading && !feedback" class="org-feedback-detail-modal_loading">Lädt…</div>
+    <AppState v-if="loading && !feedback" kind="loading">Lade…</AppState>
     <div v-else-if="loadError" class="app-modal_error">{{ loadError }}</div>
 
     <template v-else-if="feedback">
@@ -30,7 +30,7 @@
           :disabled="busy"
           @click="emit('edit', feedback)"
         >
-          <span class="icon-mask" :style="editIconStyle" aria-hidden="true" />
+          <PencilIcon aria-hidden="true" />
         </AppIconButton>
       </div>
 
@@ -44,7 +44,7 @@
         <div>
           <p class="org-feedback-detail-modal_author-name">{{ feedback.Author?.Name || 'Unbekannt' }}</p>
           <p class="org-feedback-detail-modal_date">
-            <time :datetime="feedback.Created">{{ formatFeedbackDate(feedback.Created) }}</time>
+            <time :datetime="feedback.Created">{{ formatDateTime(feedback.Created) }}</time>
           </p>
         </div>
         <!-- +1 rechts in der Autorenzeile; die Zahl öffnet, wer wann +1 gegeben hat -->
@@ -61,7 +61,6 @@
       <!-- Bereinigt vom Server (Allowlist ohne Attribute) -->
       <div v-if="feedback.Content" class="org-feedback-detail-modal_content" v-html="feedback.Content"></div>
       <p v-else class="org-feedback-detail-modal_empty">Kein weiterer Text.</p>
-
 
       <div v-if="feedback.LinkedTask" class="org-feedback-detail-modal_task">
         Aufgabe:
@@ -83,7 +82,7 @@
             <div class="org-feedback-detail-modal_comment-body">
               <p class="org-feedback-detail-modal_comment-head">
                 <strong>{{ comment.Author?.Name || 'Unbekannt' }}</strong>
-                <time :datetime="comment.Created">{{ formatFeedbackDate(comment.Created) }}</time>
+                <time :datetime="comment.Created">{{ formatDateTime(comment.Created) }}</time>
               </p>
               <AppLinkifiedText :text="comment.Content" class="org-feedback-detail-modal_comment-text" />
             </div>
@@ -98,7 +97,7 @@
                 :disabled="likeBusy.has(comment.ID)"
                 @click="toggleCommentLike(comment)"
               >
-                <span class="icon-mask" :style="likeIconStyle" aria-hidden="true" />
+                <ThumbsUpIcon class="icon-mask" aria-hidden="true" />
                 <span v-if="comment.LikeCount" class="org-feedback-detail-modal_comment-like-count">{{ comment.LikeCount }}</span>
               </button>
               <AppIconButton
@@ -133,7 +132,7 @@
             :disabled="busy || !commentText.trim()"
             @click="submitComment"
           >
-            <span class="icon-mask" :style="sendIconStyle" aria-hidden="true" />
+            <SendIcon class="icon-mask" aria-hidden="true" />
           </AppIconButton>
         </form>
       </section>
@@ -147,22 +146,20 @@
 </template>
 
 <script setup>
+import { PencilIcon, SendIcon, ThumbsUpIcon } from '@lucide/vue'
 import { ref, computed, watch, nextTick } from 'vue'
 import { useOrgFeedbackStore } from '@stores/orgFeedback'
-import { SENTIMENT_LABELS, formatFeedbackDate, feedbackVoters } from '@utils/orgFeedback'
+import { SENTIMENT_LABELS, feedbackVoters } from '@utils/orgFeedback'
 import AppModal from '@components/ui/AppModal.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
 import OrgFeedbackVoteButton from '@components/feedback/OrgFeedbackVoteButton.vue'
 import MemberListModal from '@components/ui/MemberListModal.vue'
-import actionEdit from '../../../../icons/actions/action_edit.svg'
-import actionSend from '../../../../icons/actions/action_send.svg'
-import actionLike from '../../../../icons/actions/action_like.svg'
+import { confirmDialog } from '@utils/confirm'
+import { formatDateTime } from '@utils/format'
+import AppState from '@components/ui/AppState.vue'
 
-const editIconStyle = { maskImage: `url("${actionEdit}")`, WebkitMaskImage: `url("${actionEdit}")` }
-const sendIconStyle = { maskImage: `url("${actionSend}")`, WebkitMaskImage: `url("${actionSend}")` }
-const likeIconStyle = { maskImage: `url("${actionLike}")`, WebkitMaskImage: `url("${actionLike}")` }
 
 // edit: Feedback bearbeiten (Formular öffnet der Aufrufer); changed: +1, Kommentare,
 // Aufgabe — Kurzform für Listen außerhalb des Stores; deleted: ID; closed: Modal zu
@@ -299,8 +296,8 @@ function submitComment() {
   })
 }
 
-function deleteComment(comment) {
-  if (!confirm('Kommentar wirklich löschen?')) return
+async function deleteComment(comment) {
+  if (!await confirmDialog({ title: 'Kommentar wirklich löschen?', confirmLabel: 'Löschen', danger: true })) return
   run(async () => {
     await store.removeComment(feedback.value.ID, comment.ID)
     feedback.value.Comments = feedback.value.Comments.filter(c => c.ID !== comment.ID)
@@ -309,16 +306,16 @@ function deleteComment(comment) {
   })
 }
 
-function convertToTask() {
-  if (!confirm(`Aus „${feedback.value.Title}“ eine Aufgabe erstellen? Du wirst als verantwortlich eingetragen.`)) return
+async function convertToTask() {
+  if (!await confirmDialog({ title: `Aus „${feedback.value.Title}“ eine Aufgabe erstellen?`, text: `Du wirst als verantwortlich eingetragen.`, confirmLabel: 'Aufgabe erstellen' })) return
   run(async () => {
     const result = await store.createTask(feedback.value.ID)
     feedback.value = result.feedback
   })
 }
 
-function deleteFeedback() {
-  if (!confirm(`Feedback „${feedback.value.Title}“ wirklich löschen? Auch alle +1 und Kommentare gehen verloren.`)) return
+async function deleteFeedback() {
+  if (!await confirmDialog({ title: `Feedback „${feedback.value.Title}“ wirklich löschen?`, text: `Auch alle +1 und Kommentare gehen verloren.`, confirmLabel: 'Löschen', danger: true })) return
   run(async () => {
     const id = feedback.value.ID
     await store.remove(id)

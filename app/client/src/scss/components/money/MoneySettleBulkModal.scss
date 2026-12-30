@@ -3,8 +3,6 @@
 // Mehrere Buchungen auf einmal begleichen (siehe MoneySettleBulkModal.vue)
 .money-settle-bulk-modal {
     text-align: left;
-    max-width: 520px;
-    max-height: 90dvh;
 
     // Texte und Liste stehen direkt im .modalform-Raster (6 Spalten) — über die ganze Breite
     .money-settle-bulk-modal_summary,

@@ -51,32 +51,10 @@
     }
 }
 
-.text-protocol-summary_appointment {
-    color: var(--ColorPrimary);
-}
-
 .text-protocol-assign_hint {
     margin: 0;
     font-size: 0.85rem;
     opacity: 0.7;
-}
-
-.text-protocol-assign_search {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    padding: 0.35rem 0.6rem;
-    border: 1px solid var(--ColorLightGray);
-    border-radius: 0.4rem;
-
-    input {
-        flex: 1;
-        border: none;
-        background: none;
-        font: inherit;
-        color: var(--ColorBlack);
-        outline: none;
-    }
 }
 
 .text-protocol-assign_list {
@@ -300,10 +278,6 @@
 }
 
 .text-appointment-picker-modal {
-    .text-protocol-assign_search {
-        margin-bottom: 0.5rem;
-    }
-
     .text-protocol-assign_list {
         max-height: 50vh;
     }

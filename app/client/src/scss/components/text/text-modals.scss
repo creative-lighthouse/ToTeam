@@ -37,10 +37,6 @@
     align-items: center;
 }
 
-.text-trash-modal_empty {
-    opacity: 0.6;
-}
-
 .text-trash-modal_note {
     font-size: 0.9rem;
     opacity: 0.8;
@@ -151,51 +147,6 @@
     margin: 0;
     font-size: 0.8rem;
     opacity: 0.7;
-}
-
-// Suche (TextSearchModal): große Suchleiste, links Seiten, rechts Fundstellen
-.text-search-modal {
-    width: min(68rem, 96vw);
-    max-width: none;
-}
-
-.text-search-modal_field {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.7rem 1rem;
-    border: 2px solid var(--ColorLightGray);
-    border-radius: 0.75rem;
-    background: var(--ColorWhite);
-    color: var(--ColorBlack);
-
-    &:focus-within {
-        border-color: var(--ColorPrimary);
-    }
-
-    input {
-        flex: 1;
-        min-width: 0;
-        border: none;
-        background: none;
-        color: inherit;
-        font: inherit;
-        font-size: 1.2rem;
-        outline: none;
-    }
-}
-
-.text-search-modal_spinner {
-    width: 1rem;
-    height: 1rem;
-    border: 2px solid var(--ColorLightGray);
-    border-top-color: var(--ColorPrimary);
-    border-radius: 50%;
-    animation: text-search-spin 0.7s linear infinite;
-}
-
-@keyframes text-search-spin {
-    to { transform: rotate(360deg); }
 }
 
 .text-search-modal_hint {
@@ -350,11 +301,6 @@
     margin: 0;
     font-size: 0.8rem;
     opacity: 0.6;
-}
-
-// Sperre (TextLockModal)
-.text-lock-modal {
-    width: min(34rem, 95vw);
 }
 
 .text-lock-modal_form {

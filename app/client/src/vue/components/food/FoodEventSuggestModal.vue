@@ -43,7 +43,7 @@
         Mahlzeit
         <select v-model="form.mealId" :disabled="mealsLoading">
           <option :value="null">{{ mealsLoading ? 'Lade Mahlzeiten…' : '– später zuordnen –' }}</option>
-          <optgroup v-for="day in mealDays" :key="day.date" :label="formatMealDayShort(day.date)">
+          <optgroup v-for="day in mealDays" :key="day.date" :label="formatDate(day.date, 'weekdayShort')">
             <option v-for="meal in day.meals" :key="meal.id" :value="meal.id">{{ meal.time }} {{ meal.title }}</option>
           </optgroup>
         </select>
@@ -66,10 +66,10 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { apiGet, apiPost } from '@utils/api'
-import { formatMealDayShort } from '@utils/food'
 import AppButton from '@components/ui/AppButton.vue'
 import AppModal from '@components/ui/AppModal.vue'
 import AppSegmentedToggle from '@components/ui/AppSegmentedToggle.vue'
+import { formatDate } from '@utils/format'
 
 const props = defineProps({
   // Events, für die man vorschlagen kann: [{ ID, Title, OrganizationID, OrganizationTitle }]
@@ -107,7 +107,7 @@ const isOrganization = computed(() => form.value.mode === 'organization' && canP
 
 const modalTitle = computed(() => (isOrganization.value ? 'Gericht hinzufügen' : 'Gericht vorschlagen'))
 const submitLabel = computed(() => {
-  if (submitting.value) return 'Wird gespeichert…'
+  if (submitting.value) return 'Speichern…'
   return isOrganization.value ? 'Hinzufügen' : 'Vorschlagen'
 })
 const hint = computed(() => {

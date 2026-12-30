@@ -1,12 +1,10 @@
 <template>
     <section class="section--OrganizationDetailPage">
-        <div v-if="loading" class="section_infobox">
-            <p>Organisation wird geladen …</p>
-        </div>
+        <AppState v-if="loading" kind="loading">Lade Organisation…</AppState>
 
-        <div v-else-if="notFound" class="section_infobox org-detail-notfound">
-            <p>Organisation <strong>@{{ route.params.username }}</strong> nicht gefunden.</p>
-        </div>
+        <AppState v-else-if="loadError" kind="error" @retry="reload">Fehler beim Laden: {{ loadError }}</AppState>
+
+        <AppState v-else-if="notFound" class="org-detail-notfound">Organisation <strong>@{{ route.params.username }}</strong> nicht gefunden.</AppState>
 
         <template v-else-if="org">
             <div class="org-detail-hero">
@@ -116,10 +114,12 @@ import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
 import OrgGuestClaimModal from '@components/organizations/OrgGuestClaimModal.vue'
+import AppState from '@components/ui/AppState.vue'
 
 const route    = useRoute()
 const loading  = ref(true)
 const notFound = ref(false)
+const loadError = ref(null)
 const joining  = ref(false)
 const org      = ref(null)
 
@@ -132,8 +132,10 @@ const membershipLabel = computed(() => {
   return labels[org.value?.MembershipStatus] ?? ''
 })
 
-onMounted(async () => {
-  usePageHeaderStore().setHeader('Organisation', '')
+async function reload() {
+  loading.value = true
+  loadError.value = null
+  notFound.value = false
   try {
     const data = await apiGet(`/organizations/detail?username=${encodeURIComponent(route.params.username)}`, false)
     if (data.organization) {
@@ -142,11 +144,16 @@ onMounted(async () => {
     } else {
       notFound.value = true
     }
-  } catch {
-    notFound.value = true
+  } catch (err) {
+    loadError.value = err.message
   } finally {
     loading.value = false
   }
+}
+
+onMounted(() => {
+  usePageHeaderStore().setHeader('Organisation', '')
+  reload()
 })
 
 // ── Verlassen / Bewerbung zurückziehen ─────────────────────────────

@@ -9,7 +9,7 @@
                     aria-label="QR-Code anzeigen"
                     @click="qrModal?.open()"
                 >
-                    <img src="/app/client/icons/actions/action_qrcode.svg" alt="">
+                    <QrCodeIcon aria-hidden="true" />
                 </AppIconButton>
 
                 <div class="profile-image">
@@ -47,7 +47,7 @@
                         </tr>
                         <tr v-if="authStore.user.Joindate">
                             <th>Mitglied seit</th>
-                            <td>{{ formatDate(authStore.user.Joindate) }}</td>
+                            <td>{{ formatDate(authStore.user.Joindate) || '–' }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -85,19 +85,20 @@
             <ActiveSessionsCard />
         </div>
 
-        <EditProfileModal ref="editModal" @updated="loadOrgs" />
+        <ProfileEditModal ref="editModal" @updated="loadOrgs" />
         <QrCodeModal v-if="authStore.user?.Username" ref="qrModal" :username="authStore.user.Username" />
     </section>
 </template>
 
 <script setup>
+import { QrCodeIcon } from '@lucide/vue'
 import { orgPath } from '@utils/orgLinks'
 import { ref, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useAuthStore } from '@stores/auth'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import { apiGet } from '@utils/api'
-import EditProfileModal from '@components/profile/EditProfileModal.vue'
+import ProfileEditModal from '@components/profile/ProfileEditModal.vue'
 import QrCodeModal from '@components/ui/QrCodeModal.vue'
 import ActiveSessionsCard from '@components/profile/ActiveSessionsCard.vue'
 import ProfileEventsCard from '@components/profile/ProfileEventsCard.vue'
@@ -105,6 +106,7 @@ import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppOrgLogo from '@components/ui/AppOrgLogo.vue'
+import { formatDate } from '@utils/format'
 
 const authStore = useAuthStore()
 usePageHeaderStore().setHeader('Profil', 'Verwalte dein Profil und deine Einstellungen.')
@@ -124,12 +126,6 @@ async function loadOrgs() {
   } catch (err) {
     console.error('Organisationen laden fehlgeschlagen:', err)
   }
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return '–'
-  const d = new Date(dateStr + 'T00:00:00')
-  return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
 }
 
 function calcAge(dateStr) {
