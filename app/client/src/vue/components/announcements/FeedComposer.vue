@@ -382,4 +382,7 @@ async function submit() {
   }
 }
 onBeforeUnmount(() => clearTimeout(searchTimer))
+
+// Für den einklappbaren Bereich im Feed: nach dem Aufklappen direkt ins Textfeld
+defineExpose({ focus: () => editor.value?.commands.focus('end') })
 </script>

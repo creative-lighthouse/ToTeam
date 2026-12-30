@@ -2,7 +2,33 @@
   <div class="section section--AnnouncementsPage">
     <div class="section_content">
       <!-- Neuer Beitrag (Text, als Person oder Organisation, öffentlich oder intern, optional geplant) -->
-      <FeedComposer class="announcements-composer" />
+      <!-- Eingeklappt, bis man über die Kopfzeile einen Beitrag anfängt; ein Entwurf bleibt beim Zuklappen erhalten -->
+      <section
+        class="announcements-composer"
+        :class="{ 'is-open': composerOpen, 'is-expanded': composerExpanded }"
+      >
+        <button
+          type="button"
+          class="announcements-composer_header"
+          :aria-expanded="composerOpen"
+          aria-controls="announcements-composer-body"
+          @click="toggleComposer"
+        >
+          <SquarePenIcon :size="18" class="announcements-composer_icon" />
+          <span class="announcements-composer_title">Neuen Post erstellen</span>
+          <ChevronDownIcon :size="18" class="announcements-composer_chevron" />
+        </button>
+        <div
+          id="announcements-composer-body"
+          class="announcements-composer_body"
+          :inert="!composerOpen"
+          @transitionend.self="onComposerTransitionEnd"
+        >
+          <div class="announcements-composer_inner">
+            <FeedComposer ref="composer" @posted="closeComposer" />
+          </div>
+        </div>
+      </section>
 
       <div v-if="store.loading" class="section_infobox">
         <p>Lade Feed...</p>
@@ -61,7 +87,8 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, nextTick, onMounted } from 'vue'
+import { SquarePenIcon, ChevronDownIcon } from '@lucide/vue'
 import { useAnnouncementsStore } from '@stores/announcements'
 import { usePageHeaderStore } from '@stores/pageHeader'
 import AppButton from '@components/ui/AppButton.vue'
@@ -73,6 +100,28 @@ import HistoryIcon from '../../../icons/actions/action_history.svg'
 const store = useAnnouncementsStore()
 const historyIconStyle = { maskImage: `url("${HistoryIcon}")`, WebkitMaskImage: `url("${HistoryIcon}")` }
 const showArchive = ref(false)
+
+// Formular für neue Beiträge: standardmäßig eingeklappt
+const composer = ref(null)
+const composerOpen = ref(false)
+// Erst nach dem Aufklappen darf der Inhalt überstehen (@-Vorschläge), beim Zuklappen sofort wieder abschneiden
+const composerExpanded = ref(false)
+function toggleComposer() {
+  composerOpen.value ? closeComposer() : openComposer()
+}
+function openComposer() {
+  composerOpen.value = true
+  nextTick(() => composer.value?.focus())
+  // Ohne Animation (reduzierte Bewegung) kommt kein transitionend
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) composerExpanded.value = true
+}
+function closeComposer() {
+  composerExpanded.value = false
+  composerOpen.value = false
+}
+function onComposerTransitionEnd() {
+  composerExpanded.value = composerOpen.value
+}
 usePageHeaderStore().setHeader('Mitteilungen', 'Beiträge aus deinen Organisationen und ganz ToTeam.')
 
 async function deletePost(post) {

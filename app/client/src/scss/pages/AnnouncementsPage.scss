@@ -3,8 +3,100 @@
 // Feed des Mitteilungs-Totems (views/Announcements.vue)
 .section.section--AnnouncementsPage {
     .section_content {
+        // Einklappbare Karte "Neuen Post erstellen" um den FeedComposer
         .announcements-composer {
             margin-bottom: 20px;
+            background-color: var(--ColorWhite);
+            border-radius: var(--BorderRadiusMedium);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            text-align: left;
+
+            // Der Composer ist hier keine eigene Karte, sondern der Inhalt dieser
+            .feed-composer {
+                padding-top: 4px;
+                background: none;
+                border-radius: 0;
+                box-shadow: none;
+            }
+        }
+
+        .announcements-composer_header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+            padding: 14px 16px;
+            border: none;
+            border-radius: var(--BorderRadiusMedium);
+            background: none;
+            color: var(--ColorBlack);
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+
+            &:focus-visible {
+                outline: 2px solid var(--ColorPrimary);
+                outline-offset: 2px;
+            }
+
+            @include hover {
+                background-color: var(--ColorVeryLightGray);
+            }
+        }
+
+        .announcements-composer_icon {
+            flex: 0 0 auto;
+            color: var(--ColorPrimary);
+        }
+
+        .announcements-composer_title {
+            flex: 1;
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .announcements-composer_chevron {
+            flex: 0 0 auto;
+            opacity: 0.6;
+            transition: transform 0.2s ease;
+        }
+
+        // Höhe ohne feste Maximalhöhe animieren: Grid-Zeile von 0fr auf 1fr
+        .announcements-composer_body {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows 0.2s ease;
+        }
+
+        .announcements-composer_inner {
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .announcements-composer.is-open {
+            .announcements-composer_header {
+                border-bottom-left-radius: 0;
+                border-bottom-right-radius: 0;
+            }
+
+            .announcements-composer_chevron {
+                transform: rotate(180deg);
+            }
+
+            .announcements-composer_body {
+                grid-template-rows: 1fr;
+            }
+        }
+
+        .announcements-composer.is-expanded .announcements-composer_inner {
+            overflow: visible;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .announcements-composer_body,
+            .announcements-composer_chevron {
+                transition: none;
+            }
         }
 
         .announcements-archive {
