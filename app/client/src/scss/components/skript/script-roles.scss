@@ -1,3 +1,8 @@
+// Die Rollenliste — geteilt von `skript/ScriptRolesView` (Rollen eines Skripts)
+// und `text/timeline/TimelineRolesView` (Charaktere eines Zeitablaufs, bei
+// zugeordnetem Skript dessen Rollen). Beide benutzen dieselben Klassen, damit
+// die Liste an beiden Stellen gleich aussieht.
+
 .script-roles-view_new {
     display: flex;
     gap: 0.5rem;
@@ -77,3 +82,36 @@
     white-space: pre-wrap;
 }
 
+
+// Nur im Zeitablauf: das zugeordnete Skript über der Liste
+.timeline-roles-view_script {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.timeline-roles-view_script-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-right: auto;
+    font-size: 0.9rem;
+    color: var(--ColorGray);
+}
+
+// Nur im Zeitablauf: die Farbe des Charakters vor dem Namen
+.timeline-roles-view_dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    margin-right: 0.45rem;
+    border-radius: 50%;
+    background-color: var(--TimelineColor, var(--ColorGray));
+}
+
+.timeline-roles-view_own {
+    font-size: 0.8rem;
+    opacity: 0.6;
+}

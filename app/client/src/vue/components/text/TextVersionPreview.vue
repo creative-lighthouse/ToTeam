@@ -13,6 +13,7 @@ import { computed, provide, reactive, watch } from 'vue'
 import TextDocumentPage from '@components/text/types/TextDocumentPage.vue'
 import TextScriptPage from '@components/text/types/TextScriptPage.vue'
 import TextSheetPage from '@components/text/types/TextSheetPage.vue'
+import TextTimelinePage from '@components/text/types/TextTimelinePage.vue'
 import TextNotebookPage from '@components/text/types/TextNotebookPage.vue'
 import { diffSheetCells } from '@utils/textEditor/versionDiff'
 
@@ -35,6 +36,7 @@ const TYPE_COMPONENTS = {
   document: TextDocumentPage,
   script: TextScriptPage,
   sheet: TextSheetPage,
+  timeline: TextTimelinePage,
   notebook: TextNotebookPage,
 }
 const typeComponent = computed(() => TYPE_COMPONENTS[props.page.Type] ?? TextDocumentPage)

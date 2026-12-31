@@ -1,5 +1,5 @@
 <template>
-  <AppModal ref="modal" class="task-owner-modal" title="Verantwortlichen ändern" @close="saver.flush()">
+  <AppModal ref="modal" class="task-owner-modal" title="Verantwortlichen ändern" @close="done">
     <div>
 
       <AppState v-if="loadingMembers" kind="loading">Lade Mitglieder…</AppState>

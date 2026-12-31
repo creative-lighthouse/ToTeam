@@ -38,6 +38,8 @@ class TextPageActivity extends DataObject
         'event_link'       => 'hat ein Event verknüpft',
         'event_unlink'     => 'hat eine Event-Verknüpfung gelöst',
         'events'           => 'hat die Events geändert',
+        'timeline_script_link'   => 'hat ein Skript zugeordnet',
+        'timeline_script_unlink' => 'hat die Skript-Zuordnung gelöst',
         'visibility'       => 'hat die Sichtbarkeit geändert',
         'convert'          => 'hat die Seite umgewandelt',
         'move'             => 'hat die Seite verschoben',

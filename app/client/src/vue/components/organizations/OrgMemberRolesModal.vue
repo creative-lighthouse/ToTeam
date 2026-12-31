@@ -1,5 +1,5 @@
 <template>
-  <AppModal ref="modal" class="org-member-roles-modal" :title="`Rollen für ${memberName}`" @close="saver.flush()">
+  <AppModal ref="modal" class="org-member-roles-modal" :title="`Rollen für ${memberName}`" @close="done">
     <div>
 
       <AppState v-if="availableRoles.length === 0">Diese Organisation hat noch keine Rollen.</AppState>

@@ -15,6 +15,10 @@ use SilverStripe\ORM\DB;
  *  - MAPS_MANAGE_MAPS/LAYERS (Lageplan-Totem) → Lagepläne, Boards, Sitzpläne bearbeiten
  *  - einmal je Organisation: jede Rolle darf alle Typen ansehen — bisher sahen alle
  *    Mitglieder alle Text-Seiten und alle Pläne (Merker Organization.TextPermissionsMigrated)
+ *
+ * Kommt später eine Gruppe dazu, erbt sie einmal je Organisation die Rechte einer
+ * bestehenden Gruppe ({@see self::inheritGroup()}) — sonst sähe den neuen Seitentyp
+ * zunächst niemand außer den Administratoren.
  */
 class TextPermissionMigration
 {
@@ -47,6 +51,9 @@ class TextPermissionMigration
             }
         }
 
+        // Zeitabläufe (neu): erben die Rechte der Dokumente
+        $stats['roles'] += self::inheritGroup('timelines', 'documents', 'TimelinePermissionsMigrated');
+
         if ($pendingOrgs) {
             $ids = array_keys($pendingOrgs);
             DB::prepared_query(
@@ -56,6 +63,47 @@ class TextPermissionMigration
             $stats['organizations'] = count($ids);
         }
         return $stats;
+    }
+
+    /**
+     * Einmal je Organisation: jede Rolle bekommt die Rechte der Gruppe $group,
+     * sofern sie die entsprechenden Rechte von $from hat. Der Merker ist ein
+     * Boolean-Feld an der Organisation, damit ein späteres Entziehen bleibt.
+     *
+     * @return int Zahl der angepassten Rollen
+     */
+    public static function inheritGroup(string $group, string $from, string $flagField): int
+    {
+        $pending = array_map('intval', Organization::get()->filter($flagField, false)->column('ID'));
+        if (!$pending) {
+            return 0;
+        }
+        [$view, $edit] = OrgPermissions::TEXT_GROUPS[$group];
+        [$fromView, $fromEdit] = OrgPermissions::TEXT_GROUPS[$from];
+
+        $changed = 0;
+        foreach (OrgRole::get()->filter('OrganizationID', $pending) as $role) {
+            $codes = $role->getPermissionCodes();
+            $next = $codes;
+            if (in_array($fromEdit, $codes, true) && !in_array($edit, $codes, true)) {
+                $next[] = $edit;
+            }
+            if (in_array($fromView, $codes, true) && !in_array($view, $codes, true)) {
+                $next[] = $view;
+            }
+            if ($next === $codes) {
+                continue;
+            }
+            sort($next);
+            DB::prepared_query('UPDATE "OrgRole" SET "Permissions" = ? WHERE "ID" = ?', [json_encode(array_values($next)), $role->ID]);
+            $changed++;
+        }
+
+        DB::prepared_query(
+            sprintf('UPDATE "Organization" SET "%s" = 1 WHERE "ID" IN (%s)', $flagField, DB::placeholders($pending)),
+            $pending
+        );
+        return $changed;
     }
 
     /**

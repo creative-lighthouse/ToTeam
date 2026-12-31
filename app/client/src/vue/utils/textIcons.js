@@ -1,5 +1,5 @@
 import {
-  FileTextIcon, SheetIcon, DramaIcon, NotebookPenIcon, BookOpenIcon, ClipboardListIcon, ListChecksIcon, ScrollTextIcon,
+  FileTextIcon, SheetIcon, ChartGanttIcon, DramaIcon, NotebookPenIcon, BookOpenIcon, ClipboardListIcon, ListChecksIcon, ScrollTextIcon,
   LightbulbIcon, InfoIcon, TriangleAlertIcon, WrenchIcon, HammerIcon, ZapIcon, CableIcon, LampIcon, FlashlightIcon,
   SpeakerIcon, MicIcon, MusicIcon, ClapperboardIcon, CameraIcon, PaletteIcon, SparklesIcon, GhostIcon, SkullIcon,
   TicketIcon, CalendarIcon, CircleCheckIcon, PinIcon, FolderIcon, CompassIcon, MapIcon, MapPinIcon, HouseIcon,
@@ -20,6 +20,7 @@ export const PAGE_ICONS = {
   'file-text': FileTextIcon,
   'drama': DramaIcon,
   'sheet': SheetIcon,
+  'timeline': ChartGanttIcon,
   'notebook-pen': NotebookPenIcon,
   'book-open': BookOpenIcon,
   'clipboard-list': ClipboardListIcon,
@@ -116,6 +117,7 @@ export const PAGE_TYPES = [
   { key: 'document', label: 'Dokument', icon: 'file-text' },
   { key: 'script', label: 'Skript', icon: 'drama' },
   { key: 'sheet', label: 'Tabelle', icon: 'sheet' },
+  { key: 'timeline', label: 'Zeitablauf', icon: 'timeline' },
   // Nur auf oberster Ebene (enthält Seiten, steht in eigenem Abschnitt)
   { key: 'notebook', label: 'Notizbuch', icon: 'book-open' },
   // Pläne (Inhalt in einer Map, eingebetteter Editor); Lagepläne sind Boards
@@ -137,7 +139,7 @@ export function pageIcon(icon, type = 'document') {
 
 /** Kategorien der Icon-Auswahl (TextIconPicker); jedes Icon aus PAGE_ICONS steht in genau einer */
 export const PAGE_ICON_GROUPS = [
-  { label: 'Dokumente & Planung', keys: ['file-text', 'drama', 'sheet', 'notebook-pen', 'book-open', 'clipboard-list', 'list-checks', 'scroll-text', 'folder', 'calendar', 'clock', 'mail'] },
+  { label: 'Dokumente & Planung', keys: ['file-text', 'drama', 'sheet', 'timeline', 'notebook-pen', 'book-open', 'clipboard-list', 'list-checks', 'scroll-text', 'folder', 'calendar', 'clock', 'mail'] },
   { label: 'Symbole', keys: ['info', 'triangle-alert', 'circle-check', 'pin', 'star', 'heart', 'flag', 'sparkles', 'cloud'] },
   { label: 'Bühne & Kreatives', keys: ['clapperboard', 'presentation', 'armchair', 'ticket', 'party-popper', 'music', 'mic', 'speaker', 'camera', 'palette', 'brush', 'mirror-round', 'venetian-mask', 'spray-can', 'shirt', 'scissors', 'ghost', 'skull'] },
   { label: 'Bau & Handwerk', keys: ['construction', 'hard-hat', 'hammer', 'wrench', 'drill', 'screwdriver', 'toolbox', 'ruler', 'pencil-ruler', 'paint-roller', 'paint-bucket', 'brick-wall', 'shovel', 'traffic-cone', 'forklift'] },

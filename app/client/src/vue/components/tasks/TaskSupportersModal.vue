@@ -1,5 +1,5 @@
 <template>
-  <AppModal ref="modal" class="task-supporters-modal" title="Unterstützer verwalten" @close="saver.flush()">
+  <AppModal ref="modal" class="task-supporters-modal" title="Unterstützer verwalten" @close="done">
     <div>
 
       <AppState v-if="loadingMembers" kind="loading">Lade Mitglieder…</AppState>

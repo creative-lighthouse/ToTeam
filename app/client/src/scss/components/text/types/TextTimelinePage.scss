@@ -1,0 +1,667 @@
+@use "../../../base/variables" as *;
+
+// Seitentyp "Zeitablauf": waagerecht die Zeit, untereinander die Ebenen.
+// Die Namensspalte bleibt beim seitlichen Scrollen stehen (sticky), die
+// Zeitachse beim senkrechten — beides im selben Scrollbereich.
+// Die Seite ist ganz die Zeitachse: der Scrollbereich nimmt allen Platz unter
+// der Kopfzeile ein, drumherum nur so viel Rand wie nötig.
+.text-page--timeline > .text-timeline-page {
+    flex: 1;
+    min-height: 0;
+    // Unten bleibt das schwebende Menüband frei (64px hoch, 17px über dem Rand)
+    // und im Bearbeiten-Modus die Speicher-Pille darüber (bottom: 88px) — sonst
+    // liegen sie auf der waagerechten Bildlaufleiste des Zeitablaufs.
+    padding: 0.5rem 0.75rem 88px;
+    box-sizing: border-box;
+
+    &.text-timeline-page--editable {
+        padding-bottom: 118px;
+    }
+}
+
+.text-timeline-page {
+    --TimelineHeadWidth: 190px;
+    --TimelineRowHeight: 64px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+// Alles außer der Rollenliste (Modus "Rollen" zeigt stattdessen die Rollen des
+// zugeordneten Skripts — die Zeitachse bleibt dabei stehen, nur unsichtbar)
+.timeline-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex: 1;
+    min-height: 0;
+}
+
+.text-timeline-page > .script-roles-view {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+.timeline-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.timeline-bar_meta {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--ColorDarkGray);
+}
+
+.timeline-bar_clock {
+    font-weight: 400;
+    color: var(--ColorGray);
+}
+
+// Zugeordnetes Skript: seine Rollen sind die Charaktere
+.timeline-bar_script {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 400;
+    color: var(--ColorGray);
+}
+
+a.timeline-bar_script:hover {
+    color: var(--ColorPrimary);
+    text-decoration: underline;
+}
+
+.timeline-bar_actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.timeline-scroll {
+    flex: 1;
+    min-height: 240px;
+    overflow: auto;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: var(--BorderRadiusMedium);
+    background-color: var(--ColorWhite);
+    overscroll-behavior: contain;
+}
+
+.timeline-board {
+    // Rechts etwas Luft, damit die letzte Beschriftung und "Ende" hineinpassen
+    width: calc(var(--TimelineHeadWidth) + var(--TimelineTrackWidth) + 150px);
+    min-width: 100%;
+    box-sizing: border-box;
+}
+
+// ── Zeitachse ───────────────────────────────────────────────────────────
+
+.timeline-axis {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background-color: var(--ColorWhite);
+    border-bottom: 1px solid var(--ColorLightGray);
+}
+
+.timeline-axis_head {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    flex: none;
+    width: var(--TimelineHeadWidth);
+    background-color: var(--ColorWhite);
+    border-right: 1px solid var(--ColorLightGray);
+}
+
+.timeline-axis_track {
+    position: relative;
+    flex: none;
+    width: var(--TimelineTrackWidth);
+    height: 58px;
+}
+
+.timeline-tick {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform: translateX(-50%);
+    padding-top: 6px;
+    white-space: nowrap;
+    line-height: 1.2;
+
+    &.is-start {
+        transform: none;
+        align-items: flex-start;
+    }
+
+    &.is-end {
+        transform: translateX(-100%);
+        align-items: flex-end;
+    }
+}
+
+.timeline-tick_label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--ColorDarkGray);
+}
+
+.timeline-tick_clock,
+.timeline-tick_note {
+    font-size: 0.72rem;
+    color: var(--ColorGray);
+}
+
+.timeline-tick_note {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.timeline-tick_mark {
+    margin-top: auto;
+    width: 1px;
+    height: 7px;
+    background-color: var(--ColorGray);
+}
+
+// ── Ebenen ──────────────────────────────────────────────────────────────
+
+.timeline-row {
+    display: flex;
+    position: relative;
+    // Feste Höhe: die Charakterlinien werden daraus berechnet
+    height: var(--TimelineRowHeight);
+    border-bottom: 1px solid var(--ColorLightGray);
+
+    &:last-child {
+        border-bottom: 0;
+    }
+
+    // Die Achse ist das erste Kind, die erste Ebene also nth-child(2)
+    &:nth-child(even) .timeline-row_track {
+        background-color: var(--ColorVeryLightGray);
+    }
+
+    // Beim Umsortieren: Linie, wohin die Ebene käme
+    &.is-drop-above::before,
+    &.is-drop-below::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background-color: var(--ColorPrimary);
+        z-index: 4;
+    }
+
+    &.is-drop-above::before {
+        top: -1px;
+    }
+
+    &.is-drop-below::after {
+        bottom: -1px;
+    }
+}
+
+.timeline-row_head {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    box-sizing: border-box;
+    width: var(--TimelineHeadWidth);
+    padding: 0.5rem 0.6rem;
+    background-color: var(--ColorWhite);
+    border-right: 1px solid var(--ColorLightGray);
+    border-left: 3px solid var(--TimelineColor, transparent);
+}
+
+.timeline-row_grip {
+    display: flex;
+    color: var(--ColorGray);
+    cursor: grab;
+    touch-action: none;
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 2px;
+        border-radius: var(--BorderRadiusSmall);
+    }
+}
+
+.timeline-row_dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: var(--TimelineColor, var(--ColorGray));
+}
+
+.timeline-row_title {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+    text-align: left;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--ColorBlack);
+
+    > span,
+    > small {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    > small {
+        font-weight: 400;
+        font-size: 0.75rem;
+        color: var(--ColorGray);
+    }
+}
+
+.timeline-row_title--button {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    font-family: inherit;
+
+    &:hover > span:first-child {
+        text-decoration: underline;
+    }
+}
+
+.timeline-row_track {
+    position: relative;
+    flex: none;
+    width: var(--TimelineTrackWidth);
+    overflow: hidden;
+    background-image: linear-gradient(to right, var(--ColorLightGray) 1px, transparent 1px);
+    background-size: var(--TimelineGridStep, 60px) 100%;
+}
+
+.text-timeline-page--editable .timeline-row_track {
+    cursor: copy;
+}
+
+// ── Punkte ──────────────────────────────────────────────────────────────
+// Gezogen wird nur am senkrechten Strich (.timeline-point_grip), angeklickt
+// zum Bearbeiten die Beschriftung daneben.
+
+// Lage und Höhe kommen aus der Komponente: waagerecht die Zeit, senkrecht die
+// Spur innerhalb der Zeile (Punkte dicht beieinander stapeln sich, statt sich
+// zu überlagern — passen mehr als drei nicht, wird die Zeile höher).
+.timeline-point {
+    position: absolute;
+    top: 0;
+    z-index: 1;
+    width: min(var(--TimelineLabelWidth, 120px), 190px);
+    overflow: hidden;
+
+    &.is-dragging {
+        pointer-events: none;
+        opacity: 0.85;
+    }
+
+    &.is-hovered {
+        z-index: 2;
+    }
+}
+
+.timeline-point_grip {
+    position: absolute;
+    left: -5px;
+    top: 0;
+    bottom: 0;
+    width: 12px;
+    display: flex;
+    justify-content: center;
+    touch-action: none;
+
+    &.is-grabbable {
+        cursor: grab;
+    }
+}
+
+.timeline-point_line {
+    width: 2px;
+    margin: 4px 0;
+    border-radius: 1px;
+    background-color: var(--TimelineColor, var(--ColorDarkGray));
+    transition: width 0.1s ease;
+}
+
+.timeline-point.is-hovered .timeline-point_line {
+    width: 4px;
+}
+
+.timeline-point_label {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: calc(100% - 9px);
+    margin-left: 9px;
+    padding: 4px 2px 4px 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    font-family: inherit;
+    color: var(--ColorBlack);
+    max-height: 100%;
+    overflow: hidden;
+    cursor: default;
+
+    > span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: -1px;
+        border-radius: var(--BorderRadiusSmall);
+    }
+}
+
+.text-timeline-page--editable .timeline-point_label {
+    cursor: pointer;
+}
+
+.timeline-point_title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.timeline-point_time {
+    font-size: 0.7rem;
+    color: var(--TimelineColor, var(--ColorGray));
+    font-variant-numeric: tabular-nums;
+}
+
+.timeline-point_note {
+    font-size: 0.72rem;
+    color: var(--ColorGray);
+}
+
+// Gestapelte Punkte: eine Zeile Text je Spur (Titel und Zeit nebeneinander)
+.timeline-row.is-stacked {
+    .timeline-point_label {
+        flex-direction: row;
+        align-items: baseline;
+        gap: 0.35rem;
+        padding: 1px 2px 1px 0;
+    }
+
+    // Erst den Titel kürzen, die Zeit bleibt ganz stehen
+    .timeline-point_time {
+        flex: none;
+    }
+
+    .timeline-point_note {
+        display: none;
+    }
+
+    .timeline-point_line {
+        margin: 2px 0;
+    }
+}
+
+.timeline-help {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--ColorGray);
+}
+
+// ── Charakterlinien, Werkzeuge, Hinweis ─────────────────────────────────
+
+.timeline-rows {
+    position: relative;
+}
+
+.timeline-rows_tracks {
+    position: absolute;
+    top: 0;
+    left: var(--TimelineHeadWidth);
+    z-index: 0;
+    pointer-events: none;
+}
+
+.timeline-track_line {
+    fill: none;
+    stroke: var(--TimelineColor, var(--ColorDarkGray));
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.timeline-track_name {
+    fill: var(--TimelineColor, var(--ColorDarkGray));
+    font-size: 11px;
+    font-weight: 600;
+}
+
+// Während eines Zugs liegt nichts im Weg: der Zeiger muss die Zeile unter sich
+// finden können (document.elementFromPoint in TextTimelinePage)
+.timeline-tracks.is-dragging .timeline-track_hit {
+    pointer-events: none;
+}
+
+// Unsichtbar, aber anklickbar: eine 14px breite Spur entlang der Linie
+.timeline-track_hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 14;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    pointer-events: stroke;
+    cursor: pointer;
+}
+
+// Kleines X über dem gewählten Punkt
+.timeline-track_remove {
+    pointer-events: auto;
+    cursor: pointer;
+
+    circle {
+        fill: var(--ColorWhite);
+        stroke: var(--TimelineColor, var(--ColorDarkGray));
+        stroke-width: 1.5;
+    }
+
+    path {
+        stroke: var(--TimelineColor, var(--ColorDarkGray));
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        fill: none;
+    }
+
+    &:hover circle,
+    &:focus circle {
+        fill: var(--TimelineColor, var(--ColorDarkGray));
+        outline: none;
+    }
+
+    &:hover path,
+    &:focus path {
+        stroke: var(--ColorWhite);
+    }
+}
+
+.timeline-track_handle {
+    fill: var(--ColorWhite);
+    stroke: var(--TimelineColor, var(--ColorDarkGray));
+    stroke-width: 2.5;
+    cursor: grab;
+    pointer-events: auto;
+
+    &.is-selected,
+    &:focus {
+        fill: var(--TimelineColor, var(--ColorDarkGray));
+        outline: none;
+    }
+}
+
+.timeline-tools {
+    display: inline-flex;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: var(--BorderRadiusMedium);
+    overflow: hidden;
+}
+
+.timeline-tools_btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.3rem 0.6rem;
+    border: 0;
+    background: var(--ColorWhite);
+    font-family: inherit;
+    font-size: 0.82rem;
+    color: var(--ColorDarkGray);
+    cursor: pointer;
+
+    &.is-active {
+        background: var(--ColorPrimary);
+        color: var(--ColorWhite);
+    }
+}
+
+.timeline-cast {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.timeline-cast_label,
+.timeline-cast_empty {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--ColorGray);
+}
+
+.timeline-cast_chip {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--TimelineColor, var(--ColorLightGray));
+    border-radius: var(--BorderRadiusMedium);
+    background: var(--ColorWhite);
+    overflow: hidden;
+
+    &.is-active {
+        background: var(--TimelineSurface, var(--ColorVeryLightGray));
+        box-shadow: 0 0 0 1px var(--TimelineColor);
+    }
+}
+
+.timeline-cast_pick,
+.timeline-cast_edit {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.5rem;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    font-size: 0.82rem;
+    color: var(--ColorBlack);
+    cursor: pointer;
+}
+
+.timeline-cast_edit {
+    padding-left: 0.1rem;
+    color: var(--ColorGray);
+}
+
+.timeline-cast_script {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-left: auto;
+    padding: 0.25rem 0.5rem;
+    border: 1px dashed var(--ColorLightGray);
+    border-radius: var(--BorderRadiusMedium);
+    background: none;
+    font-family: inherit;
+    font-size: 0.82rem;
+    color: var(--ColorGray);
+    cursor: pointer;
+
+    &:hover {
+        color: var(--ColorPrimary);
+        border-color: var(--ColorPrimary);
+    }
+}
+
+.timeline-cast_dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background-color: var(--TimelineColor, var(--ColorGray));
+}
+
+// Hinweis am Zeiger: die Beschriftung auf der Spur ist oft abgeschnitten
+.timeline-tooltip {
+    position: fixed;
+    z-index: 2000;
+    transform: translateY(-100%);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-width: 260px;
+    padding: 0.4rem 0.6rem;
+    border-radius: var(--BorderRadiusSmall);
+    background: var(--ColorBlack);
+    color: var(--ColorWhite);
+    font-size: 0.78rem;
+    line-height: 1.35;
+    pointer-events: none;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+}
+
+.timeline-tooltip_time {
+    opacity: 0.75;
+}
+
+.timeline-tooltip_note {
+    opacity: 0.9;
+}
+
+@include media(medium) {
+    .text-timeline-page {
+        // Die Zeilenhöhe rechnet die Komponente aus dem Platz aus
+        --TimelineHeadWidth: 130px;
+    }
+
+    .timeline-bar_actions .app-button {
+        white-space: nowrap;
+    }
+}

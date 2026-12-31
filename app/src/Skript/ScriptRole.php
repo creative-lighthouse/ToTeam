@@ -4,6 +4,7 @@ namespace App\Skript;
 
 use App\Text\TextContent;
 use App\Text\TextPage;
+use App\Text\Types\TimelineType;
 use SilverStripe\ORM\DataObject;
 use SilverStripe\ORM\DB;
 use SilverStripe\Security\Member;
@@ -92,6 +93,23 @@ class ScriptRole extends DataObject
                 DB::prepared_query('UPDATE "TextPage" SET "Content" = ? WHERE "ID" = ?', [$content, $page->ID]);
             }
         }
+    }
+
+    /**
+     * Zeitabläufe, die an diesem Skript hängen, kennen die Rolle als Charakter
+     * ({@see TimelineType::syncForScript()}) — neue erscheinen dort, umbenannte
+     * heißen mit.
+     */
+    protected function onAfterWrite()
+    {
+        parent::onAfterWrite();
+        TimelineType::syncForScript((int) $this->PageID);
+    }
+
+    protected function onAfterDelete()
+    {
+        parent::onAfterDelete();
+        TimelineType::syncForScript((int) $this->PageID);
     }
 
     private static function formatMember(Member $member): array

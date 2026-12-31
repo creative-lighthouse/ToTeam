@@ -9,6 +9,7 @@ use App\Text\TextImage;
 use App\Text\TextPage;
 use App\Text\TextProtocol;
 use App\Text\TextSheet;
+use App\Text\TextTimeline;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use OpenSpout\Common\Entity\Row;
@@ -49,6 +50,10 @@ class TextExporter
         // Pläne (Lageplan, Board, Sitzplan) haben keinen Text-Inhalt zum Exportieren
         if ($page->pageType() instanceof \App\Text\Types\PlanType) {
             return [];
+        }
+        // Zeitablauf: die Grafik lässt sich nicht als Text exportieren, die Punkte schon
+        if ($page->Type === 'timeline') {
+            return ['json', 'csv'];
         }
         $formats = ['pdf', 'json'];
         if ($page->Type === 'sheet') {
@@ -334,6 +339,9 @@ class TextExporter
     {
         if ($page->Type === 'sheet') {
             return TextSheet::toRows($page->contentDoc());
+        }
+        if ($page->Type === 'timeline') {
+            return TextTimeline::toRows($page->contentDoc());
         }
         if ($page->isScript()) {
             $names = $this->roleNames($page);

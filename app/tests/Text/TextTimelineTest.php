@@ -1,0 +1,347 @@
+<?php
+
+namespace App\Tests\Text;
+
+use App\Skript\ScriptRole;
+use App\Text\TextPage;
+use App\Text\TextTimeline;
+
+/**
+ * Zeitablauf-Seiten: Format, Bereinigung, Suche, Rechte.
+ */
+class TextTimelineTest extends TextApiTestCase
+{
+    public function testCreateHasEmptyTimeline(): void
+    {
+        $page = $this->createPage('Showablauf', 0, 'timeline');
+
+        $this->assertSame('timeline', $page['Content']['type']);
+        $this->assertSame(TextTimeline::DEFAULT_DURATION, $page['Content']['duration']);
+        $this->assertCount(1, $page['Content']['layers']);
+        $this->assertSame([], $page['Content']['points']);
+        $this->assertSame('timeline', $page['Icon']);
+        // Die Räume der Organisation stehen für die Ebenen bereit
+        $this->assertArrayHasKey('Rooms', $page['TypeData']);
+    }
+
+    public function testSaveSanitizes(): void
+    {
+        $page = $this->createPage('Showablauf', 0, 'timeline');
+
+        $saved = $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['Content' => [
+            'type'      => 'timeline',
+            'duration'  => 300,
+            'startTime' => '20:00',
+            'startNote' => 'Nach erfolgter Freigabe',
+            'endNote'   => 'Warte auf Freigabe',
+            'layers'    => [
+                ['id' => 'l1', 'title' => 'Eingang', 'color' => 'blue', 'roomId' => 7],
+                ['id' => 'l1', 'title' => 'Labor', 'color' => 'knallbunt'],
+                ['title' => 'Dorf', 'color' => 'purple'],
+            ],
+            'points'    => [
+                ['id' => 'p1', 'layerId' => 'l1', 'time' => 150, 'title' => 'Wand umstellen'],
+                ['id' => 'p2', 'layerId' => 'gibtsnicht', 'time' => 10, 'title' => 'fällt weg'],
+                ['id' => 'p3', 'layerId' => 'l1', 'time' => 99999, 'title' => 'nach dem Ende', 'color' => 'red'],
+                ['id' => 'p4', 'layerId' => 'l1', 'time' => 10, 'title' => 'Kiste wackelt', 'note' => 'per Knopf'],
+            ],
+        ]])['data']['page']['Content'];
+
+        // Doppelte IDs werden eindeutig gemacht, unbekannte Farben fallen zurück
+        $this->assertSame(['l1', 'l1_', 'l3'], array_column($saved['layers'], 'id'));
+        $this->assertSame(['blue', 'default', 'purple'], array_column($saved['layers'], 'color'));
+        $this->assertSame(7, $saved['layers'][0]['roomId']);
+
+        // Punkte ohne gültige Ebene fallen weg, Zeiten liegen im Ablauf, sortiert
+        $this->assertSame(['p4', 'p1', 'p3'], array_column($saved['points'], 'id'));
+        $this->assertSame([10, 150, 300], array_column($saved['points'], 'time'));
+        $this->assertSame('layer', $saved['points'][0]['color']);
+        $this->assertSame('red', $saved['points'][2]['color']);
+        $this->assertSame('per Knopf', $saved['points'][0]['note']);
+        $this->assertSame('20:00', $saved['startTime']);
+
+        // Suchtext: Ebenen, Titel und Notizen
+        $plain = TextPage::get()->byID($page['ID'])->PlainText;
+        $this->assertStringContainsString('Kiste wackelt', $plain);
+        $this->assertStringContainsString('0:10', $plain);
+        $this->assertStringContainsString('Eingang', $plain);
+    }
+
+    public function testCharacterWaypoints(): void
+    {
+        $timeline = TextTimeline::sanitize([
+            'type'       => 'timeline',
+            'duration'   => 300,
+            'layers'     => [
+                ['id' => 'l1', 'title' => 'Eingang'],
+                ['id' => 'l2', 'title' => 'Labor'],
+            ],
+            'characters' => [
+                [
+                    'id'        => 'c1',
+                    'title'     => 'Benito',
+                    'color'     => 'blue',
+                    'waypoints' => [
+                        ['time' => 60, 'layerId' => 'l2'],
+                        ['time' => 0, 'layerId' => 'l1'],
+                        ['time' => 120, 'layerId' => 'l2'],   // hält ihn bis dahin im Labor
+                        ['time' => 180, 'layerId' => 'l9'],   // Ebene gibt es nicht
+                        ['time' => 240, 'layerId' => 'l1'],
+                        ['time' => 240, 'layerId' => 'l2'],   // gleiche Zeit: der spätere gewinnt
+                        ['time' => 9999, 'layerId' => 'l1'],
+                    ],
+                ],
+                ['title' => 'Ohne Weg', 'color' => 'nixda'],
+            ],
+        ]);
+
+        $this->assertSame(['c1', 'c2'], array_column($timeline['characters'], 'id'));
+        $this->assertSame('default', $timeline['characters'][1]['color']);
+        $this->assertSame([], $timeline['characters'][1]['waypoints']);
+        // Die Stützpunkte der Linie: sortiert, 180 fällt weg (Ebene gibt es nicht),
+        // von den beiden bei 240 bleibt der spätere, 9999 rutscht ans Ende des Ablaufs.
+        // 120 bleibt stehen, obwohl die Ebene dieselbe ist wie bei 60 — erst ab dort
+        // läuft die Linie hinüber.
+        $this->assertSame(
+            [[0, 'l1'], [60, 'l2'], [120, 'l2'], [240, 'l2'], [300, 'l1']],
+            array_map(fn ($w) => [$w['time'], $w['layerId']], $timeline['characters'][0]['waypoints'])
+        );
+
+        // Erneutes Bereinigen ändert nichts mehr
+        $this->assertSame($timeline, TextTimeline::sanitize($timeline));
+
+        // Charakternamen stehen in der Suche und im CSV
+        $this->assertStringContainsString('Benito', TextTimeline::plainText($timeline));
+        $rows = TextTimeline::toRows($timeline);
+        $this->assertSame(['Zeit', 'Ebene', 'Charakter', ''], $rows[2]);
+        $this->assertSame(['0:00', 'Eingang', 'Benito', ''], $rows[3]);
+    }
+
+    public function testWaypointsFollowDeletedLayers(): void
+    {
+        $page = $this->createPage('Showablauf', 0, 'timeline');
+        $saved = $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['Content' => [
+            'type'       => 'timeline',
+            'duration'   => 300,
+            'layers'     => [['id' => 'l1', 'title' => 'Eingang'], ['id' => 'l2', 'title' => 'Labor']],
+            'characters' => [['id' => 'c1', 'title' => 'Benito', 'waypoints' => [
+                ['time' => 0, 'layerId' => 'l1'],
+                ['time' => 60, 'layerId' => 'l2'],
+            ]]],
+        ]])['data']['page']['Content'];
+        $this->assertCount(2, $saved['characters'][0]['waypoints']);
+
+        // Ebene weg: der Wegpunkt dorthin verschwindet mit
+        $without = $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['Content' => [
+            ...$saved,
+            'layers' => [['id' => 'l1', 'title' => 'Eingang']],
+        ]])['data']['page']['Content'];
+        $this->assertSame([['time' => 0, 'layerId' => 'l1']], $without['characters'][0]['waypoints']);
+    }
+
+    public function testDurationAndClockAreClamped(): void
+    {
+        $short = TextTimeline::sanitize(['type' => 'timeline', 'duration' => 1]);
+        $long = TextTimeline::sanitize(['type' => 'timeline', 'duration' => 999999]);
+        $this->assertSame(TextTimeline::MIN_DURATION, $short['duration']);
+        $this->assertSame(TextTimeline::MAX_DURATION, $long['duration']);
+        $this->assertNull(TextTimeline::sanitize(['type' => 'timeline', 'startTime' => '25:99'])['startTime']);
+        $this->assertSame('09:05', TextTimeline::sanitize(['type' => 'timeline', 'startTime' => ' 09:05 '])['startTime']);
+    }
+
+    public function testFormatTime(): void
+    {
+        $this->assertSame('0:00', TextTimeline::formatTime(0));
+        $this->assertSame('2:30', TextTimeline::formatTime(150));
+        $this->assertSame('1:02:30', TextTimeline::formatTime(3750));
+    }
+
+    public function testRowsForExport(): void
+    {
+        $timeline = TextTimeline::sanitize([
+            'type'   => 'timeline',
+            'layers' => [['id' => 'l1', 'title' => 'Eingang', 'color' => 'blue']],
+            'points' => [['id' => 'p1', 'layerId' => 'l1', 'time' => 65, 'title' => 'Donner', 'note' => 'laut']],
+        ]);
+        $this->assertSame(
+            [['Zeit', 'Ebene', 'Titel', 'Notiz'], ['1:05', 'Eingang', 'Donner', 'laut']],
+            TextTimeline::toRows($timeline)
+        );
+    }
+
+    // ── Rollen eines Skripts ────────────────────────────────────────────
+
+    /** Skript-Seite mit Rollen; liefert [SeitenID, [Titel => RollenID]] */
+    private function createScriptWithRoles(array $titles): array
+    {
+        $script = $this->createPage('Das Stück', 0, 'script');
+        $roles = [];
+        foreach ($titles as $index => $title) {
+            $role = ScriptRole::create(['Title' => $title, 'PageID' => $script['ID'], 'SortOrder' => $index]);
+            $role->write();
+            $roles[$title] = (int) $role->ID;
+        }
+        return [(int) $script['ID'], $roles];
+    }
+
+    private function timelineOf(int $pageID): array
+    {
+        return $this->apiOk($this->editor, 'GET', 'page/' . $pageID)['page']['Content'];
+    }
+
+    public function testScriptRolesBecomeCharacters(): void
+    {
+        [$scriptID, $roles] = $this->createScriptWithRoles(['Benito', 'Hexe']);
+        $page = $this->createPage('Showablauf', 0, 'timeline');
+        $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['Content' => [
+            'type'       => 'timeline',
+            'duration'   => 300,
+            'layers'     => [['id' => 'l1', 'title' => 'Eingang'], ['id' => 'l2', 'title' => 'Labor']],
+            'characters' => [['id' => 'c1', 'title' => 'benito', 'waypoints' => [
+                ['time' => 0, 'layerId' => 'l1'],
+                ['time' => 60, 'layerId' => 'l2'],
+            ]]],
+        ]]);
+
+        $linked = $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['ScriptPageID' => $scriptID])['data']['page'];
+        $characters = $linked['Content']['characters'];
+
+        // Der gleichnamige Charakter übernimmt die Rolle (samt Weg), die andere kommt dazu
+        $this->assertCount(2, $characters);
+        $this->assertSame('c1', $characters[0]['id']);
+        $this->assertSame($roles['Benito'], $characters[0]['roleId']);
+        $this->assertSame('Benito', $characters[0]['title']);
+        $this->assertCount(2, $characters[0]['waypoints']);
+        $this->assertSame($roles['Hexe'], $characters[1]['roleId']);
+        $this->assertSame('Hexe', $characters[1]['title']);
+        $this->assertSame([], $characters[1]['waypoints']);
+        $this->assertSame($scriptID, $linked['TypeData']['Script']['ID']);
+    }
+
+    public function testRolesViewDataComesWithTheTimeline(): void
+    {
+        [$scriptID, $roles] = $this->createScriptWithRoles(['Benito', 'Hexe']);
+        $page = $this->createPage('Showablauf', 0, 'timeline');
+
+        // Ohne Skript stehen in der Ansicht "Rollen" die eigenen Charaktere —
+        // Rollen eines Skripts gibt es dann keine
+        $this->assertSame([], $page['TypeData']['Roles']);
+        $this->assertNull($page['TypeData']['Script']);
+
+        $linked = $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['ScriptPageID' => $scriptID])['data']['page'];
+
+        // Mit Skript dieselben Daten wie auf der Skript-Seite (ScriptRolesView)
+        $this->assertTrue($linked['TypeData']['CanManageRoles']);
+        $this->assertSame(array_values($roles), array_column($linked['TypeData']['Roles'], 'ID'));
+        $this->assertSame(['Benito', 'Hexe'], array_column($linked['TypeData']['Roles'], 'Title'));
+        $this->assertArrayHasKey('EventCasting', $linked['TypeData']['Roles'][0]);
+
+        // Wer nur lesen darf, bekommt den Modus nicht
+        $forReader = $this->apiOk($this->reader, 'GET', 'page/' . $page['ID'])['page'];
+        $this->assertFalse($forReader['TypeData']['CanManageRoles']);
+    }
+
+    public function testRoleChangesReachTheTimeline(): void
+    {
+        [$scriptID, $roles] = $this->createScriptWithRoles(['Benito', 'Hexe']);
+        $page = $this->createPage('Showablauf', 0, 'timeline');
+        $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['ScriptPageID' => $scriptID]);
+
+        // Umbenennen
+        $hexe = ScriptRole::get()->byID($roles['Hexe']);
+        $hexe->Title = 'Die Hexe';
+        $hexe->write();
+        $this->assertSame(['Benito', 'Die Hexe'], array_column($this->timelineOf((int) $page['ID'])['characters'], 'title'));
+
+        // Neue Rolle
+        ScriptRole::create(['Title' => 'Wirt', 'PageID' => $scriptID, 'SortOrder' => 2])->write();
+        $this->assertSame(['Benito', 'Die Hexe', 'Wirt'], array_column($this->timelineOf((int) $page['ID'])['characters'], 'title'));
+
+        // Gelöschte Rolle: der Charakter bleibt, gehört aber zu keiner Rolle mehr
+        ScriptRole::get()->byID($roles['Benito'])->delete();
+        $characters = $this->timelineOf((int) $page['ID'])['characters'];
+        $this->assertSame(['Benito', 'Die Hexe', 'Wirt'], array_column($characters, 'title'));
+        $this->assertSame(0, $characters[0]['roleId']);
+    }
+
+    public function testUnlinkingKeepsCharacters(): void
+    {
+        [$scriptID] = $this->createScriptWithRoles(['Benito']);
+        $page = $this->createPage('Showablauf', 0, 'timeline');
+        $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['ScriptPageID' => $scriptID]);
+
+        $loose = $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['ScriptPageID' => 0])['data']['page'];
+        $this->assertNull($loose['TypeData']['Script']);
+        $this->assertSame(['Benito'], array_column($loose['Content']['characters'], 'title'));
+        $this->assertSame([0], array_column($loose['Content']['characters'], 'roleId'));
+    }
+
+    public function testOnlyScriptsFromTheSameNotebookCanBeLinked(): void
+    {
+        $page = $this->createPage('Showablauf', 0, 'timeline');
+        $document = $this->createPage('Nur ein Text', 0, 'document');
+        $elsewhere = $this->createPage('Anderes Notizbuch', 0, 'notebook');
+        $other = $this->createPage('Fremdes Stück', (int) $elsewhere['ID'], 'script');
+
+        $wrongType = $this->api($this->editor, 'PUT', 'update/' . $page['ID'], ['ScriptPageID' => $document['ID']]);
+        $this->assertSame(400, $wrongType['_status']);
+
+        $unknown = $this->api($this->editor, 'PUT', 'update/' . $page['ID'], ['ScriptPageID' => 999999]);
+        $this->assertSame(400, $unknown['_status']);
+
+        // Skript aus einem anderen Notizbuch: weder auswählbar noch zuordenbar
+        $wrongNotebook = $this->api($this->editor, 'PUT', 'update/' . $page['ID'], ['ScriptPageID' => $other['ID']]);
+        $this->assertSame(400, $wrongNotebook['_status']);
+
+        $mine = $this->createPage('Unser Stück', 0, 'script');
+        $offered = $this->apiOk($this->editor, 'GET', 'page/' . $page['ID'])['page']['TypeData']['Scripts'];
+        $this->assertSame([(int) $mine['ID']], array_column($offered, 'ID'));
+        $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['ScriptPageID' => $mine['ID']]);
+    }
+
+    public function testCharactersWithoutRoleStay(): void
+    {
+        [$scriptID] = $this->createScriptWithRoles(['Benito']);
+        $page = $this->createPage('Showablauf', 0, 'timeline');
+        $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['ScriptPageID' => $scriptID]);
+
+        $content = $this->timelineOf((int) $page['ID']);
+        $content['characters'][] = ['id' => 'cx', 'title' => 'Technik', 'color' => 'gray', 'waypoints' => []];
+        $saved = $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['Content' => $content])['data']['page']['Content'];
+
+        $this->assertSame(['Benito', 'Technik'], array_column($saved['characters'], 'title'));
+        $this->assertSame(0, $saved['characters'][1]['roleId']);
+
+        // Eine gelöschte Rolle kommt nicht als Charakter zurück, eine vorhandene schon
+        $gone = TextTimeline::withRoles($saved, []);
+        $this->assertSame([0, 0], array_column($gone['characters'], 'roleId'));
+        $this->assertSame($gone, TextTimeline::withRoles($gone, []));
+    }
+
+    public function testNotConvertible(): void
+    {
+        $page = $this->createPage('Showablauf', 0, 'timeline');
+        $this->assertSame(400, $this->api($this->editor, 'POST', 'convert/' . $page['ID'], ['Type' => 'document'])['_status']);
+    }
+
+    public function testPermissions(): void
+    {
+        $page = $this->createPage('Showablauf', 0, 'timeline');
+
+        // Mitglieder dürfen sehen, aber nicht bearbeiten
+        $seen = $this->apiOk($this->reader, 'GET', 'page/' . $page['ID'])['page'];
+        $this->assertFalse($seen['CanEdit']);
+        $this->assertSame(403, $this->api($this->reader, 'PUT', 'update/' . $page['ID'], ['Title' => 'Neu'])['_status']);
+        $this->assertSame(403, $this->api($this->reader, 'POST', 'store', [
+            'OrganizationID' => $this->org->ID,
+            'ParentID'       => $this->defaultNotebookID(),
+            'Title'          => 'Zweiter Ablauf',
+            'Type'           => 'timeline',
+        ])['_status']);
+
+        // Ohne das Ansehen-Recht ist die Seite unsichtbar
+        $this->memberRole->setPermissionCodes([]);
+        $this->memberRole->write();
+        $this->assertSame(404, $this->api($this->reader, 'GET', 'page/' . $page['ID'])['_status']);
+    }
+}

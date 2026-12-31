@@ -1,5 +1,5 @@
 <template>
-  <AppModal ref="modal" class="text-visibility-modal" title="Wer sieht diese Seite?" @close="saver.flush()">
+  <AppModal ref="modal" class="text-visibility-modal" title="Wer sieht diese Seite?" @close="done">
     <div class="modalform">
       <p v-if="page?.RestrictedByAncestor" class="text-visibility-modal_note">
         Eine übergeordnete Seite ist bereits eingeschränkt — diese Seite sieht höchstens, wer die übergeordnete sehen darf.

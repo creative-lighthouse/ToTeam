@@ -63,6 +63,8 @@ class OrgPermissions
     public const TEXT_SCRIPTS_EDIT = 'TEXT_SCRIPTS_EDIT';
     public const TEXT_SHEETS_VIEW = 'TEXT_SHEETS_VIEW';
     public const TEXT_SHEETS_EDIT = 'TEXT_SHEETS_EDIT';
+    public const TEXT_TIMELINES_VIEW = 'TEXT_TIMELINES_VIEW';
+    public const TEXT_TIMELINES_EDIT = 'TEXT_TIMELINES_EDIT';
     public const TEXT_BOARDS_VIEW = 'TEXT_BOARDS_VIEW';
     public const TEXT_BOARDS_EDIT = 'TEXT_BOARDS_EDIT';
     public const TEXT_SEATING_VIEW = 'TEXT_SEATING_VIEW';
@@ -76,6 +78,7 @@ class OrgPermissions
         'documents' => [self::TEXT_DOCUMENTS_VIEW, self::TEXT_DOCUMENTS_EDIT, 'Dokumente & Notizbücher'],
         'scripts'   => [self::TEXT_SCRIPTS_VIEW, self::TEXT_SCRIPTS_EDIT, 'Skripte'],
         'sheets'    => [self::TEXT_SHEETS_VIEW, self::TEXT_SHEETS_EDIT, 'Tabellen'],
+        'timelines' => [self::TEXT_TIMELINES_VIEW, self::TEXT_TIMELINES_EDIT, 'Zeitabläufe'],
         'boards'    => [self::TEXT_BOARDS_VIEW, self::TEXT_BOARDS_EDIT, 'Boards & Lagepläne'],
         'seating'   => [self::TEXT_SEATING_VIEW, self::TEXT_SEATING_EDIT, 'Sitzpläne'],
     ];
@@ -230,7 +233,7 @@ class OrgPermissions
         'food'          => ['Essen', 'Mahlzeiten an Terminen, Essens-Vorschläge und die eigenen Essens-Zu- und Absagen.'],
         'links'         => ['Links', 'Die gesammelten Links der Organisation.'],
         'tasks'         => ['Aufgaben', 'Die Aufgabenliste der Organisation mit Verantwortlichen und Unterstützern.'],
-        'text'          => ['Texte', 'Dokumente, Notizbücher, Skripte, Tabellen, Boards und Sitzpläne. Welche Seitentypen jemand sieht, regeln zusätzlich die Rechte unter „Texte“.'],
+        'text'          => ['Texte', 'Dokumente, Notizbücher, Skripte, Tabellen, Zeitabläufe, Boards und Sitzpläne. Welche Seitentypen jemand sieht, regeln zusätzlich die Rechte unter „Texte“.'],
         'marketing'     => ['Marketing', 'Plakat-Verteilung: wo welche Plakate hängen und wer sie verteilt hat.'],
         'inventory'     => ['Inventar', 'Inventar-Objekte, Räume, Lager und Ausleihen.'],
         'feedback'      => ['Feedback', 'Gesammeltes Feedback der Mitglieder mit „+1“ und Kommentaren.'],

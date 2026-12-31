@@ -1,0 +1,59 @@
+@use "../../../base/variables" as *;
+
+// Gemeinsames für den Seitentyp "Zeitablauf": die Farbklassen (Schlüssel wie am
+// Board, damit der Dunkelmodus eigene Töne hat) und die beiden kleinen Dialoge.
+
+@each $key, $name in $board-colors {
+    .timeline-color--#{$key} {
+        --TimelineColor: var(--Board#{$name}Border);
+        --TimelineSurface: var(--Board#{$name});
+    }
+}
+
+// Der Rahmenton von "Weiß" wäre als Linienfarbe zu blass
+.timeline-color--default {
+    --TimelineColor: var(--ColorDarkGray);
+}
+
+// ── Farbwahl (TimelineColorPicker) ──────────────────────────────────────
+
+.timeline-colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.timeline-colors_swatch {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: 50%;
+    background: var(--TimelineSurface, var(--ColorWhite));
+    box-shadow: inset 0 0 0 3px var(--TimelineColor, var(--ColorDarkGray));
+    cursor: pointer;
+
+    &.is-selected {
+        outline: 2px solid var(--ColorBlack);
+        outline-offset: 2px;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 2px;
+    }
+}
+
+// "Wie die Ebene": halb gefüllt, damit man den Unterschied sieht
+.timeline-colors_swatch--inherit {
+    background: linear-gradient(135deg, var(--TimelineSurface) 50%, transparent 50%);
+}
+
+.timeline-point-modal_hint,
+.timeline-settings-modal_hint,
+.timeline-character-modal_hint,
+.timeline-script-modal_hint {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--ColorGray);
+}

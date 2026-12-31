@@ -1,15 +1,15 @@
 @use "../../../base/variables" as *;
 
-// Plan-Seiten (Lageplan, Board, Sitzplan) im Text-Totem: die Seite füllt die Höhe
-// unter der App-Kopfzeile, der eingebettete Editor den Platz unter der Kopfzeile
-// der Seite (Titel und Icon stehen nur dort) (statt fest unter der App-Kopfzeile wie als eigene Seite).
-.text-page--plan {
+// Seiten, die die Fläche ganz ausfüllen (Pläne und Zeitabläufe): die Seite füllt
+// die Höhe unter der App-Kopfzeile, der Inhalt den Platz unter der Kopfzeile der
+// Seite (Titel und Icon stehen nur dort) — und scrollt selbst.
+.text-page--full {
     display: flex;
     flex-direction: column;
     height: calc(100dvh - var(--AppHeaderHeight));
 }
 
-.text-main:has(> .text-page--plan) {
+.text-main:has(> .text-page--full) {
     padding-bottom: 0;
 }
 

@@ -68,7 +68,7 @@
 import { computed } from 'vue'
 import {
   HistoryIcon, XIcon, LockIcon, LockOpenIcon, ClockIcon, CalendarPlusIcon, CalendarXIcon, CalendarDaysIcon,
-  UserCheckIcon, LinkIcon, UnlinkIcon, EyeIcon, RefreshCwIcon, FolderInputIcon, Trash2Icon, ArchiveRestoreIcon, RotateCcwIcon, ArchiveIcon, BookOpenIcon } from '@lucide/vue'
+  UserCheckIcon, LinkIcon, UnlinkIcon, EyeIcon, RefreshCwIcon, FolderInputIcon, Trash2Icon, ArchiveRestoreIcon, RotateCcwIcon, ArchiveIcon, BookOpenIcon, DramaIcon } from '@lucide/vue'
 import AppAvatar from '@components/ui/AppAvatar.vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppToggle from '@components/ui/AppToggle.vue'
@@ -99,6 +99,8 @@ const ACTIVITY_ICONS = {
   event_link: LinkIcon,
   event_unlink: UnlinkIcon,
   events: LinkIcon,
+  timeline_script_link: DramaIcon,
+  timeline_script_unlink: UnlinkIcon,
   visibility: EyeIcon,
   convert: RefreshCwIcon,
   move: FolderInputIcon,

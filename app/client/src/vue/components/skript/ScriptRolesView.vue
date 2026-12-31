@@ -62,7 +62,7 @@
       </AppDisclosure>
     </div>
 
-    <ScriptRoleEditModal ref="editModal" />
+    <ScriptRoleEditModal ref="editModal" @saved="$emit('changed')" />
   </div>
 </template>
 
@@ -80,9 +80,12 @@ import { confirmDialog } from '@utils/confirm'
 
 
 const props = defineProps({
-  // Skript-Seite (Text-Totem); Rollen unter TypeData.Roles
+  // Skript-Seite (Text-Totem); Rollen unter TypeData.Roles. Ein Zeitablauf gibt
+  // hier das zugeordnete Skript samt dessen Rollen herein (TextTimelinePage).
   script: { type: Object, default: null },
 })
+// Rolle angelegt, geändert oder gelöscht — wer sonst davon abhängt, lädt nach
+const emit = defineEmits(['changed'])
 
 const roles = computed(() => props.script?.TypeData?.Roles || [])
 
@@ -113,6 +116,7 @@ async function addRole() {
     if (response.success) {
       newRoleTitle.value = ''
       newRoleDescription.value = ''
+      emit('changed')
     } else {
       error.value = response.error || 'Fehler beim Anlegen der Rolle.'
     }
@@ -124,7 +128,9 @@ async function addRole() {
 async function removeRole(role) {
   if (!await confirmDialog({ title: `Rolle „${role.Title}“ wirklich löschen?`, confirmLabel: 'Löschen', danger: true })) return
   const response = await store.deleteRole(role.ID)
-  if (!response.success) {
+  if (response.success) {
+    emit('changed')
+  } else {
     error.value = response.error || 'Fehler beim Löschen der Rolle.'
   }
 }

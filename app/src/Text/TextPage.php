@@ -10,6 +10,7 @@ use App\Teams\OrgRole;
 use App\Text\Types\DocumentType;
 use App\Text\Types\ScriptType;
 use App\Text\Types\SheetType;
+use App\Text\Types\TimelineType;
 use App\Text\Types\NotebookType;
 use App\Text\Types\BoardType;
 use App\Text\Types\SeatingType;
@@ -57,9 +58,11 @@ use SilverStripe\Security\Member;
  * @property int $LockedByID
  * @property int $AppointmentID
  * @property int $MapID
+ * @property int $TimelineScriptID
  * @property ?string $ClosedAt
  * @property int $ClosedByID
  * @method Map Map()
+ * @method TextPage TimelineScript()
  * @method Member ClosedBy()
  * @method Appointment Appointment()
  * @method DataList|TextProtocolAttendee[] ProtocolAttendees()
@@ -91,6 +94,7 @@ class TextPage extends DataObject
         'document' => DocumentType::class,
         'script'   => ScriptType::class,
         'sheet'    => SheetType::class,
+        'timeline' => TimelineType::class,
         'notebook' => NotebookType::class,
         // Pläne: Inhalt in einer Map (TextPlanPages)
         'board'    => BoardType::class,
@@ -137,6 +141,8 @@ class TextPage extends DataObject
         'Appointment'  => Appointment::class,
         // Plan-Seiten (Lageplan, Board, Sitzplan): der Plan selbst (TextPlanPages)
         'Map'          => Map::class,
+        // Zeitablauf: das Skript, dessen Rollen seine Charaktere sind (TimelineType)
+        'TimelineScript' => TextPage::class,
         'ClosedBy'     => Member::class,
     ];
 

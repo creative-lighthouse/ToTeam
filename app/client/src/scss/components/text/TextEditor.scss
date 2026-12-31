@@ -222,6 +222,14 @@
             pointer-events: none;
             opacity: 0.4;
         }
+
+        // Bei Skript-Seiten sitzt die Dekoration des leeren Absatzes auf dem
+        // Block-Wrapper (.script-block, eine Flexbox mit Rollenspalte): dort ist
+        // das ::before kein Float, sondern ein Flex-Element — es schöbe die Zeile
+        // um seinen Text und die Spaltenlücke ein. Dort also keinen Platzhalter.
+        .script-block.is-empty::before {
+            content: none;
+        }
     }
 
     // Reine Ansicht: Platzhalter nicht zeigen

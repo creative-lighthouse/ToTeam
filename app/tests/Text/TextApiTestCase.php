@@ -20,7 +20,7 @@ use SilverStripe\Security\Member;
  *
  * Ausgangslage: ein Verein mit
  *  - $admin:   Administrator (sieht alles)
- *  - $editor:  Rolle "Redaktion" (Dokumente, Skripte, Tabellen bearbeiten)
+ *  - $editor:  Rolle "Redaktion" (Dokumente, Skripte, Tabellen, Zeitabläufe bearbeiten)
  *  - $reader:  Rolle "Mitglied" (nur lesen)
  *  - $outsider: Mitglied eines anderen Vereins
  */
@@ -53,6 +53,7 @@ abstract class TextApiTestCase extends SapphireTest
             OrgPermissions::TEXT_DOCUMENTS_EDIT,
             OrgPermissions::TEXT_SCRIPTS_EDIT,
             OrgPermissions::TEXT_SHEETS_EDIT,
+            OrgPermissions::TEXT_TIMELINES_EDIT,
         ]);
         $this->editorRole->write();
 

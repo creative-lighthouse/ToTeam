@@ -70,6 +70,8 @@ class Organization extends DataObject implements PermissionProvider
         "TextPermissionsMigrated" => "Boolean",
         // Recht "Termin einer Terminfindung festlegen" schon verteilt ({@see \App\Calendar\PollFinalizePermissionMigration})
         "PollFinalizeMigrated" => "Boolean",
+        // Rechte für Zeitabläufe schon aus den Dokument-Rechten übernommen ({@see \App\Text\TextPermissionMigration})
+        "TimelinePermissionsMigrated" => "Boolean",
 
         "EnableAnnouncements" => "Boolean(1)",
         "EnableCalendar"      => "Boolean(1)",
@@ -296,9 +298,13 @@ class Organization extends DataObject implements PermissionProvider
         $member->write();
 
         // Neue Organisationen haben die Text-Rechte schon im neuen Schema
-        DB::prepared_query('UPDATE "Organization" SET "TextPermissionsMigrated" = 1, "PollFinalizeMigrated" = 1 WHERE "ID" = ?', [$this->ID]);
+        DB::prepared_query(
+            'UPDATE "Organization" SET "TextPermissionsMigrated" = 1, "PollFinalizeMigrated" = 1, "TimelinePermissionsMigrated" = 1 WHERE "ID" = ?',
+            [$this->ID]
+        );
         $this->TextPermissionsMigrated = true;
         $this->PollFinalizeMigrated = true;
+        $this->TimelinePermissionsMigrated = true;
     }
 
     /**

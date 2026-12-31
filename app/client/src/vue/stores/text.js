@@ -308,6 +308,18 @@ export const useTextStore = defineStore('text', () => {
     return response
   }
 
+  /**
+   * Zeitablauf: Skript zuordnen (0 = lösen). Die Antwort bringt die
+   * abgeglichenen Charaktere mit, deshalb samt Inhalt übernehmen.
+   */
+  async function saveTimelineScript(id, scriptPageId) {
+    const response = await apiPut(`/text/update/${id}`, { ScriptPageID: scriptPageId || 0 })
+    if (response.success && response.data?.page && currentPage.value?.ID === id) {
+      currentPage.value = response.data.page
+    }
+    return response
+  }
+
   function fetchEventNotebooks(eventId) {
     return apiGet(`/text/eventNotebooks/${eventId}`, false)
   }
@@ -324,6 +336,18 @@ export const useTextStore = defineStore('text', () => {
   async function unlockPage(id) {
     const response = applyPage(await apiPost(`/text/unlock/${id}`, {}))
     if (response.success) syncTreeEntry(response.data.page)
+    return response
+  }
+
+  /**
+   * Die geöffnete Seite samt Inhalt neu laden — anders als `refreshPageMeta`
+   * (das den Inhalt bewusst stehen lässt, weil der Editor weiter sein kann).
+   * Für Änderungen, die den Inhalt serverseitig mitziehen, z.B. die Rollen des
+   * Skripts eines Zeitablaufs.
+   */
+  async function reloadPage(hash) {
+    const response = await apiGet(`/text/page?hash=${encodeURIComponent(hash)}`, false)
+    if (response?.page && currentPage.value?.ID === response.page.ID) currentPage.value = response.page
     return response
   }
 
@@ -415,6 +439,8 @@ export const useTextStore = defineStore('text', () => {
     fetchHome,
     fetchPageEvents,
     savePageEvents,
+    saveTimelineScript,
+    reloadPage,
     fetchEventNotebooks,
     fetchProtocolAppointments,
     saveProtocol,

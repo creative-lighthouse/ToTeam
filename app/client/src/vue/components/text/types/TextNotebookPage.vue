@@ -25,7 +25,7 @@
       @change="doc => $emit('change', doc)"
     />
 
-    <AppModal ref="picker" class="text-notebook-events-modal" title="Events zuordnen" @close="saver.flush()">
+    <AppModal ref="picker" class="text-notebook-events-modal" title="Events zuordnen" @close="closePicker">
       <AppState v-if="loadingEvents" kind="loading">Lade Events…</AppState>
       <AppState v-else-if="!allEvents.length">Die Organisation hat noch keine Events.</AppState>
       <AppChipSelect

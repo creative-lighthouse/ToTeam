@@ -1,9 +1,10 @@
-// Zuletzt gewählter Modus einer Text-Seite (Ansicht/Bearbeiten/Kommentieren), pro
-// Gerät gemerkt: beim Neuladen oder Wechsel auf eine andere Seite geht es darin
+// Zuletzt gewählter Modus einer Text-Seite (Ansicht/Bearbeiten/Kommentieren/Rollen),
+// pro Gerät gemerkt: beim Neuladen oder Wechsel auf eine andere Seite geht es darin
 // weiter — sofern die Seite das zulässt (sonst Ansicht, ohne den Wunsch zu vergessen).
-// Fokus/Lernen/Rollen gelten nur für ein Skript und werden nicht gemerkt.
+// "Rollen" gibt es nur bei Skripten und Zeitabläufen, bleibt aber zwischen diesen
+// erhalten. Fokus und Lernen gelten nur für ein Skript und werden nicht gemerkt.
 const KEY = 'toteam_text_mode'
-const REMEMBERED = ['view', 'edit', 'comment']
+const REMEMBERED = ['view', 'edit', 'comment', 'roles']
 
 export function storedTextMode() {
   try {

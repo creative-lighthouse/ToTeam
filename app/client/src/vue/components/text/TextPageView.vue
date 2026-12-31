@@ -1,5 +1,5 @@
 <template>
-  <article class="text-page" :class="[`text-page--${page.Type}`, { 'text-page--plan': isPlan, 'text-page--no-head': !showHead, 'text-page--with-panel': commentCtx.visible || versions.open || layersOpen }]">
+  <article class="text-page" :class="[`text-page--${page.Type}`, { 'text-page--plan': isPlan, 'text-page--full': isFullHeight, 'text-page--no-head': !showHead, 'text-page--with-panel': commentCtx.visible || versions.open || layersOpen }]">
     <!-- Kopfzeile: bleibt beim Scrollen oben stehen -->
     <header class="text-page_bar no-print">
       <!-- Handy: Knopf für die Seitenleiste (kommt aus views/Text.vue) -->
@@ -225,7 +225,7 @@
       @refresh="store.refreshPageMeta(page.Hash).then(() => (title = page.Title))"
     />
 
-    <section v-if="page.Children?.length && !isPlan" class="text-page_children no-print">
+    <section v-if="page.Children?.length && !isFullHeight" class="text-page_children no-print">
       <h2 class="text-page_children-title">{{ page.Type === 'notebook' ? 'Seiten in diesem Notizbuch' : 'Unterseiten' }}</h2>
       <ul class="text-page_children-list">
         <li v-for="child in page.Children" :key="child.ID">
@@ -300,6 +300,7 @@ import TextVersionPreview from '@components/text/TextVersionPreview.vue'
 import TextDocumentPage from '@components/text/types/TextDocumentPage.vue'
 import TextScriptPage from '@components/text/types/TextScriptPage.vue'
 import TextSheetPage from '@components/text/types/TextSheetPage.vue'
+import TextTimelinePage from '@components/text/types/TextTimelinePage.vue'
 import TextNotebookPage from '@components/text/types/TextNotebookPage.vue'
 import TextPlanPage from '@components/text/types/TextPlanPage.vue'
 import TextSaveStatus from '@components/text/TextSaveStatus.vue'
@@ -318,6 +319,7 @@ const TYPE_COMPONENTS = {
   document: TextDocumentPage,
   script: TextScriptPage,
   sheet: TextSheetPage,
+  timeline: TextTimelinePage,
   notebook: TextNotebookPage,
   // Pläne: der eingebettete Editor des Plans (Inhalt in einer Map)
   board: TextPlanPage,
@@ -338,11 +340,16 @@ const barTitleInput = ref(null)
 const iconPicker = ref(null)
 const renaming = ref(null)
 const title = ref(props.page.Title)
+/** Ansicht "Rollen": Zeitabläufe (ihre Charaktere) und Skripte mit dem Recht dazu */
+const hasRolesMode = () => props.page.Type === 'timeline'
+  || (props.page.Type === 'script' && !!props.page.TypeData?.CanManageRoles)
+
 // Gemerkter Modus nur, wenn die Seite ihn erlaubt (gesperrt/ohne Recht: Ansicht)
 const mode = ref(
   props.initialMode === 'edit' && props.page.CanEdit ? 'edit'
     : props.initialMode === 'comment' && props.page.CanComment ? 'comment'
-      : 'view'
+      : props.initialMode === 'roles' && hasRolesMode() ? 'roles'
+        : 'view'
 )
 
 /** Modus per Umschalter gewählt: auch fürs nächste Mal merken */
@@ -456,11 +463,14 @@ async function restoreSelectedVersion() {
 
 const typeComponent = computed(() => TYPE_COMPONENTS[props.page.Type] ?? TextDocumentPage)
 const isPlan = computed(() => PLAN_TYPES.includes(props.page.Type))
+// Seiten, die die Fläche unter der Kopfzeile ganz ausfüllen (Pläne, Zeitablauf):
+// sie scrollen selbst, deshalb steht darunter nichts mehr
+const isFullHeight = computed(() => isPlan.value || props.page.Type === 'timeline')
 // Fließtext-Seiten behalten die große Überschrift über dem Inhalt
 const showHead = computed(() => ['document', 'script', 'notebook'].includes(props.page.Type))
 
 // Alle Seitentypen: Ansicht/Bearbeiten (gesperrt: ausgegraut), Kommentieren;
-// Skripte zusätzlich Fokus, Lernen, Rollen
+// Skripte zusätzlich Fokus, Lernen, Rollen — Zeitabläufe ihre Charaktere als Rollen
 const modes = computed(() => [
   { key: 'view', label: 'Ansicht', icon: EyeIcon },
   (props.page.CanEdit || props.page.CanEditUnlocked) && {
@@ -473,7 +483,8 @@ const modes = computed(() => [
   props.page.CanComment && { key: 'comment', label: 'Kommentieren', icon: MessageSquarePlusIcon },
   props.page.Type === 'script' && { key: 'focus', label: 'Fokus', icon: CrosshairIcon },
   props.page.Type === 'script' && { key: 'learn', label: 'Lernen', icon: GraduationCapIcon },
-  props.page.Type === 'script' && props.page.TypeData?.CanManageRoles && { key: 'roles', label: 'Rollen', icon: UsersIcon },
+  // Skript: seine Rollen; Zeitablauf: seine Charaktere (mit Skript dessen Rollen)
+  hasRolesMode() && { key: 'roles', label: 'Rollen', icon: UsersIcon },
 ].filter(Boolean))
 
 // Echtzeit (Hocuspocus): Inhalt live über Yjs, Anwesenheit für alle Seitentypen

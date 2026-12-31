@@ -9,8 +9,9 @@
     --TextColumn: 72rem;
 }
 
-// Tabellen nutzen die volle Breite
-.text-page--sheet {
+// Tabellen und Zeitabläufe nutzen die volle Breite
+.text-page--sheet,
+.text-page--timeline {
     --TextColumn: 100%;
 }
 
@@ -180,7 +181,7 @@ button.text-page_badge {
 
 // Pläne (Board …) füllen die Breite: dort macht die Seitenleiste immer Platz,
 // sonst lägen Zoom und Speicherstand unter ihr — auf Telefonen ist sie ein Blatt unten
-.text-page--plan.text-page--with-panel {
+.text-page--full.text-page--with-panel {
     @include media(medium) {
         padding-right: 21rem;
     }

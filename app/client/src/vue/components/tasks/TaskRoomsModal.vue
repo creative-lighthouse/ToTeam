@@ -1,5 +1,5 @@
 <template>
-  <AppModal ref="modal" class="task-rooms-modal" title="Räume verwalten" @close="saver.flush()">
+  <AppModal ref="modal" class="task-rooms-modal" title="Räume verwalten" @close="done">
     <div>
 
       <AppState v-if="loadingRooms" kind="loading">Lade Räume…</AppState>
