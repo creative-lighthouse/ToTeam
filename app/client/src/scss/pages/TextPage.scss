@@ -1,6 +1,6 @@
 @use "../base/variables" as *;
 
-// Text-Totem über die volle Breite: Seitenleiste (Organisation, Suche, Seitenbaum)
+// Notizen-Totem über die volle Breite: Seitenleiste (Organisation, Suche, Seitenbaum)
 // links wie in Notion, die Seite rechts. Mobil klappt die Seitenleiste über einen
 // Knopf auf. Doppelte Klasse + body .area_content: die globalen .section-Regeln
 // in main.scss (Seitenbreite, Abstände, :first-of-type) stehen später und wären sonst stärker.

@@ -2,7 +2,7 @@
   <div class="section section--BoardView" :class="{ 'is-embedded': embedded }">
     <!-- Kein eigener Zurück-Knopf: dafür gibt es den app-weiten in der Kopfzeile -->
     <div class="board-view_toolbar">
-      <!-- Eingebettet (Text-Totem): Titel steht in der Seite -->
+      <!-- Eingebettet (Notizen-Totem): Titel steht in der Seite -->
       <label v-if="!embedded" class="board-view_title">
         <span class="sr-only">Board-Titel</span>
         <input v-if="canEditBase" v-model="title" maxlength="255" @input="onTitleInput" />
@@ -41,7 +41,7 @@
     <div v-if="loading" class="board-view_message">Lade Board…</div>
     <div v-else-if="error" class="board-view_message board-view_message--error">
       <p>{{ error }}</p>
-      <AppButton v-if="!embedded" to="/text" variant="primary">Zur Übersicht</AppButton>
+      <AppButton v-if="!embedded" to="/notes" variant="primary">Zur Übersicht</AppButton>
     </div>
     <template v-else>
       <BoardSidebar v-if="board?.canEdit" :can-geo="canEditBase" :tool="tool" @create="createFromSidebar" @image="requestImage" @tool="setTool" />
@@ -372,7 +372,7 @@ const IMAGE_REFRESH_MS = 60000
 const NOTICE_MS = 6000
 
 const props = defineProps({
-  // Eingebettet in eine Seite des Text-Totems (TextBoardPage): Plan-ID statt Route,
+  // Eingebettet in eine Seite des Notizen-Totems (TextBoardPage): Plan-ID statt Route,
   // bearbeiten nur im Bearbeiten-Modus der Seite
   mapId: { type: [Number, String], default: null },
   embedded: { type: Boolean, default: false },

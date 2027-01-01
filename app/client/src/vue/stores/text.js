@@ -4,8 +4,8 @@ import { apiGet, apiPost, apiPut, apiDelete, apiPostForm } from '@utils/api'
 import { toast } from '@utils/toast'
 
 /**
- * Text-Totem: Seitenbaum der gewählten Organisation und die geöffnete Seite.
- * Seiten werden über `/text` (Baum), `/text/page?hash=` (Seite) usw. geladen —
+ * Notizen-Totem: Seitenbaum der gewählten Organisation und die geöffnete Seite.
+ * Seiten werden über `/notes` (Baum), `/notes/page?hash=` (Seite) usw. geladen —
  * siehe App\Controllers\Api\TextApiController. Nichts davon wird gecacht: Seiten
  * ändern sich oft und mehrere Leute arbeiten gleichzeitig daran.
  */
@@ -75,7 +75,7 @@ export const useTextStore = defineStore('text', () => {
     loading.value = pages.value.length === 0
     try {
       const query = orgId ? `?organization=${orgId}` : ''
-      const response = await apiGet(`/text${query}`, false)
+      const response = await apiGet(`/notes${query}`, false)
       organizations.value = response.organizations || []
       organizationId.value = response.organization ?? null
       pages.value = response.pages || []
@@ -90,7 +90,7 @@ export const useTextStore = defineStore('text', () => {
 
   /** Lädt eine Seite per Hash; wechselt bei Bedarf die Organisation des Baums */
   async function fetchPage(hash) {
-    const response = await apiGet(`/text/page?hash=${encodeURIComponent(hash)}`, false)
+    const response = await apiGet(`/notes/page?hash=${encodeURIComponent(hash)}`, false)
     if (!response?.page) {
       currentPage.value = null
       return response
@@ -114,7 +114,7 @@ export const useTextStore = defineStore('text', () => {
   }
 
   async function createPage(data) {
-    const response = await apiPost('/text/store', { OrganizationID: organizationId.value, ...data })
+    const response = await apiPost('/notes/store', { OrganizationID: organizationId.value, ...data })
     if (response.success && response.data?.page) {
       const page = response.data.page
       pages.value.push({
@@ -136,7 +136,7 @@ export const useTextStore = defineStore('text', () => {
    * inzwischen gespeichert), kommt `{ conflict: true, page }` zurück.
    */
   async function savePage(id, data) {
-    const response = await apiPut(`/text/update/${id}`, data)
+    const response = await apiPut(`/notes/update/${id}`, data)
     if (response.success && response.data?.page) {
       syncTreeEntry(response.data.page)
       if (currentPage.value?.ID === id) {
@@ -149,7 +149,7 @@ export const useTextStore = defineStore('text', () => {
   }
 
   async function movePage(id, parentId, orderedIds) {
-    const response = await apiPost(`/text/move/${id}`, { ParentID: parentId || 0, OrderedIDs: orderedIds })
+    const response = await apiPost(`/notes/move/${id}`, { ParentID: parentId || 0, OrderedIDs: orderedIds })
     if (response.success && response.data?.pages) {
       pages.value = response.data.pages
     }
@@ -158,7 +158,7 @@ export const useTextStore = defineStore('text', () => {
 
   /** Seitentyp wechseln (Dokument ⇄ Skript); ersetzt die geöffnete Seite samt Inhalt */
   async function convertPage(id, type) {
-    const response = await apiPost(`/text/convert/${id}`, { Type: type })
+    const response = await apiPost(`/notes/convert/${id}`, { Type: type })
     if (response.success && response.data?.page) {
       syncTreeEntry(response.data.page)
       if (currentPage.value?.ID === id) currentPage.value = response.data.page
@@ -167,7 +167,7 @@ export const useTextStore = defineStore('text', () => {
   }
 
   async function setVisibility(id, roleIds) {
-    const response = await apiPut(`/text/visibility/${id}`, { RoleIDs: roleIds })
+    const response = await apiPut(`/notes/visibility/${id}`, { RoleIDs: roleIds })
     if (response.success && response.data?.page) {
       const entry = byId.value.get(id)
       if (entry) entry.Restricted = roleIds.length > 0
@@ -179,7 +179,7 @@ export const useTextStore = defineStore('text', () => {
   }
 
   async function trashPage(id) {
-    const response = await apiDelete(`/text/remove/${id}`)
+    const response = await apiDelete(`/notes/remove/${id}`)
     if (response.success) {
       const gone = descendantIds(id)
       gone.add(id)
@@ -192,12 +192,12 @@ export const useTextStore = defineStore('text', () => {
   // ── Archiv (geschlossene Notizbücher) ───────────────────────────────
 
   function fetchArchive() {
-    return apiGet(`/text/archive/${organizationId.value}`, false)
+    return apiGet(`/notes/archive/${organizationId.value}`, false)
   }
 
   /** Notizbuch schließen (close = true) oder wieder öffnen */
   async function setNotebookClosed(id, close) {
-    const response = await apiPost(`/text/${close ? 'close' : 'reopen'}/${id}`, {})
+    const response = await apiPost(`/notes/${close ? 'close' : 'reopen'}/${id}`, {})
     if (response.success) {
       toast.success(close ? 'Notizbuch geschlossen' : 'Notizbuch wieder geöffnet', close ? { text: 'Es steht jetzt im Archiv.' } : {})
       if (currentPage.value?.ID === id) Object.assign(currentPage.value, response.data.page)
@@ -208,15 +208,15 @@ export const useTextStore = defineStore('text', () => {
 
   /** Seite eines Plans (Map-ID) — für alte Links auf /map, /board, /seating */
   function pageForMap(mapId) {
-    return apiGet(`/text/pageForMap/${mapId}`, false)
+    return apiGet(`/notes/pageForMap/${mapId}`, false)
   }
 
   function fetchTrash() {
-    return apiGet(`/text/trash/${organizationId.value}`, false)
+    return apiGet(`/notes/trash/${organizationId.value}`, false)
   }
 
   async function restorePage(id) {
-    const response = await apiPost(`/text/restore/${id}`, {})
+    const response = await apiPost(`/notes/restore/${id}`, {})
     if (response.success) {
       toast.success('Seite wiederhergestellt')
       await fetchIndex(organizationId.value)
@@ -225,21 +225,21 @@ export const useTextStore = defineStore('text', () => {
   }
 
   async function purgePage(id) {
-    const response = await apiDelete(`/text/purge/${id}`)
+    const response = await apiDelete(`/notes/purge/${id}`)
     if (response.success) toast.success('Endgültig gelöscht')
     return response
   }
 
   function fetchVersions(id) {
-    return apiGet(`/text/versions/${id}`, false)
+    return apiGet(`/notes/versions/${id}`, false)
   }
 
   function fetchVersion(versionId) {
-    return apiGet(`/text/version/${versionId}`, false)
+    return apiGet(`/notes/version/${versionId}`, false)
   }
 
   async function restoreVersion(versionId) {
-    const response = await apiPost(`/text/restoreVersion/${versionId}`, {})
+    const response = await apiPost(`/notes/restoreVersion/${versionId}`, {})
     if (response.success) toast.success('Version wiederhergestellt')
     return response
   }
@@ -247,7 +247,7 @@ export const useTextStore = defineStore('text', () => {
   function search(q, orgId = null) {
     const params = new URLSearchParams({ q })
     if (orgId) params.set('organization', orgId)
-    return apiGet(`/text/search?${params}`, false)
+    return apiGet(`/notes/search?${params}`, false)
   }
 
   /** Datei importieren (CSV, Markdown, JSON, ZIP) als Seiten unter parentId; lädt danach den Baum */
@@ -256,7 +256,7 @@ export const useTextStore = defineStore('text', () => {
     form.append('file', file)
     form.append('OrganizationID', organizationId.value)
     form.append('ParentID', parentId || 0)
-    const response = await apiPostForm('/text/import', form)
+    const response = await apiPostForm('/notes/import', form)
     if (response?.success) await fetchIndex(organizationId.value)
     return response
   }
@@ -265,7 +265,7 @@ export const useTextStore = defineStore('text', () => {
   async function uploadImage(pageId, file) {
     const form = new FormData()
     form.append('file', file)
-    const response = await apiPostForm(`/text/image/${pageId}`, form)
+    const response = await apiPostForm(`/notes/image/${pageId}`, form)
     if (response.success && response.data?.image && currentPage.value?.ID === pageId) {
       const image = response.data.image
       currentPage.value.Images = { ...currentPage.value.Images, [image.id]: image }
@@ -274,7 +274,7 @@ export const useTextStore = defineStore('text', () => {
   }
 
   async function refreshImages(pageId) {
-    const response = await apiGet(`/text/images/${pageId}`, false)
+    const response = await apiGet(`/notes/images/${pageId}`, false)
     if (response?.images && currentPage.value?.ID === pageId) {
       currentPage.value.Images = response.images
     }
@@ -284,7 +284,7 @@ export const useTextStore = defineStore('text', () => {
   // ── Favoriten, Startseite, Notizbücher ──────────────────────────────
 
   async function toggleFavorite(id, favorite) {
-    const response = await apiPost(`/text/favorite/${id}`, { Favorite: favorite })
+    const response = await apiPost(`/notes/favorite/${id}`, { Favorite: favorite })
     if (response.success) {
       favorites.value = response.data.favorites
       if (currentPage.value?.ID === id) currentPage.value.IsFavorite = favorite
@@ -293,15 +293,15 @@ export const useTextStore = defineStore('text', () => {
   }
 
   function fetchHome() {
-    return apiGet(`/text/home?organization=${organizationId.value}`, false)
+    return apiGet(`/notes/home?organization=${organizationId.value}`, false)
   }
 
   function fetchPageEvents(id) {
-    return apiGet(`/text/pageEvents/${id}`, false)
+    return apiGet(`/notes/pageEvents/${id}`, false)
   }
 
   async function savePageEvents(id, eventIds) {
-    const response = await apiPut(`/text/pageEvents/${id}`, { EventIDs: eventIds })
+    const response = await apiPut(`/notes/pageEvents/${id}`, { EventIDs: eventIds })
     if (response.success && currentPage.value?.ID === id) {
       currentPage.value.TypeData = response.data.page.TypeData
     }
@@ -313,7 +313,7 @@ export const useTextStore = defineStore('text', () => {
    * abgeglichenen Charaktere mit, deshalb samt Inhalt übernehmen.
    */
   async function saveTimelineScript(id, scriptPageId) {
-    const response = await apiPut(`/text/update/${id}`, { ScriptPageID: scriptPageId || 0 })
+    const response = await apiPut(`/notes/update/${id}`, { ScriptPageID: scriptPageId || 0 })
     if (response.success && response.data?.page && currentPage.value?.ID === id) {
       currentPage.value = response.data.page
     }
@@ -321,20 +321,20 @@ export const useTextStore = defineStore('text', () => {
   }
 
   function fetchEventNotebooks(eventId) {
-    return apiGet(`/text/eventNotebooks/${eventId}`, false)
+    return apiGet(`/notes/eventNotebooks/${eventId}`, false)
   }
 
   // ── Sperre ──────────────────────────────────────────────────────────
 
   /** Seite sperren: { start?, end? } als ISO-Zeitpunkte (ohne start = sofort) */
   async function lockPage(id, { start = null, end = null } = {}) {
-    const response = applyPage(await apiPost(`/text/lock/${id}`, { start, end }))
+    const response = applyPage(await apiPost(`/notes/lock/${id}`, { start, end }))
     if (response.success) syncTreeEntry(response.data.page)
     return response
   }
 
   async function unlockPage(id) {
-    const response = applyPage(await apiPost(`/text/unlock/${id}`, {}))
+    const response = applyPage(await apiPost(`/notes/unlock/${id}`, {}))
     if (response.success) syncTreeEntry(response.data.page)
     return response
   }
@@ -346,14 +346,14 @@ export const useTextStore = defineStore('text', () => {
    * Skripts eines Zeitablaufs.
    */
   async function reloadPage(hash) {
-    const response = await apiGet(`/text/page?hash=${encodeURIComponent(hash)}`, false)
+    const response = await apiGet(`/notes/page?hash=${encodeURIComponent(hash)}`, false)
     if (response?.page && currentPage.value?.ID === response.page.ID) currentPage.value = response.page
     return response
   }
 
   /** Sperr-/Rechte-Felder der geöffneten Seite neu laden (Sperre beginnt/endet) */
   async function refreshPageMeta(hash) {
-    const response = await apiGet(`/text/page?hash=${encodeURIComponent(hash)}`, false)
+    const response = await apiGet(`/notes/page?hash=${encodeURIComponent(hash)}`, false)
     if (response?.page) applyPage({ success: true, data: { page: response.page } })
     return response
   }
@@ -361,24 +361,24 @@ export const useTextStore = defineStore('text', () => {
   // ── Kommentare ──────────────────────────────────────────────────────
 
   function fetchComments(pageId) {
-    return apiGet(`/text/comments/${pageId}`, false)
+    return apiGet(`/notes/comments/${pageId}`, false)
   }
 
   /** data: { content, quote, prefix, suffix } oder { content, parentId } */
   function createComment(pageId, data) {
-    return apiPost(`/text/commentStore/${pageId}`, data)
+    return apiPost(`/notes/commentStore/${pageId}`, data)
   }
 
   function updateComment(commentId, content) {
-    return apiPost(`/text/commentUpdate/${commentId}`, { content })
+    return apiPost(`/notes/commentUpdate/${commentId}`, { content })
   }
 
   function deleteComment(commentId) {
-    return apiPost(`/text/commentRemove/${commentId}`, {})
+    return apiPost(`/notes/commentRemove/${commentId}`, {})
   }
 
   function likeComment(commentId) {
-    return apiPost(`/text/commentLike/${commentId}`, {})
+    return apiPost(`/notes/commentLike/${commentId}`, {})
   }
 
   // ── Protokolle ──────────────────────────────────────────────────────
@@ -393,30 +393,30 @@ export const useTextStore = defineStore('text', () => {
   }
 
   function fetchProtocolAppointments(pageId, q = '') {
-    return apiGet(`/text/protocolAppointments/${pageId}${q ? `?q=${encodeURIComponent(q)}` : ''}`, false)
+    return apiGet(`/notes/protocolAppointments/${pageId}${q ? `?q=${encodeURIComponent(q)}` : ''}`, false)
   }
 
   /** data: { AppointmentID?, ProtocolDate? } */
   async function saveProtocol(pageId, data) {
-    return applyPage(await apiPut(`/text/protocol/${pageId}`, data))
+    return applyPage(await apiPut(`/notes/protocol/${pageId}`, data))
   }
 
   /** "Aus Zusagen übernehmen" — überschreibt die Anwesenheit */
   async function syncProtocol(pageId) {
-    return applyPage(await apiPost(`/text/protocolSync/${pageId}`, {}))
+    return applyPage(await apiPost(`/notes/protocolSync/${pageId}`, {}))
   }
 
   async function setAttendee(pageId, memberId, present) {
-    return applyPage(await apiPut(`/text/protocolAttendee/${pageId}`, { MemberID: memberId, Present: present }))
+    return applyPage(await apiPut(`/notes/protocolAttendee/${pageId}`, { MemberID: memberId, Present: present }))
   }
 
   /** Für den Termin-Dialog: { protocols, organizations } */
   function fetchAppointmentProtocols(appointmentId) {
-    return apiGet(`/text/appointmentProtocols/${appointmentId}`, false)
+    return apiGet(`/notes/appointmentProtocols/${appointmentId}`, false)
   }
 
   function createAppointmentProtocol(appointmentId, organizationId = null) {
-    return apiPost(`/text/appointmentProtocol/${appointmentId}`, organizationId ? { OrganizationID: organizationId } : {})
+    return apiPost(`/notes/appointmentProtocol/${appointmentId}`, organizationId ? { OrganizationID: organizationId } : {})
   }
 
   return {

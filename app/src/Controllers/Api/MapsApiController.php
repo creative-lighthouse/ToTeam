@@ -38,7 +38,7 @@ class MapsApiController extends ApiController
     use AttachmentUploads;
 
     private static $url_segment = 'api/v1/maps';
-    private static $totem = 'text';
+    private static $totem = 'notes';
 
     private static $allowed_actions = [
         'view',
@@ -280,14 +280,14 @@ class MapsApiController extends ApiController
         ]);
     }
 
-    /** Bearbeiten-Recht im Text-Totem je Plan-Typ (OrgPermissions::TEXT_GROUPS) */
+    /** Bearbeiten-Recht im Notizen-Totem je Plan-Typ (OrgPermissions::NOTES_GROUPS) */
     private const EDIT_CODES = [
-        Map::TYPE_BOARD   => OrgPermissions::TEXT_BOARDS_EDIT,
-        Map::TYPE_SEATING => OrgPermissions::TEXT_SEATING_EDIT,
+        Map::TYPE_BOARD   => OrgPermissions::NOTES_BOARDS_EDIT,
+        Map::TYPE_SEATING => OrgPermissions::NOTES_SEATING_EDIT,
     ];
 
     /**
-     * Plan ansehen: wie seine Seite im Text-Totem (Rechte je Seitentyp,
+     * Plan ansehen: wie seine Seite im Notizen-Totem (Rechte je Seitentyp,
      * Sichtbarkeit nach Rollen, nicht im Papierkorb). Pläne ohne Seite (gibt es
      * nach dev/build eigentlich nicht mehr): Mitglieder der Organisation.
      */
@@ -303,7 +303,7 @@ class MapsApiController extends ApiController
 
     /**
      * Plan bearbeiten (Inhalt, Ebenen, Marker, Hintergrund): wer die Seite im
-     * Text-Totem bearbeiten darf — eine gesperrte Seite niemand. Pläne eines
+     * Notizen-Totem bearbeiten darf — eine gesperrte Seite niemand. Pläne eines
      * Events zusätzlich, wer das Event verwalten darf.
      */
     private function canManageMap(Map $map, Member $member): bool
@@ -317,7 +317,7 @@ class MapsApiController extends ApiController
             if ($access && $access->canEditPage($page)) {
                 return true;
             }
-        } elseif ($member->hasOrgPermission($map->Parent(), self::EDIT_CODES[$map->Type] ?? OrgPermissions::TEXT_BOARDS_EDIT)) {
+        } elseif ($member->hasOrgPermission($map->Parent(), self::EDIT_CODES[$map->Type] ?? OrgPermissions::NOTES_BOARDS_EDIT)) {
             return true;
         }
         $event = $map->EventID ? $map->Event() : null;
@@ -360,7 +360,7 @@ class MapsApiController extends ApiController
             $managedOrgIDs = [];
             foreach ($member->getOrganizationIDs() as $orgID) {
                 $orgCheck = Organization::get()->byID($orgID);
-                if ($orgCheck && $orgCheck->exists() && $member->hasOrgPermission($orgCheck, OrgPermissions::TEXT_SEATING_EDIT)) {
+                if ($orgCheck && $orgCheck->exists() && $member->hasOrgPermission($orgCheck, OrgPermissions::NOTES_SEATING_EDIT)) {
                     $managedOrgIDs[] = $orgID;
                 }
             }
@@ -800,7 +800,7 @@ class MapsApiController extends ApiController
             if (!$org || !in_array($orgID, array_map('intval', $member->getOrganizationIDs()), true)) {
                 return $this->errorResponse('Organisation nicht gefunden', 404);
             }
-            if (!$member->hasOrgPermission($org, OrgPermissions::TEXT_BOARDS_EDIT)) {
+            if (!$member->hasOrgPermission($org, OrgPermissions::NOTES_BOARDS_EDIT)) {
                 return $this->errorResponse('Keine Berechtigung', 403);
             }
         }
@@ -1087,7 +1087,7 @@ class MapsApiController extends ApiController
             if (!$org || !in_array($orgID, array_map('intval', $member->getOrganizationIDs()), true)) {
                 return $this->errorResponse('Organisation nicht gefunden', 404);
             }
-            if (!$member->hasOrgPermission($org, OrgPermissions::TEXT_SEATING_EDIT)) {
+            if (!$member->hasOrgPermission($org, OrgPermissions::NOTES_SEATING_EDIT)) {
                 return $this->errorResponse('Keine Berechtigung', 403);
             }
         }
@@ -1325,7 +1325,7 @@ class MapsApiController extends ApiController
                 return $this->errorResponse('Keine Berechtigung', 403);
             }
 
-            // Pläne sind Seiten im Text-Totem: in deren Papierkorb statt endgültig löschen
+            // Pläne sind Seiten im Notizen-Totem: in deren Papierkorb statt endgültig löschen
             if ($page = $map->textPage()) {
                 $page->moveToTrash($member);
                 TextPageActivity::log($page, $member, 'trash');
@@ -1354,12 +1354,12 @@ class MapsApiController extends ApiController
 
     /**
      * Pläne eines Events anlegen und Objekte platzieren darf, wer das Event
-     * verwalten oder Pläne dieses Typs im Text-Totem bearbeiten darf
+     * verwalten oder Pläne dieses Typs im Notizen-Totem bearbeiten darf
      */
     private function canManageEventPlans(OrgEvent $event, Member $member, string $type = Map::TYPE_BOARD): bool
     {
         return $event->canBeManagedBy($member)
-            || $member->hasOrgPermission($event->Organization(), self::EDIT_CODES[$type] ?? OrgPermissions::TEXT_BOARDS_EDIT);
+            || $member->hasOrgPermission($event->Organization(), self::EDIT_CODES[$type] ?? OrgPermissions::NOTES_BOARDS_EDIT);
     }
 
     /**

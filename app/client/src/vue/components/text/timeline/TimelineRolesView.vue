@@ -4,7 +4,7 @@
       <span v-if="script" class="timeline-roles-view_script-name">
         <DramaIcon :size="15" aria-hidden="true" />
         Rollen aus
-        <router-link v-if="script.Hash" :to="{ name: 'TextPage', params: { hash: script.Hash } }">{{ script.Title }}</router-link>
+        <router-link v-if="script.Hash" :to="{ name: 'NotesPage', params: { hash: script.Hash } }">{{ script.Title }}</router-link>
         <strong v-else>{{ script.Title }}</strong>
       </span>
       <span v-else class="timeline-roles-view_script-name">
@@ -16,34 +16,26 @@
       </AppButton>
     </div>
 
-    <form v-if="canAdd" class="script-roles-view_new" @submit.prevent="add">
-      <input
-        v-model="newTitle"
-        type="text"
-        class="input"
-        :placeholder="script ? 'Neue Rolle, z.B. Hamlet' : 'Neuer Charakter, z.B. Hamlet'"
-      />
-      <input
-        v-if="script"
-        v-model="newDescription"
-        type="text"
-        class="input"
-        placeholder="Kurze Beschreibung (optional)"
-      />
-      <AppButton type="submit" variant="primary" size="small" :disabled="!newTitle.trim() || saving">
-        + Hinzufügen
-      </AppButton>
-    </form>
+    <AppSearchBar
+      v-model="search"
+      class="app-search-bar--framed"
+      :placeholder="script ? 'Rollen durchsuchen…' : 'Charaktere durchsuchen…'"
+      :create-label="canAdd ? (script ? 'Rolle anlegen' : 'Charakter anlegen') : ''"
+      @create="add"
+    />
 
     <div v-if="error" class="script-roles-view_error">{{ error }}</div>
 
     <div v-if="!entries.length" class="script-roles-view_empty">
       {{ script ? `„${script.Title}“ hat noch keine Rollen.` : 'Dieser Zeitablauf hat noch keine Charaktere.' }}
     </div>
+    <div v-else-if="!shownEntries.length" class="script-roles-view_empty">
+      Nichts passt zu „{{ search.trim() }}“.
+    </div>
 
     <div v-else class="script-roles-view_list">
       <AppDisclosure
-        v-for="entry in entries"
+        v-for="entry in shownEntries"
         :key="entry.character.id"
         class="script-roles-view_role"
         :class="`timeline-color--${entry.character.color}`"
@@ -66,6 +58,17 @@
               @click="edit(entry)"
             >
               <PencilIcon aria-hidden="true" />
+            </AppIconButton>
+            <!-- Rolle eines Skripts: der Stift ändert die Rolle dort — Farbe und Strich
+                 ihres Verlaufs gehören zum Zeitablauf und haben ihren eigenen Knopf -->
+            <AppIconButton
+              v-if="entry.role && editable"
+              variant="neutral"
+              :aria-label="`Verlauf von ${entry.character.title || 'Eintrag'} gestalten`"
+              title="Farbe und Strich des Verlaufs"
+              @click="$emit('edit-character', entry.character)"
+            >
+              <PaletteIcon aria-hidden="true" />
             </AppIconButton>
             <AppIconButton
               variant="danger"
@@ -96,16 +99,18 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { PencilIcon, Trash2Icon, DramaIcon } from '@lucide/vue'
+import { PencilIcon, Trash2Icon, DramaIcon, PaletteIcon } from '@lucide/vue'
 import { useSkriptStore } from '@stores/skript'
 import AppButton from '@components/ui/AppButton.vue'
 import AppDisclosure from '@components/ui/AppDisclosure.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import AppLinkifiedText from '@components/ui/AppLinkifiedText.vue'
+import AppSearchBar from '@components/ui/AppSearchBar.vue'
 import ScriptRoleEditModal from '@components/skript/ScriptRoleEditModal.vue'
 import ScriptRoleEventCasting from '@components/skript/ScriptRoleEventCasting.vue'
 import { confirmDialog } from '@utils/confirm'
 import { formatTimelineTime } from '@utils/timelineModel'
+import { matchesRoleSearch } from '@utils/roleSearch'
 
 /**
  * Die Rollen eines Zeitablaufs — das sind seine Charaktere. Gehört zur Seite
@@ -126,10 +131,8 @@ const emit = defineEmits(['changed', 'link-script', 'add-character', 'edit-chara
 
 const store = useSkriptStore()
 const editModal = ref(null)
-const saving = ref(false)
 const error = ref(null)
-const newTitle = ref('')
-const newDescription = ref('')
+const search = ref('')
 
 const script = computed(() => props.page.TypeData?.Script ?? null)
 const canManageRoles = computed(() => !!props.page.TypeData?.CanManageRoles)
@@ -140,6 +143,9 @@ const entries = computed(() => {
   const roles = Object.fromEntries((props.page.TypeData?.Roles ?? []).map(role => [role.ID, role]))
   return props.characters.map(character => ({ character, role: character.roleId ? roles[character.roleId] ?? null : null }))
 })
+
+// Suche über Name, Beschreibung und Besetzung
+const shownEntries = computed(() => entries.value.filter(entry => matchesRoleSearch(search.value, entry.character.title, entry.role)))
 
 function canChange(entry) {
   return entry.role ? canManageRoles.value : props.editable
@@ -155,40 +161,22 @@ function castLabel(role) {
 function summary(entry) {
   if (entry.role) return castLabel(entry.role)
   const count = entry.character.waypoints?.length || 0
-  return count ? `${count} ${count === 1 ? 'Wegpunkt' : 'Wegpunkte'}` : 'kein Weg'
+  return count ? `${count} ${count === 1 ? 'Wegpunkt' : 'Wegpunkte'}` : 'Kein Verlauf'
 }
 
 /** Der Weg eines Charakters als Text: "0:00 Eingang · 1:30 Labor" */
 function wayText(character) {
-  if (!character.waypoints?.length) return 'Noch kein Weg eingetragen.'
+  if (!character.waypoints?.length) return 'Noch kein Verlauf eingetragen.'
   const layers = Object.fromEntries(props.layers.map(layer => [layer.id, layer.title]))
   return character.waypoints
     .map(waypoint => `${formatTimelineTime(waypoint.time)} ${layers[waypoint.layerId] || 'Ohne Namen'}`)
     .join(' · ')
 }
 
-async function add() {
-  const title = newTitle.value.trim()
-  if (!title) return
-  if (!script.value) {
-    emit('add-character', title)
-    newTitle.value = ''
-    return
-  }
-  saving.value = true
-  error.value = null
-  try {
-    const response = await store.createRole(script.value.ID, { Title: title, Description: newDescription.value.trim() })
-    if (response.success) {
-      newTitle.value = ''
-      newDescription.value = ''
-      emit('changed')
-    } else {
-      error.value = response.error || 'Fehler beim Anlegen der Rolle.'
-    }
-  } finally {
-    saving.value = false
-  }
+/** „+ Neu“: mit Skript eine Rolle des Skripts, sonst ein eigener Charakter (Dialog der Seite) */
+function add() {
+  if (script.value) editModal.value?.openNew(script.value.ID)
+  else emit('add-character')
 }
 
 function edit(entry) {

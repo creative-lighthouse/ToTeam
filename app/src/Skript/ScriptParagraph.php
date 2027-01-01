@@ -7,7 +7,7 @@ use SilverStripe\ORM\DataObject;
 /**
  * Class \App\Skript\ScriptParagraph
  *
- * VERALTET: Absatz eines alten Skripts. Seit dem Text-Totem steht der Inhalt
+ * VERALTET: Absatz eines alten Skripts. Seit dem Notizen-Totem steht der Inhalt
  * als TipTap-JSON in der Text-Seite; dieses Modell bleibt nur für die
  * Migration ({@see \App\Text\ScriptMigration}), die das HTML neu aufbaut
  * und bereinigt. Wird nirgends mehr ausgegeben.

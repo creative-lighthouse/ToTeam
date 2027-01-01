@@ -108,7 +108,7 @@ export function usePageAutosave(getPage, { onRemoteChange, delay = 1000, pollInt
     const page = getPage()
     if (!page || document.hidden || state.value === 'saving' || state.value === 'conflict') return
     try {
-      const status = await apiGet(`/text/status/${page.ID}`, false)
+      const status = await apiGet(`/notes/status/${page.ID}`, false)
       if (!status || status.Version === undefined || status.Version <= page.Version) return
       const fresh = await store.fetchPage(page.Hash)
       const freshPage = fresh?.page

@@ -158,7 +158,7 @@ class OrgEvent extends DataObject
         "Plans"     => \App\Maps\Map::class,
     ];
 
-    // Seiten des Text-Totems (v.a. Skripte), die bei diesem Event gespielt werden —
+    // Seiten des Notizen-Totems (v.a. Skripte), die bei diesem Event gespielt werden —
     // ein Skript kann zu mehreren Events gehören. (Früher many_many "Scripts",
     // Tabelle OrgEvent_Scripts bleibt nur für die Migration.)
     private static $belongs_many_many = [

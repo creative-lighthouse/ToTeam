@@ -45,3 +45,16 @@
         margin-top: 0;
     }
 }
+
+// Verweis auf die Zeitabläufe des Skripts: Icon und Text auf einer Linie
+.text-script-page_timelines {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+
+    a {
+        margin-left: 0;
+        text-decoration: underline;
+    }
+}

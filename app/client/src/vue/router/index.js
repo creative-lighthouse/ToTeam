@@ -148,10 +148,10 @@ const routes = [
     component: PublicProfile,
     meta: { requiresAuth: true }
   },
-  // Lagepläne, Boards und Sitzpläne sind Seiten im Text-Totem: die alten Adressen
+  // Lagepläne, Boards und Sitzpläne sind Seiten im Notizen-Totem: die alten Adressen
   // leiten auf die Seite des Plans um (Namen bleiben, damit Links per Name weiter gehen)
-  { path: '/map', name: 'Map', redirect: '/text' },
-  { path: '/map/new', redirect: '/text' },
+  { path: '/map', name: 'Map', redirect: '/notes' },
+  { path: '/map/new', redirect: '/notes' },
   { path: '/map/:mapId/layer/:layerId/edit', redirect: to => `/map/${to.params.mapId}` },
   { path: '/map/:id', name: 'MapDetail', component: PlanRedirect, meta: { requiresAuth: true, remountOnParams: true } },
   { path: '/board/:id', name: 'Board', component: PlanRedirect, meta: { requiresAuth: true, remountOnParams: true } },
@@ -223,20 +223,23 @@ const routes = [
     meta: { requiresAuth: true, totem: 'money' }
   },
   {
-    path: '/text',
-    name: 'Text',
+    path: '/notes',
+    name: 'Notes',
     component: Text,
-    meta: { requiresAuth: true, totem: 'text' }
+    meta: { requiresAuth: true, totem: 'notes' }
   },
   {
-    path: '/text/:hash',
-    name: 'TextPage',
+    path: '/notes/:hash',
+    name: 'NotesPage',
     component: Text,
-    meta: { requiresAuth: true, totem: 'text' }
+    meta: { requiresAuth: true, totem: 'notes' }
   },
-  // Früheres Skript-Totem: Skripte sind jetzt Text-Seiten mit demselben Hash
-  { path: '/skript', redirect: '/text' },
-  { path: '/skript/:hash', redirect: to => ({ name: 'TextPage', params: { hash: to.params.hash } }) },
+  // Das Totem hieß früher "Texte" (/text): alte Links leiten weiter, Query bleibt erhalten
+  { path: '/text', redirect: '/notes' },
+  { path: '/text/:hash', redirect: to => ({ name: 'NotesPage', params: { hash: to.params.hash } }) },
+  // Früheres Skript-Totem: Skripte sind jetzt Seiten im Notizen-Totem mit demselben Hash
+  { path: '/skript', redirect: '/notes' },
+  { path: '/skript/:hash', redirect: to => ({ name: 'NotesPage', params: { hash: to.params.hash } }) },
   {
     path: '/feedback',
     name: 'OrgFeedback',

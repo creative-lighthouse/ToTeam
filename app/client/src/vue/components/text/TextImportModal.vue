@@ -116,7 +116,7 @@ async function upload() {
 function openFirst() {
   const first = result.value.pages[0]
   close()
-  router.push(`/text/${first.Hash}`)
+  router.push(`/notes/${first.Hash}`)
 }
 
 function open(targetParentId = 0) {

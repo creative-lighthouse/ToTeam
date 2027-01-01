@@ -3,7 +3,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 
 /**
- * Kommentare im Text-Totem: verankert werden sie NICHT im Dokument (dann bräuchte
+ * Kommentare im Notizen-Totem: verankert werden sie NICHT im Dokument (dann bräuchte
  * Kommentieren Schreibrecht und liefe durch Yjs/Allowlist), sondern über die
  * markierte Stelle als Text — `Quote` plus bis zu 60 Zeichen davor (`Prefix`) und
  * danach (`Suffix`). Beim Anzeigen wird die Stelle im aktuellen Text gesucht; gibt

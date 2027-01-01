@@ -76,7 +76,7 @@ function placedLabel(count) {
 // Boards öffnen im Kontext dieses Events (Grundplan + Ebenen und Objekte des Events)
 function planLink(plan) {
   if (!plan.PageHash) return { name: 'Board', params: { id: plan.ID }, query: { event: props.event.ID } }
-  return `/text/${plan.PageHash}?event=${props.event.ID}`
+  return `/notes/${plan.PageHash}?event=${props.event.ID}`
 }
 
 async function unlink(plan) {

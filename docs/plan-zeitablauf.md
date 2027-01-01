@@ -1,6 +1,6 @@
 # Plan: Zeitablauf (Seitentyp `timeline`)
 
-Stand: 31.12.2026. Ziel: Ein Seitentyp **Zeitablauf** im Text-Totem, mit dem sich ein Ablauf
+Stand: 31.12.2026. Ziel: Ein Seitentyp **Zeitablauf** im Notizen-Totem, mit dem sich ein Ablauf
 über eine festgelegte Zeitspanne planen lässt — waagerecht die Zeit, untereinander die Ebenen
 (z.B. die Räume einer Show).
 
@@ -16,7 +16,7 @@ Räumen wechseln, PAUSE-Balken und ganz unten eine Sound-Spur.
 - **Sekundengenau**, Dauer von 10 Sekunden bis 24 Stunden.
 - **Ebene = frei benannt**, mit Farbe und optional einem `Room` der Organisation. Räume sind der
   Normalfall, aber eine Ebene „Technik" oder „Musik" muss auch gehen.
-- **Eigene Rechte-Gruppe** `timelines` (`TEXT_TIMELINES_VIEW/EDIT`). Einmalig je Organisation
+- **Eigene Rechte-Gruppe** `timelines` (`NOTES_TIMELINES_VIEW/EDIT`). Einmalig je Organisation
   erbt jede Rolle die Zeitablauf-Rechte aus ihren Dokument-Rechten, damit niemand etwas verliert.
 - **Inhalt als eigenes JSON** (wie die Tabelle), nicht als TipTap-Dokument — gespeichert über
   denselben Autosave/Versions-Weg wie alle Seitentypen.
@@ -30,9 +30,9 @@ Räumen wechseln, PAUSE-Balken und ganz unten eine Sound-Spur.
   "startTime": "20:00",
   "startNote": "Nach erfolgter Freigabe",
   "endNote": "Warte auf Freigabe",
-  "layers": [ { "id": "l1", "title": "Eingang", "color": "blue", "roomId": 12 } ],
+  "layers": [ { "id": "l1", "title": "Eingang", "roomId": 12 } ],
   "points": [ { "id": "p1", "layerId": "l1", "time": 150, "title": "Wand umstellen",
-                "note": "", "color": "layer" } ],
+                "note": "", "color": "default" } ],
   "characters": [ { "id": "c1", "title": "Benito", "color": "blue", "roleId": 7,
                     "waypoints": [ {"time": 0, "layerId": "l1"} ] } ]
 }

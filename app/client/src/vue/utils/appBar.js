@@ -49,7 +49,7 @@ export const APP_BAR_ITEMS = [
   { key: 'food', totem: 'food', label: 'Essen', shortLabel: 'Essen', to: '/food', routes: ['Food'], icon: essenTotem, iconInactive: essenTotemInactive, tag: 'Beta' },
   { key: 'links', totem: 'links', label: 'Links & Downloads', shortLabel: 'Links', to: '/links', routes: ['Links'], icon: downloadsTotem, iconInactive: downloadsTotemInactive },
   { key: 'tasks', totem: 'tasks', label: 'Aufgaben', shortLabel: 'Aufgaben', to: '/tasks', routes: ['Tasks'], icon: todosTotem, iconInactive: todosTotemInactive },
-  { key: 'text', totem: 'text', label: 'Texte', shortLabel: 'Texte', to: '/text', routes: ['Text', 'TextPage'], icon: skriptTotem, iconInactive: skriptTotemInactive },
+  { key: 'notes', totem: 'notes', label: 'Notizen', shortLabel: 'Notizen', to: '/notes', routes: ['Notes', 'NotesPage'], icon: skriptTotem, iconInactive: skriptTotemInactive },
   { key: 'marketing', totem: 'marketing', label: 'Marketing', shortLabel: 'Marketing', to: '/marketing', routes: ['Marketing'], icon: marketingTotem, iconInactive: marketingTotemInactive, tag: 'Beta' },
   { key: 'inventory', totem: 'inventory', label: 'Inventar', shortLabel: 'Inventar', to: '/inventory', routes: ['Inventory', 'InventoryRentals'], icon: inventarTotem, iconInactive: inventarTotemInactive, tag: 'Alpha', badge: 'rentals' },
   { key: 'feedback', totem: 'feedback', label: 'Feedback', shortLabel: 'Feedback', to: '/feedback', routes: ['OrgFeedback'], icon: kummerkastenTotem, iconInactive: kummerkastenTotemInactive, tag: 'Alpha' },
@@ -59,7 +59,7 @@ export const APP_BAR_ITEMS = [
 ]
 
 /** Belegung, solange jemand nichts eingestellt hat (wie MemberExtension::APP_BAR_DEFAULT) */
-export const APP_BAR_DEFAULT = ['announcements', 'text', 'calendar']
+export const APP_BAR_DEFAULT = ['announcements', 'notes', 'calendar']
 
 /** Höchstens so viele frei gewählte Punkte, zusätzlich zu Dashboard und Mehr */
 export const APP_BAR_MAX = 5

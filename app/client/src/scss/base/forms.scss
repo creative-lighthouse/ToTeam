@@ -139,6 +139,22 @@ textarea.input {
         &--3 { grid-column: span 3; }
         &--4 { grid-column: span 4; }
 
+        // Gruppe als <fieldset class="field"> (z. B. Farbwahl): ohne den Rahmen des
+        // Browsers, die <legend> sieht aus wie eine Feldbeschriftung
+        &:is(fieldset) {
+            padding: 0;
+            border: 0;
+
+            > legend {
+                width: 100%;
+                padding: 0;
+                margin-bottom: 4px;
+                font-size: 13px;
+                font-weight: 600;
+                color: var(--ColorGray);
+            }
+        }
+
         // Ein .field, das aus Label + Toggle-Switch statt Label + Input
         // besteht (siehe .toggle-switch weiter unten). Nested hier drin, damit
         // es dieselbe Spezifität wie die Grundregel oben hat und flex-direction

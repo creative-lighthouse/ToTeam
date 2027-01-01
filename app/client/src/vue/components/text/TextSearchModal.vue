@@ -1,5 +1,5 @@
 <template>
-  <AppModal ref="modal" class="app-modal--wide text-search-modal" title="Texte durchsuchen" @close="close">
+  <AppModal ref="modal" class="app-modal--wide text-search-modal" title="Notizen durchsuchen" @close="close">
     <AppSearchBar
       ref="input"
       v-model="query"
@@ -79,7 +79,7 @@ import AppSearchBar from '@components/ui/AppSearchBar.vue'
 import TextPageIcon from '@components/text/TextPageIcon.vue'
 
 /**
- * Volltextsuche im Text-Totem: große Suchleiste, links die Seiten mit Treffern
+ * Volltextsuche im Notizen-Totem: große Suchleiste, links die Seiten mit Treffern
  * (Klick öffnet die Seite oben), rechts die Fundstellen als Ausschnitte (Klick
  * springt genau dorthin und lässt die Stelle kurz aufleuchten — ?find=&n=, siehe
  * utils/textEditor/findInDoc.js bzw. TextSheetPage).
@@ -132,12 +132,12 @@ watch(activeId, id => {
 
 function openPage(result) {
   close()
-  router.push(`/text/${result.Hash}`)
+  router.push(`/notes/${result.Hash}`)
 }
 
 function openSnippet(result, snippet) {
   close()
-  router.push({ path: `/text/${result.Hash}`, query: { find: snippet.term, n: snippet.occurrence } })
+  router.push({ path: `/notes/${result.Hash}`, query: { find: snippet.term, n: snippet.occurrence } })
 }
 
 function openFirst() {

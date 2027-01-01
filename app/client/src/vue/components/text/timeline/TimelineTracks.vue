@@ -18,7 +18,7 @@
     </template>
 
     <g v-for="track in tracks" :key="track.character.id" :class="`timeline-color--${track.character.color}`">
-      <polyline class="timeline-track_line" :points="track.line" />
+      <polyline class="timeline-track_line" :points="track.line" :style="lineAttrs(track.character)" />
       <text
         v-if="track.label"
         class="timeline-track_name"
@@ -62,7 +62,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { formatTimelineTime } from '@utils/timelineModel'
+import { formatTimelineTime, lineAttrs, TRACK_GAP } from '@utils/timelineModel'
 
 /**
  * Die Charakterlinien eines Zeitablaufs als eine SVG über allen Ebenen-Zeilen.
@@ -81,6 +81,8 @@ const props = defineProps({
   // Zeilen können unterschiedlich hoch sein (gestapelte Punkte), darum beides
   rowTops: { type: Array, required: true },
   rowHeights: { type: Array, required: true },
+  // Spuren der Verläufe je Ebene (trackLayout in utils/timelineModel.js)
+  trackSlots: { type: Object, default: () => ({ counts: {}, slots: {} }) },
   editable: { type: Boolean, default: false },
   selected: { type: Object, default: null },
 })
@@ -114,27 +116,33 @@ const height = computed(() => Math.max(1, (props.rowTops.at(-1) ?? 0) + (props.r
 
 const x = time => Math.round(time * props.pxPerSecond)
 
+// Abstand der untersten Spur vom unteren Rand der Zeile
+const TRACK_BOTTOM = 12
+
 /**
- * Senkrechte Lage einer Linie: unteres Drittel der Zeile (darüber stehen die
- * Beschriftungen der Punkte), je Charakter leicht versetzt, damit sich mehrere
- * im selben Raum nicht verdecken.
+ * Senkrechte Lage eines Wegpunkts: unten in der Zeile (darüber stehen die
+ * Beschriftungen der Punkte), jeder Verlauf in seiner eigenen Spur mit
+ * `TRACK_GAP` Abstand — Spur 0 liegt oben. Die Zeile ist dafür hoch genug
+ * (rowLayout in TextTimelinePage).
  */
-function y(layerId, offset) {
-  const row = props.layerIndex[layerId]
+function y(character, index) {
+  const waypoint = character.waypoints[index]
+  const row = props.layerIndex[waypoint.layerId]
   if (row === undefined || props.rowHeights[row] === undefined) return null
-  return props.rowTops[row] + props.rowHeights[row] - 16 + offset
+  const count = Math.max(1, props.trackSlots.counts[waypoint.layerId] ?? 1)
+  // Während des Ziehens passt die (eingefrorene) Spur evtl. nicht zur neuen Ebene
+  const slot = Math.min(props.trackSlots.slots[character.id]?.[index] ?? count - 1, count - 1)
+  return props.rowTops[row] + props.rowHeights[row] - TRACK_BOTTOM - (count - 1 - slot) * TRACK_GAP
 }
 
 const tracks = computed(() => {
   const list = []
-  props.characters.forEach((character, index) => {
-    const offset = -6 + (index % 4) * 4
+  props.characters.forEach((character) => {
     const points = []
-    for (const waypoint of character.waypoints) {
-      const top = y(waypoint.layerId, offset)
-      if (top === null) continue
-      points.push([x(waypoint.time), top])
-    }
+    character.waypoints.forEach((waypoint, index) => {
+      const top = y(character, index)
+      if (top !== null) points.push([x(waypoint.time), top])
+    })
     if (!points.length) return
     // Vor dem ersten und nach dem letzten Stützpunkt waagerecht bis zum Rand
     points.unshift([0, points[0][1]])
@@ -144,10 +152,10 @@ const tracks = computed(() => {
       character,
       line: points.map(([px, py]) => `${px},${py}`).join(' '),
       // Der Name ganz links, dort wo die Linie die Zeitmarke 0:00 trifft
-      label: { x: 4, y: points[0][1] - 7 },
+      label: { x: 4, y: points[0][1] - 5 },
       handles: character.waypoints
         .map((waypoint, i) => {
-          const top = y(waypoint.layerId, offset)
+          const top = y(character, i)
           return top === null ? null : { index: i, time: waypoint.time, x: x(waypoint.time), y: top }
         })
         .filter(Boolean),

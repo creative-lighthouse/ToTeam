@@ -11,7 +11,7 @@ use SilverStripe\Security\PermissionProvider;
 /**
  * Class \App\Skript\Script
  *
- * VERALTET: Skripte sind seit dem Text-Totem Text-Seiten vom Typ `script`
+ * VERALTET: Skripte sind seit dem Notizen-Totem Text-Seiten vom Typ `script`
  * ({@see \App\Text\TextPage}). Dieses Modell bleibt nur, damit
  * {@see \App\Text\ScriptMigration} die alten Daten lesen kann; `MigratedPageID`
  * zeigt auf die neue Seite.
@@ -34,7 +34,7 @@ class Script extends DataObject implements PermissionProvider
     private static $db = [
         "Title" => "Varchar(255)",
         "Hash"  => "Varchar(64)",
-        // Seite im Text-Totem, in die das Skript überführt wurde (0 = noch nicht)
+        // Seite im Notizen-Totem, in die das Skript überführt wurde (0 = noch nicht)
         "MigratedPageID" => "Int",
     ];
 

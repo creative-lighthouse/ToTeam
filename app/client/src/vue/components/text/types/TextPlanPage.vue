@@ -19,7 +19,7 @@
 import { computed, defineAsyncComponent } from 'vue'
 
 /**
- * Plan-Seiten des Text-Totems (Board inkl. Lageplan, Sitzplan): bettet den jeweiligen
+ * Plan-Seiten des Notizen-Totems (Board inkl. Lageplan, Sitzplan): bettet den jeweiligen
  * Editor ein (views/Board, SeatingPlan mit `embedded`). Der Inhalt
  * liegt in einer Map (TextPage.Map) und wird über `api/v1/maps` gespeichert —
  * die Seite selbst hat keinen Text-Inhalt. Bearbeiten nur im Modus "edit".

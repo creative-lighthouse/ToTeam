@@ -29,7 +29,7 @@ use SilverStripe\ORM\DB;
  *  - Seitentyp siteplan → board.
  * Danach werden die alten MapLayer- und Marker-Zeilen gelöscht ({@see removeLegacyLayers()}).
  *
- * Rechte: TEXT_SITEPLANS_VIEW/EDIT gehen in TEXT_BOARDS_VIEW/EDIT auf.
+ * Rechte: NOTES_SITEPLANS_VIEW/EDIT gehen in NOTES_BOARDS_VIEW/EDIT auf.
  */
 class SitePlanBoardMigration
 {
@@ -84,15 +84,15 @@ class SitePlanBoardMigration
     }
 
     /** Rechte des früheren Bereichs "Lagepläne" (die Konstanten gibt es nicht mehr) */
-    public const LEGACY_VIEW = 'TEXT_SITEPLANS_VIEW';
-    public const LEGACY_EDIT = 'TEXT_SITEPLANS_EDIT';
+    public const LEGACY_VIEW = 'NOTES_SITEPLANS_VIEW';
+    public const LEGACY_EDIT = 'NOTES_SITEPLANS_EDIT';
 
-    /** TEXT_SITEPLANS_* → TEXT_BOARDS_* (Vereinigung je Rolle); liefert die Zahl geänderter Rollen */
+    /** NOTES_SITEPLANS_* → NOTES_BOARDS_* (Vereinigung je Rolle); liefert die Zahl geänderter Rollen */
     public static function mergePermissions(): int
     {
         $pairs = [
-            self::LEGACY_VIEW => OrgPermissions::TEXT_BOARDS_VIEW,
-            self::LEGACY_EDIT => OrgPermissions::TEXT_BOARDS_EDIT,
+            self::LEGACY_VIEW => OrgPermissions::NOTES_BOARDS_VIEW,
+            self::LEGACY_EDIT => OrgPermissions::NOTES_BOARDS_EDIT,
         ];
         $changed = 0;
         foreach (OrgRole::get() as $role) {

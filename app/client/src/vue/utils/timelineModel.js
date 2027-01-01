@@ -10,8 +10,6 @@
 import { BOARD_COLORS } from '@utils/boardItems'
 
 export const TIMELINE_COLORS = BOARD_COLORS
-/** Punktfarbe "wie die Ebene" */
-export const LAYER_COLOR = 'layer'
 
 export const MIN_DURATION = 10
 export const MAX_DURATION = 24 * 60 * 60
@@ -22,7 +20,35 @@ export const MAX_CHARACTERS = 40
 export const MAX_WAYPOINTS = 200
 
 const COLOR_KEYS = TIMELINE_COLORS.map(color => color.key)
-/** Farben neuer Ebenen der Reihe nach, damit nicht alles gleich aussieht */
+/** Strichstärke eines Verlaufs (Schlüssel wie TextTimeline::LINE_WIDTHS, Breite in px) */
+export const LINE_WIDTHS = [
+  { key: 'thin', label: 'Dünn', width: 1.5 },
+  { key: 'normal', label: 'Normal', width: 2.5 },
+  { key: 'thick', label: 'Dick', width: 4.5 },
+]
+
+/** Strichart eines Verlaufs (Schlüssel wie TextTimeline::LINE_STYLES) */
+export const LINE_STYLES = [
+  { key: 'solid', label: 'Durchgezogen' },
+  { key: 'dashed', label: 'Gestrichelt' },
+  { key: 'dotted', label: 'Gepunktet' },
+]
+
+/**
+ * Strichstärke und Strichelung eines Charakters für SVG-Linien. Die Längen
+ * wachsen mit der Stärke; gepunktet sind es Striche der Länge 0 mit runden Enden.
+ * @returns {{ strokeWidth: number, strokeDasharray: string|undefined }}
+ */
+export function lineAttrs(character) {
+  const width = (LINE_WIDTHS.find(entry => entry.key === character?.lineWidth) ?? LINE_WIDTHS[1]).width
+  const dash = {
+    dashed: `${width * 3} ${width * 3}`,
+    dotted: `0.01 ${width * 2.4}`,
+  }[character?.lineStyle]
+  return { strokeWidth: width, strokeDasharray: dash }
+}
+
+/** Farben neuer Charaktere der Reihe nach, damit nicht alles gleich aussieht */
 const LAYER_PALETTE = ['blue', 'red', 'green', 'purple', 'orange', 'teal', 'pink', 'yellow', 'gray']
 
 export function emptyTimeline() {
@@ -32,7 +58,7 @@ export function emptyTimeline() {
     startTime: null,
     startNote: '',
     endNote: '',
-    layers: [{ id: 'l1', title: 'Ebene 1', color: 'blue', roomId: 0 }],
+    layers: [{ id: 'l1', title: 'Ebene 1', roomId: 0 }],
     points: [],
     characters: [],
   }
@@ -50,7 +76,6 @@ export function normalizeTimeline(data) {
     .map((layer, index) => ({
       id: uniqueId(layer.id, `l${index + 1}`, taken),
       title: text(layer.title),
-      color: COLOR_KEYS.includes(layer.color) ? layer.color : 'default',
       roomId: Math.max(0, parseInt(layer.roomId, 10) || 0),
     }))
   if (!layers.length) layers.push(...emptyTimeline().layers)
@@ -67,7 +92,8 @@ export function normalizeTimeline(data) {
       time: clamp(Math.round(Number(point.time) || 0), 0, duration),
       title: text(point.title),
       note: text(point.note),
-      color: COLOR_KEYS.includes(point.color) ? point.color : LAYER_COLOR,
+      // Ebenen haben keine Farbe mehr: das frühere "wie die Ebene" ("layer") wird neutral
+      color: COLOR_KEYS.includes(point.color) ? point.color : 'default',
     }))
     .sort((a, b) => a.time - b.time)
 
@@ -79,6 +105,8 @@ export function normalizeTimeline(data) {
       id: uniqueId(character.id, `c${index + 1}`, characterIds),
       title: text(character.title),
       color: COLOR_KEYS.includes(character.color) ? character.color : 'default',
+      lineWidth: LINE_WIDTHS.some(entry => entry.key === character.lineWidth) ? character.lineWidth : 'normal',
+      lineStyle: LINE_STYLES.some(entry => entry.key === character.lineStyle) ? character.lineStyle : 'solid',
       // Rolle des zugeordneten Skripts (0 = eigener Charakter), siehe TextTimeline::withRoles()
       roleId: Math.max(0, parseInt(character.roleId, 10) || 0),
       waypoints: cleanWaypoints(character.waypoints, layerIds, duration),
@@ -119,6 +147,58 @@ export function cleanWaypoints(raw, layerIds, duration) {
     else byTime.push(point)
   }
   return byTime
+}
+
+/** Senkrechter Abstand zweier Verläufe in derselben Ebene (px) */
+export const TRACK_GAP = 20
+
+/**
+ * Verteilt die Verläufe auf Spuren je Ebene, damit sich Linien (und ihre Namen
+ * am Anfang) nicht überlagern. Ein "Aufenthalt" ist die Zeit, die ein Charakter
+ * am Stück in einer Ebene ist — vom ersten Wegpunkt dort bis zum letzten, der
+ * erste Aufenthalt reicht bis zum Beginn, der letzte bis zum Ende. Aufenthalte,
+ * die sich zeitlich überschneiden (mit etwas Luft für die Übergänge), bekommen
+ * verschiedene Spuren; nacheinander dürfen sie dieselbe nutzen.
+ *
+ * @returns {{ counts: Object<string, number>, slots: Object<string, number[]> }}
+ *   `counts`: Spuren je Ebene, `slots`: je Charakter die Spur jedes Wegpunkts
+ */
+export function trackLayout(layers, characters, duration) {
+  const known = new Set(layers.map(layer => layer.id))
+  const stays = []
+  const slots = {}
+  characters.forEach((character, order) => {
+    slots[character.id] = []
+    let stay = null
+    character.waypoints.forEach((waypoint, index) => {
+      if (!known.has(waypoint.layerId)) {
+        stay = null
+        return
+      }
+      if (stay && stay.layerId === waypoint.layerId) {
+        stay.end = waypoint.time
+        stay.indices.push(index)
+        return
+      }
+      stay = { layerId: waypoint.layerId, start: stays.some(entry => entry.order === order) ? waypoint.time : 0, end: waypoint.time, order, characterId: character.id, indices: [index] }
+      stays.push(stay)
+    })
+    if (stay) stay.end = duration
+  })
+
+  const pad = duration / 50
+  const counts = Object.fromEntries(layers.map(layer => [layer.id, 0]))
+  const ends = {} // Ebene → je Spur das Ende des letzten Aufenthalts
+  stays.sort((a, b) => a.start - b.start || a.order - b.order)
+  for (const stay of stays) {
+    const lanes = (ends[stay.layerId] ??= [])
+    let slot = lanes.findIndex(end => end + pad < stay.start)
+    if (slot < 0) slot = lanes.length
+    lanes[slot] = stay.end
+    counts[stay.layerId] = lanes.length
+    for (const index of stay.indices) slots[stay.characterId][index] = slot
+  }
+  return { counts, slots }
 }
 
 function text(value) {

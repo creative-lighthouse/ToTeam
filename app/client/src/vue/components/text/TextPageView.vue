@@ -5,7 +5,7 @@
       <!-- Handy: Knopf für die Seitenleiste (kommt aus views/Text.vue) -->
       <slot name="bar-start" />
       <nav class="text-page_breadcrumbs" aria-label="Pfad">
-        <router-link v-for="crumb in page.Breadcrumbs" :key="crumb.ID" :to="`/text/${crumb.Hash}`" class="text-page_crumb">
+        <router-link v-for="crumb in page.Breadcrumbs" :key="crumb.ID" :to="`/notes/${crumb.Hash}`" class="text-page_crumb">
           <TextPageIcon :icon="crumb.Icon" :size="13" />
           <span>{{ crumb.Title }}</span>
         </router-link>
@@ -229,7 +229,7 @@
       <h2 class="text-page_children-title">{{ page.Type === 'notebook' ? 'Seiten in diesem Notizbuch' : 'Unterseiten' }}</h2>
       <ul class="text-page_children-list">
         <li v-for="child in page.Children" :key="child.ID">
-          <router-link :to="`/text/${child.Hash}`" class="text-page_child">
+          <router-link :to="`/notes/${child.Hash}`" class="text-page_child">
             <TextPageIcon :icon="child.Icon" :type="child.Type" :size="18" />
             <span>{{ child.Title }}</span>
           </router-link>
@@ -853,7 +853,7 @@ async function download(format, children = false) {
   // Markdown mit Unterseiten oder Bildern kommt als ZIP
   const zip = format === 'md' && (children || Object.keys(props.page.Images || {}).length)
   try {
-    await apiDownload(`/text/export/${props.page.ID}?format=${format}${children ? '&children=1' : ''}`, fileName(zip ? 'zip' : EXPORT_LABELS[format].ext))
+    await apiDownload(`/notes/export/${props.page.ID}?format=${format}${children ? '&children=1' : ''}`, fileName(zip ? 'zip' : EXPORT_LABELS[format].ext))
   } catch (err) {
     toast.error('Export fehlgeschlagen', { text: err.message })
   }
@@ -881,7 +881,7 @@ async function trash() {
     toast.error('Fehler', { text: (response.error || 'Seite konnte nicht gelöscht werden.') })
     return
   }
-  router.push(parent ? `/text/${parent.Hash}` : '/text')
+  router.push(parent ? `/notes/${parent.Hash}` : '/notes')
 }
 
 // Vor dem Verlassen ungespeicherte Änderungen sichern

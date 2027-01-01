@@ -1,16 +1,16 @@
 # Plan: Lagepläne und Boards zusammenführen
 
-Stand: 13.12.2026. Ziel: Ein Seitentyp **Board** im Text-Totem, der auch alles kann, was heute der
+Stand: 13.12.2026. Ziel: Ein Seitentyp **Board** im Notizen-Totem, der auch alles kann, was heute der
 Lageplan kann (Ebenen, Marker, Räume als Flächen, Event-Objekte, Umgebungskarte, Standort),
 plus ein interaktives Werkzeug **Verorten** mit Passpunkten.
 
 ## Entscheidungen
 
 - **Ein gemeinsamer Typ** `board`. Der Typ `siteplan` verschwindet mit der Migration; die
-  Rechte `TEXT_SITEPLANS_VIEW/EDIT` gehen in `TEXT_BOARDS_VIEW/EDIT` auf (Vereinigung je Rolle).
+  Rechte `NOTES_SITEPLANS_VIEW/EDIT` gehen in `NOTES_BOARDS_VIEW/EDIT` auf (Vereinigung je Rolle).
   Bis zur Migration bestehen beide Typen weiter, neue Lagepläne entstehen ab Phase 3 als Board.
 - **Ebenen für alle Elemente**: jedes Element (Karte, Form, Bild, Marker, Raum, Verbindung)
-  liegt auf genau einer Ebene. Das Panel sitzt **rechts** im Stil des Text-Totems (wie
+  liegt auf genau einer Ebene. Das Panel sitzt **rechts** im Stil des Notizen-Totems (wie
   Kommentare/Versionen, gemeinsames `text-side-panel`).
 - **Umstellung automatisch, wenn fertig**: alte Lagepläne laufen bis Phase 5 im heutigen
   Editor (`MapDetail.vue`), dann werden alle in einem Schritt umgewandelt.
@@ -139,7 +139,7 @@ plus ein interaktives Werkzeug **Verorten** mit Passpunkten.
    `utils/mapLinks.js`, `js/maprenderer.js`, der alte `MapController` mit Templates, die Endpunkte
    `index`/`createmap`/`updatemap`/`uploadbackgroundimage`/`savelayer`/`deletelayer`/
    `uploadlayerimage`/`createlayer`/`reorderlayers`, der Seitentyp `siteplan` (`SitePlanType`,
-   `creatable()`), `TEXT_SITEPLANS_*`, `Map::TYPE_MAP`/`isSitePlan()`/`apiType()`/
+   `creatable()`), `NOTES_SITEPLANS_*`, `Map::TYPE_MAP`/`isSitePlan()`/`apiType()`/
    `copyForEvent()`/`changeCorners()` und die Benachrichtigung „Neuer Lageplan“. Die Migration
    löscht danach die alten `MapLayer`-Zeilen samt Markern (auch verwaiste), und nach dem Umzug
    zu Bunny die lokalen Altbilder. Bleiben als Altdaten nur für die Migration: `MapLayer` (ohne

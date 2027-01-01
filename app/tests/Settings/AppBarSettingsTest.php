@@ -28,16 +28,16 @@ class AppBarSettingsTest extends SapphireTest
     public function testDefaultWithoutSetting(): void
     {
         $res = $this->call('GET');
-        $this->assertSame(['announcements', 'text', 'calendar'], $res['AppBarItems']);
+        $this->assertSame(['announcements', 'notes', 'calendar'], $res['AppBarItems']);
         $this->assertSame(MemberExtension::APP_BAR_DEFAULT, $res['AppBarItems']);
     }
 
     public function testSaveCleansAndLimits(): void
     {
-        $res = $this->call('POST', ['AppBarItems' => ['money', 'bogus', 'money', 'tasks', 'food', 'text', 'links', 'photos']]);
+        $res = $this->call('POST', ['AppBarItems' => ['money', 'bogus', 'money', 'tasks', 'food', 'notes', 'links', 'photos']]);
 
-        $this->assertSame(['money', 'tasks', 'food', 'text', 'links'], $res['data']['AppBarItems'], 'unbekannte/doppelte raus, höchstens 5');
-        $this->assertSame(['money', 'tasks', 'food', 'text', 'links'], $this->call('GET')['AppBarItems']);
+        $this->assertSame(['money', 'tasks', 'food', 'notes', 'links'], $res['data']['AppBarItems'], 'unbekannte/doppelte raus, höchstens 5');
+        $this->assertSame(['money', 'tasks', 'food', 'notes', 'links'], $this->call('GET')['AppBarItems']);
     }
 
     public function testEmptyListStaysEmptyAndNullResets(): void

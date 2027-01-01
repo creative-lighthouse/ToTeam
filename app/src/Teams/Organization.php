@@ -52,7 +52,7 @@ class Organization extends DataObject implements PermissionProvider
         'links'         => 'EnableLinks',
         'map'           => 'EnableMap',
         'tasks'         => 'EnableTasks',
-        'text'          => 'EnableSkript', // Text-Totem (früher "skript"; Feldname bleibt)
+        'notes'         => 'EnableSkript', // Notizen-Totem (früher "skript", dann "text"; Feldname bleibt)
         'marketing'     => 'EnableMarketing',
         'inventory'     => 'EnableInventory',
         'feedback'      => 'EnableFeedback',
@@ -138,7 +138,7 @@ class Organization extends DataObject implements PermissionProvider
         "EnableLinks"         => "Links & Downloads",
         "EnableMap"           => "Lagepläne",
         "EnableTasks"         => "Aufgaben",
-        "EnableSkript"        => "Texte & Skripte",
+        "EnableSkript"        => "Notizen",
         "EnableMarketing"     => "Marketing",
         "EnableInventory"     => "Inventar",
         "EnableFeedback"      => "Feedback",
@@ -259,9 +259,9 @@ class Organization extends DataObject implements PermissionProvider
             OrgPermissions::CALENDAR_FINALIZE_POLLS,
             OrgPermissions::FOOD_MANAGE_MEALS,
             OrgPermissions::LINKS_MANAGE,
-            ...OrgPermissions::textViewCodes(),
-            OrgPermissions::TEXT_BOARDS_EDIT,
-            OrgPermissions::TEXT_SEATING_EDIT,
+            ...OrgPermissions::notesViewCodes(),
+            OrgPermissions::NOTES_BOARDS_EDIT,
+            OrgPermissions::NOTES_SEATING_EDIT,
             OrgPermissions::ROOMS_CREATE,
             OrgPermissions::ROOMS_EDIT,
             OrgPermissions::ROOMS_DELETE,
@@ -293,7 +293,7 @@ class Organization extends DataObject implements PermissionProvider
             OrgPermissions::TASKS_DELETE,
             OrgPermissions::INVENTORY_REQUEST_RENTAL,
             OrgPermissions::PHOTOS_UPLOAD,
-            ...OrgPermissions::textViewCodes(),
+            ...OrgPermissions::notesViewCodes(),
         ]);
         $member->write();
 

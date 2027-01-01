@@ -15,7 +15,7 @@
       </p>
       <p v-if="storage?.canManage">
         Für <strong>{{ storage.organizationTitle }}</strong> ist noch kein Bunny-Speicher verknüpft.
-        Das Einrichten dauert ein paar Minuten und gilt danach für Boards, Texte und Fotos.
+        Das Einrichten dauert ein paar Minuten und gilt danach für Boards, Notizen und Fotos.
       </p>
       <p v-else>
         Für <strong>{{ storage?.organizationTitle || 'diese Organisation' }}</strong> ist noch kein

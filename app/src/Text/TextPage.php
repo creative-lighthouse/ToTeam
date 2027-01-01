@@ -23,7 +23,7 @@ use SilverStripe\Core\Validation\ValidationResult;
 use SilverStripe\Security\Member;
 
 /**
- * Eine Seite im Text-Totem (Wissensdatenbank pro Organisation). Seiten bilden
+ * Eine Seite im Notizen-Totem (Wissensdatenbank pro Organisation). Seiten bilden
  * einen Baum über `Parent` (Reihenfolge je Ebene: `SortOrder`). Was eine Seite
  * ist, sagt `Type` ({@see self::$page_types}): ein freies Dokument, ein Skript
  * (mit Rollen, Besetzung pro Event) oder ein Protokoll.
@@ -423,28 +423,37 @@ class TextPage extends DataObject
     public function requireDefaultRecords()
     {
         parent::requireDefaultRecords();
+        // Zuerst: das Totem hieß "Texte" — gespeicherte Rechte-Codes und Schlüssel umbenennen
+        $renamed = NotesRenameMigration::run();
+        if ($renamed['roles'] || $renamed['members']) {
+            DB::alteration_message(sprintf(
+                'Notizen-Totem: Schlüssel in %d Rollen und %d Appbar-Einstellungen umbenannt',
+                $renamed['roles'],
+                $renamed['members']
+            ), 'changed');
+        }
         // Den Seitentyp "protocol" gibt es nicht mehr: Protokolle sind Dokumente mit Termin
         DB::query('UPDATE "TextPage" SET "Type" = \'document\' WHERE "Type" = \'protocol\'');
         $stats = ScriptMigration::run();
         if ($stats['scripts'] || $stats['permissions']) {
             DB::alteration_message(sprintf(
-                'Text-Totem: %d Skripte überführt, %d Rollen-Rechte angepasst',
+                'Notizen-Totem: %d Skripte überführt, %d Rollen-Rechte angepasst',
                 $stats['scripts'],
                 $stats['permissions']
             ), 'created');
         }
         $perm = TextPermissionMigration::run();
         if ($perm['roles']) {
-            DB::alteration_message(sprintf('Text-Totem: %d Rollen auf Rechte je Seitentyp umgestellt', $perm['roles']), 'created');
+            DB::alteration_message(sprintf('Notizen-Totem: %d Rollen auf Rechte je Seitentyp umgestellt', $perm['roles']), 'created');
         }
         if ($plans = TextPlanPages::migrateAll()) {
-            DB::alteration_message(sprintf('Text-Totem: %d Pläne als Seiten übernommen', $plans), 'created');
+            DB::alteration_message(sprintf('Notizen-Totem: %d Pläne als Seiten übernommen', $plans), 'created');
         }
         // Lagepläne → Boards (nach den Seiten, damit auch deren Typ umgestellt wird)
         $boards = \App\Maps\SitePlanBoardMigration::run();
         if ($boards['plans'] || $boards['roles'] || $boards['layers']) {
             DB::alteration_message(sprintf(
-                'Text-Totem: %d Lagepläne in Boards umgewandelt, %d Rollen-Rechte zusammengeführt, %d alte Ebenen entfernt',
+                'Notizen-Totem: %d Lagepläne in Boards umgewandelt, %d Rollen-Rechte zusammengeführt, %d alte Ebenen entfernt',
                 $boards['plans'],
                 $boards['roles'],
                 $boards['layers']

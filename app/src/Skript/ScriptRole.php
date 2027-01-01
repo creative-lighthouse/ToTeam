@@ -17,7 +17,7 @@ use SilverStripe\Security\Member;
  * organisationsweit wiederverwendbar, im Unterschied zu App\Teams\OrgRole,
  * das ein Berechtigungs-Bundle ist). Welche Absätze sie spricht, steht im
  * Inhalt der Seite (`roleIds` an den Blöcken). `Script` ist das alte Skript
- * vor der Umstellung aufs Text-Totem (nur noch für die Migration).
+ * vor der Umstellung aufs Notizen-Totem (nur noch für die Migration).
  *
  * @property ?string $Title
  * @property int $SortOrder
@@ -42,7 +42,7 @@ class ScriptRole extends DataObject
 
     private static $has_one = [
         "Page"   => TextPage::class,
-        // Vor der Umstellung aufs Text-Totem (MigrateScriptsToTextTask)
+        // Vor der Umstellung aufs Notizen-Totem (MigrateScriptsToTextTask)
         "Script" => Script::class,
     ];
 

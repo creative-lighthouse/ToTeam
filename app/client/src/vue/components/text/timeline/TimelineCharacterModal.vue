@@ -25,10 +25,55 @@
         <TimelineColorPicker v-model="color" />
       </fieldset>
 
+      <!-- Wie die Linie des Verlaufs gezeichnet wird: jede Wahl zeigt ein Stück Linie in der Farbe -->
+      <fieldset class="field field--3">
+        <legend>Strichstärke</legend>
+        <div class="timeline-line-options" :class="`timeline-color--${color}`" role="radiogroup" aria-label="Strichstärke">
+          <button
+            v-for="option in LINE_WIDTHS"
+            :key="option.key"
+            type="button"
+            class="timeline-line-options_btn"
+            :class="{ 'is-selected': lineWidth === option.key }"
+            role="radio"
+            :aria-checked="lineWidth === option.key"
+            :aria-label="option.label"
+            :title="option.label"
+            @click="lineWidth = option.key"
+          >
+            <svg width="36" height="14" viewBox="0 0 36 14" aria-hidden="true">
+              <line x1="3" y1="7" x2="33" y2="7" :style="lineAttrs({ lineWidth: option.key, lineStyle })" />
+            </svg>
+          </button>
+        </div>
+      </fieldset>
+
+      <fieldset class="field field--3">
+        <legend>Strichart</legend>
+        <div class="timeline-line-options" :class="`timeline-color--${color}`" role="radiogroup" aria-label="Strichart">
+          <button
+            v-for="option in LINE_STYLES"
+            :key="option.key"
+            type="button"
+            class="timeline-line-options_btn"
+            :class="{ 'is-selected': lineStyle === option.key }"
+            role="radio"
+            :aria-checked="lineStyle === option.key"
+            :aria-label="option.label"
+            :title="option.label"
+            @click="lineStyle = option.key"
+          >
+            <svg width="36" height="14" viewBox="0 0 36 14" aria-hidden="true">
+              <line x1="3" y1="7" x2="33" y2="7" :style="lineAttrs({ lineWidth, lineStyle: option.key })" />
+            </svg>
+          </button>
+        </div>
+      </fieldset>
+
       <div v-if="!isNew" class="field timeline-character-modal_way">
-        <label>Weg</label>
+        <label>Verlauf</label>
         <p v-if="!waypoints.length" class="timeline-character-modal_empty">
-          Noch kein Weg. Im Werkzeug „Verläufe“ legt ein Klick in eine Zeile die Linie des Charakters an.
+          Noch kein Verlauf. Klicke im Zeitablauf in eine Zeile und wähle „Verlauf“, um seine Linie anzulegen.
         </p>
         <ul v-else class="timeline-character-modal_list">
           <li v-for="(waypoint, index) in waypoints" :key="index">
@@ -54,7 +99,16 @@
     </div>
 
     <template #actions>
-      <AppButton v-if="!isNew && !linked" variant="danger" @click="remove">Löschen</AppButton>
+      <AppIconButton
+        v-if="!isNew && !linked"
+        variant="danger"
+        class="timeline-modal_delete"
+        aria-label="Charakter löschen"
+        title="Löschen"
+        @click="remove"
+      >
+        <Trash2Icon aria-hidden="true" />
+      </AppIconButton>
       <AppButton variant="secondary" @click="close">Abbrechen</AppButton>
       <AppButton variant="primary" @click="save">{{ isNew ? 'Hinzufügen' : 'Speichern' }}</AppButton>
     </template>
@@ -68,11 +122,11 @@ import AppModal from '@components/ui/AppModal.vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import TimelineColorPicker from '@components/text/timeline/TimelineColorPicker.vue'
-import { formatTimelineTime, parseTimelineTime } from '@utils/timelineModel'
+import { formatTimelineTime, parseTimelineTime, lineAttrs, LINE_WIDTHS, LINE_STYLES } from '@utils/timelineModel'
 
 /**
  * Einen Charakter anlegen oder ändern. Seine Linie entsteht normalerweise im
- * Werkzeug „Verläufe“ auf der Zeitachse; hier lassen sich ihre Stützpunkte
+ * Klicken auf der Zeitachse (Eintrag „Verlauf“); hier lassen sich ihre Stützpunkte
  * nachsehen, genau eintippen und wieder entfernen.
  */
 const props = defineProps({
@@ -91,6 +145,8 @@ const isNew = ref(false)
 const linked = ref(false)
 const title = ref('')
 const color = ref('default')
+const lineWidth = ref('normal')
+const lineStyle = ref('solid')
 const waypoints = ref([])
 const error = ref(null)
 
@@ -100,6 +156,8 @@ function open(character) {
   linked.value = !!character.roleId
   title.value = character.title ?? ''
   color.value = character.color ?? 'default'
+  lineWidth.value = character.lineWidth ?? 'normal'
+  lineStyle.value = character.lineStyle ?? 'solid'
   waypoints.value = (character.waypoints ?? []).map(waypoint => ({ ...waypoint }))
   error.value = null
   modal.value?.open()
@@ -125,6 +183,8 @@ function save() {
     ...current.value,
     title: title.value.trim(),
     color: color.value,
+    lineWidth: lineWidth.value,
+    lineStyle: lineStyle.value,
     waypoints: waypoints.value.map(waypoint => ({ ...waypoint })),
   })
   close()

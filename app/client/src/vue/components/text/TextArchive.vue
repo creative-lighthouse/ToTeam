@@ -12,7 +12,7 @@
     <AppState v-else-if="!pages.length">Es gibt keine geschlossenen Notizbücher.</AppState>
     <ul v-else class="text-archive_list">
       <li v-for="page in pages" :key="page.ID" class="text-archive_item">
-        <router-link :to="`/text/${page.Hash}`" class="text-archive_link">
+        <router-link :to="`/notes/${page.Hash}`" class="text-archive_link">
           <TextPageIcon :icon="page.Icon" :type="page.Type" :size="22" class="text-archive_icon" />
           <span class="text-archive_info">
             <strong>{{ page.Title }}</strong>
@@ -49,7 +49,7 @@ import { formatDate } from '@utils/format'
 import AppState from '@components/ui/AppState.vue'
 
 /**
- * Archiv des Text-Totems (views/Text.vue, `/text?view=archive`): die
+ * Archiv des Notizen-Totems (views/Text.vue, `/notes?view=archive`): die
  * geschlossenen Notizbücher der gewählten Organisation.
  */
 const store = useTextStore()
@@ -77,7 +77,7 @@ async function reopen(page) {
       toast.error('Fehler', { text: response.error })
       return
     }
-    router.push(`/text/${page.Hash}`)
+    router.push(`/notes/${page.Hash}`)
   } finally {
     busy.value = null
   }

@@ -100,7 +100,7 @@ class OrgRole extends DataObject
 
     /**
      * Abgeschaffte Codes, die beim dev/build aus allen Rollen entfernt werden.
-     * (Nicht die veralteten Codes, die eine Migration noch umwandelt, z. B. TEXT_EDIT.)
+     * (Nicht die veralteten Codes, die eine Migration noch umwandelt, z. B. NOTES_EDIT.)
      */
     private const RETIRED_CODES = [
         'ROOMS_VIEW', // wurde nie geprüft: Räume sehen alle Mitglieder

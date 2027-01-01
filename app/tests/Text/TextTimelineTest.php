@@ -47,15 +47,15 @@ class TextTimelineTest extends TextApiTestCase
             ],
         ]])['data']['page']['Content'];
 
-        // Doppelte IDs werden eindeutig gemacht, unbekannte Farben fallen zurück
+        // Doppelte IDs werden eindeutig gemacht; Ebenen haben keine Farbe mehr
         $this->assertSame(['l1', 'l1_', 'l3'], array_column($saved['layers'], 'id'));
-        $this->assertSame(['blue', 'default', 'purple'], array_column($saved['layers'], 'color'));
+        $this->assertSame([], array_column($saved['layers'], 'color'));
         $this->assertSame(7, $saved['layers'][0]['roomId']);
 
         // Punkte ohne gültige Ebene fallen weg, Zeiten liegen im Ablauf, sortiert
         $this->assertSame(['p4', 'p1', 'p3'], array_column($saved['points'], 'id'));
         $this->assertSame([10, 150, 300], array_column($saved['points'], 'time'));
-        $this->assertSame('layer', $saved['points'][0]['color']);
+        $this->assertSame('default', $saved['points'][0]['color']);
         $this->assertSame('red', $saved['points'][2]['color']);
         $this->assertSame('per Knopf', $saved['points'][0]['note']);
         $this->assertSame('20:00', $saved['startTime']);
@@ -81,6 +81,8 @@ class TextTimelineTest extends TextApiTestCase
                     'id'        => 'c1',
                     'title'     => 'Benito',
                     'color'     => 'blue',
+                    'lineWidth' => 'thick',
+                    'lineStyle' => 'dotted',
                     'waypoints' => [
                         ['time' => 60, 'layerId' => 'l2'],
                         ['time' => 0, 'layerId' => 'l1'],
@@ -91,12 +93,15 @@ class TextTimelineTest extends TextApiTestCase
                         ['time' => 9999, 'layerId' => 'l1'],
                     ],
                 ],
-                ['title' => 'Ohne Weg', 'color' => 'nixda'],
+                ['title' => 'Ohne Weg', 'color' => 'nixda', 'lineWidth' => 'riesig'],
             ],
         ]);
 
         $this->assertSame(['c1', 'c2'], array_column($timeline['characters'], 'id'));
         $this->assertSame('default', $timeline['characters'][1]['color']);
+        // Strichstärke und -art des Verlaufs: bekannte Schlüssel bleiben, sonst der Standard
+        $this->assertSame(['thick', 'dotted'], [$timeline['characters'][0]['lineWidth'], $timeline['characters'][0]['lineStyle']]);
+        $this->assertSame(['normal', 'solid'], [$timeline['characters'][1]['lineWidth'], $timeline['characters'][1]['lineStyle']]);
         $this->assertSame([], $timeline['characters'][1]['waypoints']);
         // Die Stützpunkte der Linie: sortiert, 180 fällt weg (Ebene gibt es nicht),
         // von den beiden bei 240 bleibt der spätere, 9999 rutscht ans Ende des Ablaufs.
@@ -235,6 +240,13 @@ class TextTimelineTest extends TextApiTestCase
         $this->assertSame(array_values($roles), array_column($linked['TypeData']['Roles'], 'ID'));
         $this->assertSame(['Benito', 'Hexe'], array_column($linked['TypeData']['Roles'], 'Title'));
         $this->assertArrayHasKey('EventCasting', $linked['TypeData']['Roles'][0]);
+
+        // Das Skript kennt umgekehrt seinen Zeitablauf (Hinweis oben auf der Skript-Seite)
+        $script = $this->apiOk($this->reader, 'GET', 'page/' . $scriptID)['page'];
+        $this->assertSame([['ID' => $page['ID'], 'Hash' => $page['Hash'], 'Title' => 'Showablauf']], $script['TypeData']['Timelines']);
+        $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['ScriptPageID' => 0]);
+        $this->assertSame([], $this->apiOk($this->reader, 'GET', 'page/' . $scriptID)['page']['TypeData']['Timelines']);
+        $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['ScriptPageID' => $scriptID]);
 
         // Wer nur lesen darf, bekommt den Modus nicht
         $forReader = $this->apiOk($this->reader, 'GET', 'page/' . $page['ID'])['page'];

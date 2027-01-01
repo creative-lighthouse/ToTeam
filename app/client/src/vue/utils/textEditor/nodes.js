@@ -4,7 +4,7 @@ import TextImageView from '@components/text/editor/TextImageView.vue'
 import TextPageLinkView from '@components/text/editor/TextPageLinkView.vue'
 import TextCalloutView from '@components/text/editor/TextCalloutView.vue'
 
-// Die eigenen Nodes des Text-Totems mit ihrer Darstellung im Browser. Das Schema
+// Die eigenen Nodes des Notizen-Totems mit ihrer Darstellung im Browser. Das Schema
 // (Name, Attribute, Inhalt) kommt aus @shared/textSchema und ist dasselbe wie im
 // Hocuspocus-Server — hier nur Node-Views ergänzen, nichts am Schema ändern.
 

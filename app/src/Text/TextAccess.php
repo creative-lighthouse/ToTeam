@@ -8,7 +8,7 @@ use SilverStripe\ORM\DB;
 use SilverStripe\Security\Member;
 
 /**
- * Was ein Mitglied im Text-Totem einer Organisation sehen und tun darf.
+ * Was ein Mitglied im Notizen-Totem einer Organisation sehen und tun darf.
  * Einmal pro Anfrage und Organisation berechnen ({@see self::for()}), statt pro
  * Seite nachzufragen — die Sichtbarkeit hängt am ganzen Seitenbaum.
  *
@@ -19,7 +19,7 @@ use SilverStripe\Security\Member;
  * Unterseite kann also nie sichtbarer sein als ihre Eltern. Administratoren
  * der Organisation sehen immer alles (sonst könnte eine Seite unerreichbar werden).
  *
- * Seitentypen: Rechte gibt es je Gruppe ({@see OrgPermissions::TEXT_GROUPS},
+ * Seitentypen: Rechte gibt es je Gruppe ({@see OrgPermissions::NOTES_GROUPS},
  * {@see \App\Text\Types\TextPageType::permissionGroup()}) zum Ansehen und zum
  * Anlegen/Bearbeiten (schließt Ansehen ein). Eine Seite, deren Typ man nicht
  * sehen darf, ist unsichtbar — ihre Unterseiten nicht: im Baum steht sie dann
@@ -40,7 +40,7 @@ class TextAccess
     /** @var string[] Rechte-Gruppen, die das Mitglied anlegen und bearbeiten darf */
     public readonly array $editGroups;
     public readonly bool $canManageRoles;
-    /** Sperren fremder Seiten ändern/aufheben ({@see OrgPermissions::TEXT_LOCK}, Admins immer) */
+    /** Sperren fremder Seiten ändern/aufheben ({@see OrgPermissions::NOTES_LOCK}, Admins immer) */
     public readonly bool $canManageLocks;
 
     /** @var int[] OrgRole-IDs des Mitglieds in dieser Organisation */
@@ -61,8 +61,8 @@ class TextAccess
     private function __construct(public readonly Member $member, public readonly Organization $org)
     {
         $membership = $member->getMembershipInOrg($org);
-        // Text-Totem muss für die Organisation an und nicht von allen Rollen ausgeblendet sein
-        $inOrg = $membership && $membership->Role === 'member' && $member->hasTotemInOrg($org, 'text');
+        // Notizen-Totem muss für die Organisation an und nicht von allen Rollen ausgeblendet sein
+        $inOrg = $membership && $membership->Role === 'member' && $member->hasTotemInOrg($org, 'notes');
         [$view, $edit] = $inOrg ? self::groupsOf($member, $org) : [[], []];
         $this->viewGroups = $view;
         $this->editGroups = $edit;
@@ -70,7 +70,7 @@ class TextAccess
         $this->isAdmin = $this->isMember && $member->isAdminOfOrg($org);
         $this->canEdit = $this->isMember && $edit !== [];
         $this->canManageRoles = $this->canEditType('script') || ($this->isMember && $member->hasOrgPermission($org, OrgPermissions::SCRIPT_MANAGE_ROLES));
-        $this->canManageLocks = $this->isAdmin || ($this->isMember && $member->hasOrgPermission($org, OrgPermissions::TEXT_LOCK));
+        $this->canManageLocks = $this->isAdmin || ($this->isMember && $member->hasOrgPermission($org, OrgPermissions::NOTES_LOCK));
         if ($this->isMember) {
             $this->roleIDs = array_map('intval', $membership->Roles()->column('ID'));
         }
@@ -85,7 +85,7 @@ class TextAccess
     {
         $view = [];
         $edit = [];
-        foreach (OrgPermissions::TEXT_GROUPS as $group => [$viewCode, $editCode]) {
+        foreach (OrgPermissions::NOTES_GROUPS as $group => [$viewCode, $editCode]) {
             if ($member->hasOrgPermission($org, $editCode)) {
                 $edit[] = $group;
                 $view[] = $group;
@@ -285,7 +285,7 @@ class TextAccess
 
     /**
      * Eine bestehende (laufende oder geplante) Sperre ändern oder aufheben: der
-     * Ersteller der Seite oder wer TEXT_LOCK hat. Ohne Sperre wie canLock().
+     * Ersteller der Seite oder wer NOTES_LOCK hat. Ohne Sperre wie canLock().
      */
     public function canManageLock(TextPage $page): bool
     {

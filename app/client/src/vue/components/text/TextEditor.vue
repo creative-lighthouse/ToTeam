@@ -24,8 +24,8 @@
     <BoardImageStorageModal
       ref="storageModal"
       :storage="storageInfo"
-      title="Bilder in Texten"
-      subject="Bilder in Text-Seiten"
+      title="Bilder in Notizen"
+      subject="Bilder in Notizen"
       @configured="onStorageConfigured"
     />
   </div>

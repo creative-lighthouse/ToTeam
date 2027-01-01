@@ -107,7 +107,7 @@ class SitePlanBoardMigrationTest extends SapphireTest
         $this->assertSame('1000,1000', OrgEventItemPlacement::get()->byID($placement->ID)->Coordinates);
 
         $codes = OrgRole::get()->byID($role->ID)->getPermissionCodes();
-        $this->assertContains(OrgPermissions::TEXT_BOARDS_EDIT, $codes);
+        $this->assertContains(OrgPermissions::NOTES_BOARDS_EDIT, $codes);
         $this->assertNotContains(SitePlanBoardMigration::LEGACY_EDIT, $codes);
 
         // Alte Ebenen und Marker-Zeilen sind weg, die Flächen-Zeile bleibt als Index

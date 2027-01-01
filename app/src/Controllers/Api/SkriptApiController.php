@@ -15,19 +15,19 @@ use SilverStripe\Control\HTTPResponse;
 use SilverStripe\Security\Member;
 
 /**
- * Skript-Funktionen des Text-Totems (`api/v1/skript`): Rollen eines Skripts
+ * Skript-Funktionen des Notizen-Totems (`api/v1/skript`): Rollen eines Skripts
  * (Text-Seite vom Typ `script`) und die Rollenverteilung pro Event und Tag.
  * Seiten selbst (Inhalt, Titel, Baum) laufen über {@see TextApiController}.
  *
- * Rechte: Rollen anlegen/ändern/löschen und zuteilen mit TEXT_SCRIPTS_EDIT oder
+ * Rechte: Rollen anlegen/ändern/löschen und zuteilen mit NOTES_SCRIPTS_EDIT oder
  * SCRIPT_MANAGE_ROLES; Skripte mit Events verknüpfen, wer das Event verwalten
- * oder Seiten bearbeiten darf. Alles nur bei aktivem Text-Totem und für
+ * oder Seiten bearbeiten darf. Alles nur bei aktivem Notizen-Totem und für
  * Skripte, die man sehen darf ({@see TextAccess}).
  */
 class SkriptApiController extends ApiController
 {
     private static $url_segment = 'api/v1/skript';
-    private static $totem = 'text';
+    private static $totem = 'notes';
 
     private static $allowed_actions = [
         'roleStore',
@@ -70,7 +70,7 @@ class SkriptApiController extends ApiController
         return [$page, null];
     }
 
-    /** GET /api/v1/skript/orgMembers/$ID — aktive Mitglieder einer Organisation mit Text-Totem */
+    /** GET /api/v1/skript/orgMembers/$ID — aktive Mitglieder einer Organisation mit Notizen-Totem */
     public function orgMembers(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -192,7 +192,7 @@ class SkriptApiController extends ApiController
 
     // ── Skripte & Rollenzuteilung eines Events ────────────────────────────────
 
-    /** Event per ID, nur für Mitglieder seiner Organisation mit aktivem Text-Totem */
+    /** Event per ID, nur für Mitglieder seiner Organisation mit aktivem Notizen-Totem */
     private function findEventFor(int $eventID, Member $member): ?OrgEvent
     {
         $event = $eventID ? OrgEvent::get()->byID($eventID) : null;

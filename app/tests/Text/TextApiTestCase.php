@@ -15,7 +15,7 @@ use SilverStripe\ORM\DB;
 use SilverStripe\Security\Member;
 
 /**
- * Basis für die Tests des Text-Totems: spricht die echte API (api/v1/text) als
+ * Basis für die Tests des Notizen-Totems: spricht die echte API (api/v1/notes) als
  * verschiedene Mitglieder an.
  *
  * Ausgangslage: ein Verein mit
@@ -50,10 +50,10 @@ abstract class TextApiTestCase extends SapphireTest
         $this->memberRole = OrgRole::get()->filter(['OrganizationID' => $this->org->ID, 'Title' => 'Mitglied'])->first();
         $this->editorRole = OrgRole::create(['Title' => 'Redaktion', 'OrganizationID' => $this->org->ID]);
         $this->editorRole->setPermissionCodes([
-            OrgPermissions::TEXT_DOCUMENTS_EDIT,
-            OrgPermissions::TEXT_SCRIPTS_EDIT,
-            OrgPermissions::TEXT_SHEETS_EDIT,
-            OrgPermissions::TEXT_TIMELINES_EDIT,
+            OrgPermissions::NOTES_DOCUMENTS_EDIT,
+            OrgPermissions::NOTES_SCRIPTS_EDIT,
+            OrgPermissions::NOTES_SHEETS_EDIT,
+            OrgPermissions::NOTES_TIMELINES_EDIT,
         ]);
         $this->editorRole->write();
 
@@ -69,7 +69,7 @@ abstract class TextApiTestCase extends SapphireTest
 
     /**
      * Alte Skript-Verknüpfungstabelle, wie sie in Datenbanken von vor dem
-     * Text-Totem liegt (für die Migrationstests). CREATE TABLE beendet in MySQL
+     * Notizen-Totem liegt (für die Migrationstests). CREATE TABLE beendet in MySQL
      * die Test-Transaktion, daher kurz außerhalb davon anlegen — es ist noch nichts geschrieben.
      */
     private static function ensureLegacyTables(): void
@@ -110,7 +110,7 @@ abstract class TextApiTestCase extends SapphireTest
     }
 
     /** API als $as aufrufen; Antwort samt HTTP-Status unter '_status' */
-    protected function api(Member $as, string $method, string $path, ?array $json = null, string $segment = 'text'): array
+    protected function api(Member $as, string $method, string $path, ?array $json = null, string $segment = 'notes'): array
     {
         TextAccess::reset();
         $response = Director::test(
@@ -126,7 +126,7 @@ abstract class TextApiTestCase extends SapphireTest
         return $data;
     }
 
-    protected function apiOk(Member $as, string $method, string $path, ?array $json = null, string $segment = 'text'): array
+    protected function apiOk(Member $as, string $method, string $path, ?array $json = null, string $segment = 'notes'): array
     {
         $data = $this->api($as, $method, $path, $json, $segment);
         $this->assertLessThan(300, $data['_status'], "$method $path fehlgeschlagen: " . ($data['error'] ?? json_encode($data)));

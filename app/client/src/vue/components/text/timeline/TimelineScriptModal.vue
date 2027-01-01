@@ -1,24 +1,23 @@
 <template>
   <AppModal ref="modal" class="timeline-script-modal" title="Skript zuordnen" @close="done">
     <div class="modalform">
-      <p class="timeline-script-modal_hint">
-        Die Rollen des Skripts sind die Charaktere dieses Zeitablaufs: neue Rollen kommen dazu, umbenannte
-        heißen mit. Eigene Charaktere bleiben, wie sie sind. Zur Auswahl stehen die Skripte aus demselben
-        Notizbuch.
+      <!-- Hinweise als .field: sonst belegen sie nur eine der sechs Spalten von .modalform -->
+      <p class="field timeline-script-modal_hint">
+        Die Rollen des Skripts werden zu den Charakteren dieses Zeitablaufs.
       </p>
 
-      <AppState v-if="!scripts.length" kind="empty">
+      <AppState v-if="!scripts.length" class="field" kind="empty">
         In diesem Notizbuch liegt kein Skript.
       </AppState>
       <div v-else class="field">
-        <label for="timeline-script">Skript</label>
+        <label for="timeline-script">Skript aus diesem Notizbuch</label>
         <select id="timeline-script" v-model="selected" @change="saver.schedule()">
           <option :value="0">Kein Skript</option>
           <option v-for="script in scripts" :key="script.ID" :value="script.ID">{{ script.Title }}</option>
         </select>
       </div>
 
-      <p v-if="selected && adopted" class="timeline-script-modal_hint">
+      <p v-if="selected && adopted" class="field timeline-script-modal_hint">
         Gleichnamige Charaktere übernehmen ihre Rolle, statt doppelt zu erscheinen.
       </p>
     </div>

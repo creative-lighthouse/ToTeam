@@ -4,7 +4,7 @@ namespace App\Text\Types;
 
 use App\Maps\Map;
 
-/** Board als Seite im Text-Totem (Inhalt in einer Map, siehe PlanType) */
+/** Board als Seite im Notizen-Totem (Inhalt in einer Map, siehe PlanType) */
 class BoardType extends PlanType
 {
     public function key(): string

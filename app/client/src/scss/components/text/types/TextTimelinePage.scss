@@ -20,7 +20,8 @@
 }
 
 .text-timeline-page {
-    --TimelineHeadWidth: 190px;
+    // Namensspalte: auf dem Handy schmal, ab 700px breit (siehe unten)
+    --TimelineHeadWidth: 150px;
     --TimelineRowHeight: 64px;
 
     display: flex;
@@ -105,7 +106,17 @@ a.timeline-bar_script:hover {
     // Rechts etwas Luft, damit die letzte Beschriftung und "Ende" hineinpassen
     width: calc(var(--TimelineHeadWidth) + var(--TimelineTrackWidth) + 150px);
     min-width: 100%;
+    // Mindestens so hoch wie der Scrollbereich: Namensspalte und Zeitlinien
+    // laufen dann bis zu dessen unterem Rand, auch mit wenigen Ebenen
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
     box-sizing: border-box;
+    // Nichts auf der Fläche lässt sich markieren: eine Markierung (Doppelklick,
+    // Strg+A) würde beim nächsten Ziehen eines Punkts vom Browser mitgezogen,
+    // und das Verschieben bräche ab
+    -webkit-user-select: none;
+    user-select: none;
 }
 
 // ── Zeitachse ───────────────────────────────────────────────────────────
@@ -193,11 +204,6 @@ a.timeline-bar_script:hover {
     height: var(--TimelineRowHeight);
     border-bottom: 1px solid var(--ColorLightGray);
 
-    &:last-child {
-        border-bottom: 0;
-    }
-
-    // Die Achse ist das erste Kind, die erste Ebene also nth-child(2)
     &:nth-child(even) .timeline-row_track {
         background-color: var(--ColorVeryLightGray);
     }
@@ -236,7 +242,6 @@ a.timeline-bar_script:hover {
     padding: 0.5rem 0.6rem;
     background-color: var(--ColorWhite);
     border-right: 1px solid var(--ColorLightGray);
-    border-left: 3px solid var(--TimelineColor, transparent);
 }
 
 .timeline-row_grip {
@@ -250,14 +255,6 @@ a.timeline-bar_script:hover {
         outline-offset: 2px;
         border-radius: var(--BorderRadiusSmall);
     }
-}
-
-.timeline-row_dot {
-    flex: none;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background-color: var(--TimelineColor, var(--ColorGray));
 }
 
 .timeline-row_title {
@@ -289,11 +286,40 @@ a.timeline-bar_script:hover {
     padding: 0;
     border: 0;
     background: none;
-    cursor: pointer;
+    cursor: text;
     font-family: inherit;
+    border-radius: var(--BorderRadiusSmall);
 
-    &:hover > span:first-child {
-        text-decoration: underline;
+    &:hover {
+        background-color: var(--ColorVeryLightGray);
+        box-shadow: 0 0 0 4px var(--ColorVeryLightGray);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 4px;
+    }
+}
+
+// Name direkt in der Zeile ändern
+.timeline-row_input {
+    -webkit-user-select: text;
+    user-select: text;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 0.25rem 0.4rem;
+    border: 1px solid var(--ColorPrimary);
+    border-radius: var(--BorderRadiusSmall);
+    background-color: var(--ColorWhite);
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--ColorBlack);
+
+    &:focus {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 1px;
     }
 }
 
@@ -302,8 +328,6 @@ a.timeline-bar_script:hover {
     flex: none;
     width: var(--TimelineTrackWidth);
     overflow: hidden;
-    background-image: linear-gradient(to right, var(--ColorLightGray) 1px, transparent 1px);
-    background-size: var(--TimelineGridStep, 60px) 100%;
 }
 
 .text-timeline-page--editable .timeline-row_track {
@@ -311,8 +335,8 @@ a.timeline-bar_script:hover {
 }
 
 // ── Punkte ──────────────────────────────────────────────────────────────
-// Gezogen wird nur am senkrechten Strich (.timeline-point_grip), angeklickt
-// zum Bearbeiten die Beschriftung daneben.
+// Gezogen und angeklickt (→ bearbeiten) wird nur der senkrechte Strich
+// (.timeline-point_grip); die Beschriftung daneben lässt Klicks zur Zeile durch.
 
 // Lage und Höhe kommen aus der Komponente: waagerecht die Zeit, senkrecht die
 // Spur innerhalb der Zeile (Punkte dicht beieinander stapeln sich, statt sich
@@ -390,7 +414,20 @@ a.timeline-bar_script:hover {
     }
 }
 
-.text-timeline-page--editable .timeline-point_label {
+// Im Bearbeiten-Modus gehen Klicks durch die Beschriftung hindurch zur Zeile
+// (neuer Punkt an dieser Stelle); bearbeitet wird über den Strich.
+// Das gilt für den ganzen Kasten des Punkts, nicht nur den Text: er liegt über
+// den Verläufen und würde sonst deren Kreise und Linien darunter verdecken.
+// Nur der Strich nimmt Zeiger an.
+.text-timeline-page--editable .timeline-point {
+    pointer-events: none;
+}
+
+.text-timeline-page--editable .timeline-point_grip {
+    pointer-events: auto;
+}
+
+.text-timeline-page--editable .timeline-point_grip.is-grabbable {
     cursor: pointer;
 }
 
@@ -442,8 +479,76 @@ a.timeline-bar_script:hover {
 
 // ── Charakterlinien, Werkzeuge, Hinweis ─────────────────────────────────
 
+// Nimmt den Rest der Fläche unter der Zeitachse ein
 .timeline-rows {
     position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+// Unter der letzten Ebene: die Namensspalte läuft bis zum unteren Rand weiter,
+// im Bearbeiten-Modus steht darin "+ Ebene"
+.timeline-rows_foot {
+    flex: 1;
+    display: flex;
+}
+
+.timeline-rows_foot-head {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    flex: none;
+    box-sizing: border-box;
+    width: var(--TimelineHeadWidth);
+    padding: 0.4rem 0.6rem;
+    background-color: var(--ColorWhite);
+    border-right: 1px solid var(--ColorLightGray);
+}
+
+.timeline-rows_add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    width: 100%;
+    // Mit dem Innenabstand zusammen FOOT_HEIGHT in TextTimelinePage.vue
+    height: 31px;
+    border: 1px dashed var(--ColorLightGray);
+    border-radius: var(--BorderRadiusMedium);
+    background: none;
+    font-family: inherit;
+    font-size: 0.82rem;
+    color: var(--ColorGray);
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+        color: var(--ColorPrimary);
+        border-color: var(--ColorPrimary);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 2px;
+    }
+}
+
+// Die senkrechten Zeitlinien als eine Fläche über alle Zeilen bis zum unteren
+// Rand des Scrollbereichs (nicht je Zeile): liegt über den Zeilen-Hintergründen,
+// aber unter Punkten und Charakterlinien, und lässt Klicks durch.
+.timeline-rows_grid {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--TimelineHeadWidth);
+    z-index: 0;
+    width: var(--TimelineTrackWidth);
+    background-image: linear-gradient(to right, var(--ColorLightGray) 1px, transparent 1px);
+    background-size: var(--TimelineGridStep, 60px) 100%;
+    // Abschluss am Ende des Ablaufs
+    border-right: 1px solid var(--ColorLightGray);
+    pointer-events: none;
 }
 
 .timeline-rows_tracks {
@@ -554,80 +659,6 @@ a.timeline-bar_script:hover {
     }
 }
 
-.timeline-cast {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-}
-
-.timeline-cast_label,
-.timeline-cast_empty {
-    margin: 0;
-    font-size: 0.82rem;
-    color: var(--ColorGray);
-}
-
-.timeline-cast_chip {
-    display: inline-flex;
-    align-items: center;
-    border: 1px solid var(--TimelineColor, var(--ColorLightGray));
-    border-radius: var(--BorderRadiusMedium);
-    background: var(--ColorWhite);
-    overflow: hidden;
-
-    &.is-active {
-        background: var(--TimelineSurface, var(--ColorVeryLightGray));
-        box-shadow: 0 0 0 1px var(--TimelineColor);
-    }
-}
-
-.timeline-cast_pick,
-.timeline-cast_edit {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.25rem 0.5rem;
-    border: 0;
-    background: none;
-    font-family: inherit;
-    font-size: 0.82rem;
-    color: var(--ColorBlack);
-    cursor: pointer;
-}
-
-.timeline-cast_edit {
-    padding-left: 0.1rem;
-    color: var(--ColorGray);
-}
-
-.timeline-cast_script {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    margin-left: auto;
-    padding: 0.25rem 0.5rem;
-    border: 1px dashed var(--ColorLightGray);
-    border-radius: var(--BorderRadiusMedium);
-    background: none;
-    font-family: inherit;
-    font-size: 0.82rem;
-    color: var(--ColorGray);
-    cursor: pointer;
-
-    &:hover {
-        color: var(--ColorPrimary);
-        border-color: var(--ColorPrimary);
-    }
-}
-
-.timeline-cast_dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background-color: var(--TimelineColor, var(--ColorGray));
-}
-
 // Hinweis am Zeiger: die Beschriftung auf der Spur ist oft abgeschnitten
 .timeline-tooltip {
     position: fixed;
@@ -658,7 +689,7 @@ a.timeline-bar_script:hover {
 @include media(medium) {
     .text-timeline-page {
         // Die Zeilenhöhe rechnet die Komponente aus dem Platz aus
-        --TimelineHeadWidth: 130px;
+        --TimelineHeadWidth: 250px;
     }
 
     .timeline-bar_actions .app-button {

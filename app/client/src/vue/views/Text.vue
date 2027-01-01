@@ -33,7 +33,7 @@
 
       <!-- Bleibt stehen: Startseite und Favoriten -->
       <div class="text-sidebar_fixed">
-        <router-link to="/text" class="text-sidebar_home" :class="{ 'is-active': !route.params.hash }" @click="sidebarOpen = false">
+        <router-link to="/notes" class="text-sidebar_home" :class="{ 'is-active': !route.params.hash }" @click="sidebarOpen = false">
           <HouseIcon :size="15" /> Startseite
         </router-link>
 
@@ -97,7 +97,7 @@
           <!-- Geschlossene Notizbücher: Liste im Hauptbereich -->
           <router-link
             v-if="store.organization"
-            :to="{ path: '/text', query: { view: 'archive' } }"
+            :to="{ path: '/notes', query: { view: 'archive' } }"
             class="text-sidebar_link"
             :class="{ 'is-active': showArchive }"
             @click="sidebarOpen = false"
@@ -173,7 +173,7 @@
         </template>
       </TextPageView>
       <div v-else-if="!store.loading && !store.organizations.length" class="text-main_info">
-        <p>Keine deiner Organisationen nutzt das Text-Totem.</p>
+        <p>Keine deiner Organisationen nutzt das Notizen-Totem.</p>
       </div>
       <TextArchive v-else-if="showArchive" />
       <TextHome v-else @create="anchor => createPage(anchor, 0)" />
@@ -214,7 +214,7 @@ const route = useRoute()
 const router = useRouter()
 const store = useTextStore()
 const pageHeaderStore = usePageHeaderStore()
-pageHeaderStore.setHeader('Texte')
+pageHeaderStore.setHeader('Notizen')
 
 const typeMenu = ref(null)
 const treeMenu = ref(null)
@@ -291,7 +291,7 @@ async function loadPage(hash) {
   pageError.value = null
   if (!hash) {
     store.currentPage = null
-    pageHeaderStore.setTitle('Texte')
+    pageHeaderStore.setTitle('Notizen')
     return
   }
   pageLoading.value = !store.currentPage || store.currentPage.Hash !== hash
@@ -314,7 +314,7 @@ async function switchOrganization(orgId) {
   localStorage.setItem(ORG_KEY, String(orgId))
   await store.fetchIndex(orgId)
   if (store.currentPage && store.currentPage.Organization?.ID !== orgId) {
-    router.push('/text')
+    router.push('/notes')
   }
 }
 
@@ -343,7 +343,7 @@ async function createOfType(type, parentId) {
   }
   newPageId.value = response.data.page.ID
   sidebarOpen.value = false
-  router.push(`/text/${response.data.page.Hash}`)
+  router.push(`/notes/${response.data.page.Hash}`)
 }
 
 function createNotebook() {

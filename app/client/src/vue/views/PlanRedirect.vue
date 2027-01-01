@@ -14,7 +14,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useTextStore } from '@stores/text'
 
 /**
- * Lagepläne, Boards und Sitzpläne leben im Text-Totem. Alte Links und
+ * Lagepläne, Boards und Sitzpläne leben im Notizen-Totem. Alte Links und
  * Benachrichtigungen (/map/:id, /board/:id, /seating/:id) landen hier und werden
  * auf die Seite des Plans umgeleitet; Query-Parameter (edit=1, droppedImages)
  * gehen mit.
@@ -31,7 +31,7 @@ onMounted(async () => {
       error.value = response?.error || 'Plan nicht gefunden.'
       return
     }
-    router.replace({ path: `/text/${response.Hash}`, query: route.query })
+    router.replace({ path: `/notes/${response.Hash}`, query: route.query })
   } catch (e) {
     error.value = e.message
   }

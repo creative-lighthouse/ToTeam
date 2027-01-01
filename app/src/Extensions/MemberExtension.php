@@ -52,11 +52,11 @@ class MemberExtension extends Extension
      */
     public const APP_BAR_ITEMS = [
         'announcements', 'calendar', 'events', 'food', 'links', 'tasks',
-        'text', 'marketing', 'inventory', 'feedback', 'photos', 'money',
+        'notes', 'marketing', 'inventory', 'feedback', 'photos', 'money',
     ];
 
     /** Belegung, solange jemand nichts eingestellt hat */
-    public const APP_BAR_DEFAULT = ['announcements', 'text', 'calendar'];
+    public const APP_BAR_DEFAULT = ['announcements', 'notes', 'calendar'];
 
     /** Höchstens so viele frei gewählte Punkte (zusätzlich zu Dashboard und Mehr) */
     public const APP_BAR_MAX = 5;
@@ -424,8 +424,8 @@ class MemberExtension extends Extension
             // "money" gibt es nur je Rolle, auf Organisationsebene ist es immer an
             foreach ($organization->getEnabledTotems() + ['money' => true] as $totemKey => $isEnabled) {
                 $isEnabled = $isEnabled && !in_array($totemKey, $hidden, true);
-                // Text-Totem: nur mit mindestens einem Recht für einen Seitentyp
-                if ($totemKey === 'text' && $isEnabled) {
+                // Notizen-Totem: nur mit mindestens einem Recht für einen Seitentyp
+                if ($totemKey === 'notes' && $isEnabled) {
                     $isEnabled = TextAccess::groupsOf($this->owner, $organization)[0] !== [];
                 }
                 $enabled[$totemKey] = ($enabled[$totemKey] ?? false) || $isEnabled;

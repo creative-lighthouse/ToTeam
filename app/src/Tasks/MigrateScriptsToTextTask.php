@@ -14,8 +14,8 @@ use Symfony\Component\Console\Input\InputInterface;
  */
 class MigrateScriptsToTextTask extends BuildTask
 {
-    protected string $title = 'Skripte ins Text-Totem überführen';
-    protected static string $description = 'Wandelt Script/ScriptParagraph in Text-Seiten vom Typ Skript um (Rollen, Events, Besetzungen bleiben erhalten).';
+    protected string $title = 'Skripte ins Notizen-Totem überführen';
+    protected static string $description = 'Wandelt Script/ScriptParagraph in Seiten vom Typ Skript um (Rollen, Events, Besetzungen bleiben erhalten).';
 
     protected function execute(InputInterface $input, PolyOutput $output): int
     {

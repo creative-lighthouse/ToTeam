@@ -12,14 +12,15 @@ namespace App\Text;
  *     "startNote": "Nach erfolgter Freigabe", // Hinweise unter START und ENDE
  *     "endNote": "Warte auf Freigabe",
  *     "layers": [                             // Ebenen von oben nach unten (z.B. Räume)
- *       {"id": "l1", "title": "Eingang", "color": "blue", "roomId": 12}
+ *       {"id": "l1", "title": "Eingang", "roomId": 12}
  *     ],
  *     "points": [                             // Punkte in der Zeit (Effekte)
  *       {"id": "p1", "layerId": "l1", "time": 150, "title": "Wand umstellen",
- *        "note": "", "color": "layer"}
+ *        "note": "", "color": "default"}
  *     ],
  *     "characters": [                         // Verläufe über die Ebenen hinweg
- *       {"id": "c1", "title": "Benito", "color": "blue", "roleId": 7,
+ *       {"id": "c1", "title": "Benito", "color": "blue", "lineWidth": "normal",
+ *        "lineStyle": "solid", "roleId": 7,
  *        "waypoints": [{"time": 0, "layerId": "l1"}, {"time": 35, "layerId": "l2"}]}
  *     ]
  *   }
@@ -35,7 +36,8 @@ namespace App\Text;
  * Zeiten sind immer relativ zum Beginn (Sekunde 0) — `startTime` wird nur
  * dazugerechnet, wenn der Ablauf mit Uhrzeiten angezeigt wird. Farben stehen als
  * Schlüssel der Board-Farben drin (nie als Hex), damit der Dunkelmodus eigene
- * Töne hat; Punkte dürfen die Farbe ihrer Ebene erben ({@see self::LAYER_COLOR}).
+ * Töne hat. Ebenen haben keine Farbe (früher schon; ein altes `color` fällt beim
+ * Speichern weg, das frühere "wie die Ebene" eines Punkts wird zu `default`).
  *
  * Ist der Seite ein Skript zugeordnet (`TextPage.TimelineScript`), sind die
  * Charaktere dessen Rollen: `roleId` zeigt auf die {@see \App\Skript\ScriptRole},
@@ -60,8 +62,9 @@ class TextTimeline
     /** Farbschlüssel wie beim Board ($board-colors in base/variables.scss) */
     public const COLORS = ['default', 'gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];
 
-    /** Punktfarbe "wie die Ebene" */
-    public const LAYER_COLOR = 'layer';
+    /** Strichstärke und Strichart eines Verlaufs (wie LINE_WIDTHS/LINE_STYLES in utils/timelineModel.js) */
+    public const LINE_WIDTHS = ['thin', 'normal', 'thick'];
+    public const LINE_STYLES = ['solid', 'dashed', 'dotted'];
 
     /** Farben neuer Einträge der Reihe nach (wie LAYER_PALETTE in utils/timelineModel.js) */
     private const PALETTE = ['blue', 'red', 'green', 'purple', 'orange', 'teal', 'pink', 'yellow', 'gray'];
@@ -74,7 +77,7 @@ class TextTimeline
             'startTime' => null,
             'startNote' => '',
             'endNote'   => '',
-            'layers'     => [['id' => 'l1', 'title' => 'Ebene 1', 'color' => 'blue', 'roomId' => 0]],
+            'layers'     => [['id' => 'l1', 'title' => 'Ebene 1', 'roomId' => 0]],
             'points'     => [],
             'characters' => [],
         ];
@@ -112,7 +115,6 @@ class TextTimeline
             $layers[] = [
                 'id'     => $id,
                 'title'  => self::cleanText($raw['title'] ?? '', self::MAX_TITLE),
-                'color'  => in_array($raw['color'] ?? null, self::COLORS, true) ? $raw['color'] : 'default',
                 'roomId' => max(0, (int) ($raw['roomId'] ?? 0)),
             ];
         }
@@ -131,14 +133,13 @@ class TextTimeline
             if (!in_array($layerId, $layerIds, true)) {
                 continue;
             }
-            $color = $raw['color'] ?? self::LAYER_COLOR;
             $points[] = [
                 'id'      => self::cleanId($raw['id'] ?? null, 'p' . ($index + 1), $pointIds),
                 'layerId' => $layerId,
                 'time'    => max(0, min($duration, (int) round((float) ($raw['time'] ?? 0)))),
                 'title'   => self::cleanText($raw['title'] ?? '', self::MAX_TITLE),
                 'note'    => self::cleanText($raw['note'] ?? '', self::MAX_NOTE),
-                'color'   => in_array($color, self::COLORS, true) ? $color : self::LAYER_COLOR,
+                'color'   => in_array($raw['color'] ?? null, self::COLORS, true) ? $raw['color'] : 'default',
             ];
         }
         usort($points, fn ($a, $b) => $a['time'] <=> $b['time']);
@@ -153,6 +154,8 @@ class TextTimeline
                 'id'        => self::cleanId($raw['id'] ?? null, 'c' . ($index + 1), $characterIds),
                 'title'     => self::cleanText($raw['title'] ?? '', self::MAX_TITLE),
                 'color'     => in_array($raw['color'] ?? null, self::COLORS, true) ? $raw['color'] : 'default',
+                'lineWidth' => in_array($raw['lineWidth'] ?? null, self::LINE_WIDTHS, true) ? $raw['lineWidth'] : 'normal',
+                'lineStyle' => in_array($raw['lineStyle'] ?? null, self::LINE_STYLES, true) ? $raw['lineStyle'] : 'solid',
                 // Rolle des verknüpften Skripts (0 = eigener Charakter), siehe withRoles()
                 'roleId'    => max(0, (int) ($raw['roleId'] ?? 0)),
                 'waypoints' => self::cleanWaypoints($raw['waypoints'] ?? [], $layerIds, $duration),
@@ -261,6 +264,8 @@ class TextTimeline
                 'id'        => $id,
                 'title'     => $title,
                 'color'     => self::nextColor($characters),
+                'lineWidth' => 'normal',
+                'lineStyle' => 'solid',
                 'roleId'    => $roleId,
                 'waypoints' => [],
             ];

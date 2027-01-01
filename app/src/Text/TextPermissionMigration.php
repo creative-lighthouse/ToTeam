@@ -8,10 +8,10 @@ use App\Teams\OrgRole;
 use SilverStripe\ORM\DB;
 
 /**
- * Überführt die Rechte des Text-Totems in die Rechte je Seitentyp
- * ({@see OrgPermissions::TEXT_GROUPS}); läuft bei jedem dev/build und ist idempotent.
+ * Überführt die Rechte des Notizen-Totems in die Rechte je Seitentyp
+ * ({@see OrgPermissions::NOTES_GROUPS}); läuft bei jedem dev/build und ist idempotent.
  *
- *  - TEXT_EDIT (alle Seiten bearbeiten) → Dokumente, Skripte, Tabellen bearbeiten
+ *  - NOTES_EDIT (alle Seiten bearbeiten) → Dokumente, Skripte, Tabellen bearbeiten
  *  - MAPS_MANAGE_MAPS/LAYERS (Lageplan-Totem) → Lagepläne, Boards, Sitzpläne bearbeiten
  *  - einmal je Organisation: jede Rolle darf alle Typen ansehen — bisher sahen alle
  *    Mitglieder alle Text-Seiten und alle Pläne (Merker Organization.TextPermissionsMigrated)
@@ -22,15 +22,15 @@ use SilverStripe\ORM\DB;
  */
 class TextPermissionMigration
 {
-    public const LEGACY_TEXT_EDIT_CODES = [
-        OrgPermissions::TEXT_DOCUMENTS_EDIT,
-        OrgPermissions::TEXT_SCRIPTS_EDIT,
-        OrgPermissions::TEXT_SHEETS_EDIT,
+    public const LEGACY_NOTES_EDIT_CODES = [
+        OrgPermissions::NOTES_DOCUMENTS_EDIT,
+        OrgPermissions::NOTES_SCRIPTS_EDIT,
+        OrgPermissions::NOTES_SHEETS_EDIT,
     ];
 
     public const LEGACY_MAPS_CODES = [
-        OrgPermissions::TEXT_BOARDS_EDIT,
-        OrgPermissions::TEXT_SEATING_EDIT,
+        OrgPermissions::NOTES_BOARDS_EDIT,
+        OrgPermissions::NOTES_SEATING_EDIT,
     ];
 
     /** @return array{roles: int, organizations: int} */
@@ -78,8 +78,8 @@ class TextPermissionMigration
         if (!$pending) {
             return 0;
         }
-        [$view, $edit] = OrgPermissions::TEXT_GROUPS[$group];
-        [$fromView, $fromEdit] = OrgPermissions::TEXT_GROUPS[$from];
+        [$view, $edit] = OrgPermissions::NOTES_GROUPS[$group];
+        [$fromView, $fromEdit] = OrgPermissions::NOTES_GROUPS[$from];
 
         $changed = 0;
         foreach (OrgRole::get()->filter('OrganizationID', $pending) as $role) {
@@ -113,15 +113,15 @@ class TextPermissionMigration
     public static function migrateCodes(array $codes, bool $grantView): ?array
     {
         $next = $codes;
-        if (in_array(OrgPermissions::TEXT_EDIT, $next, true)) {
-            $next = [...array_diff($next, [OrgPermissions::TEXT_EDIT]), ...self::LEGACY_TEXT_EDIT_CODES];
+        if (in_array(OrgPermissions::NOTES_EDIT, $next, true)) {
+            $next = [...array_diff($next, [OrgPermissions::NOTES_EDIT]), ...self::LEGACY_NOTES_EDIT_CODES];
         }
         $maps = [OrgPermissions::MAPS_MANAGE_MAPS, OrgPermissions::MAPS_MANAGE_LAYERS];
         if (array_intersect($maps, $next)) {
             $next = [...array_diff($next, $maps), ...self::LEGACY_MAPS_CODES];
         }
         if ($grantView) {
-            $next = [...$next, ...OrgPermissions::textViewCodes()];
+            $next = [...$next, ...OrgPermissions::notesViewCodes()];
         }
         $next = array_values(array_unique($next));
         sort($next);

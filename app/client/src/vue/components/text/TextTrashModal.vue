@@ -75,7 +75,7 @@ async function restore(page) {
       return
     }
     close()
-    router.push(`/text/${page.Hash}`)
+    router.push(`/notes/${page.Hash}`)
   } finally {
     busy.value = null
   }

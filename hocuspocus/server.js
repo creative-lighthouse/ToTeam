@@ -1,4 +1,4 @@
-// Hocuspocus-Dienst für die Echtzeit-Bearbeitung im Text-Totem von ToTeam.
+// Hocuspocus-Dienst für die Echtzeit-Bearbeitung im Notizen-Totem von ToTeam.
 //
 // - Browser verbinden sich per WebSocket mit dem Dokument "page-<ID>" und schicken
 //   ihr ToTeam-Access-Token (JWT). Ob sie lesen/bearbeiten dürfen, entscheidet

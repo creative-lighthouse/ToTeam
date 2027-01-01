@@ -4,7 +4,7 @@ namespace App\Text\Types;
 
 use App\Maps\Map;
 
-/** Sitzplan als Seite im Text-Totem (Inhalt in einer Map, siehe PlanType) */
+/** Sitzplan als Seite im Notizen-Totem (Inhalt in einer Map, siehe PlanType) */
 class SeatingType extends PlanType
 {
     public function key(): string

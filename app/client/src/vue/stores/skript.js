@@ -5,7 +5,7 @@ import { toast } from '@utils/toast'
 import { useTextStore } from '@stores/text'
 
 /**
- * Skript-Funktionen des Text-Totems: Rollen eines Skripts (Text-Seite vom Typ
+ * Skript-Funktionen des Notizen-Totems: Rollen eines Skripts (Text-Seite vom Typ
  * `script`, Rollen unter `page.TypeData.Roles`), Fokus-/Lernmodus und die
  * Rollenverteilung auf der Event-Seite. Inhalt und Titel laufen über den
  * Text-Store (`@stores/text`).

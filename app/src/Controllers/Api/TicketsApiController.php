@@ -294,7 +294,7 @@ class TicketsApiController extends ApiController
             $plans[] = [
                 'ID' => (int) $plan->ID,
                 'Title' => $plan->Title,
-                // Seite im Text-Totem, in der der Plan bearbeitet wird
+                // Seite im Notizen-Totem, in der der Plan bearbeitet wird
                 'PageHash' => $plan->textPage()?->Hash,
                 'SeatCount' => SeatingPlanContent::seatCount($plan),
                 'Preview' => SeatingPlanContent::preview($plan),
@@ -306,7 +306,7 @@ class TicketsApiController extends ApiController
         }
 
         $canManagePlans = $event->canBeManagedBy($member)
-            || $member->hasOrgPermission($event->Organization(), OrgPermissions::TEXT_SEATING_EDIT);
+            || $member->hasOrgPermission($event->Organization(), OrgPermissions::NOTES_SEATING_EDIT);
 
         return $this->jsonResponse([
             'plans' => $plans,

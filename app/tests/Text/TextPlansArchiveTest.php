@@ -30,8 +30,8 @@ class TextPlansArchiveTest extends TextApiTestCase
         $doc = $this->createPage('Konzept');
         $sheet = $this->createPage('Einkaufsliste', 0, 'sheet');
 
-        $planner = $this->memberWith('Plana', [OrgPermissions::TEXT_BOARDS_EDIT]);
-        $sheetReader = $this->memberWith('Tabea', [OrgPermissions::TEXT_SHEETS_VIEW]);
+        $planner = $this->memberWith('Plana', [OrgPermissions::NOTES_BOARDS_EDIT]);
+        $sheetReader = $this->memberWith('Tabea', [OrgPermissions::NOTES_SHEETS_VIEW]);
         $nobody = $this->memberWith('Nora', [OrgPermissions::CALENDAR_MANAGE]);
 
         // Nur Tabellen sehen
@@ -43,8 +43,8 @@ class TextPlansArchiveTest extends TextApiTestCase
 
         // Ohne irgendein Text-Recht kein Totem
         $this->assertSame([], $this->apiOk($nobody, 'GET', '')['organizations']);
-        $this->assertFalse($nobody->getEnabledTotems()['text']);
-        $this->assertTrue($sheetReader->getEnabledTotems()['text']);
+        $this->assertFalse($nobody->getEnabledTotems()['notes']);
+        $this->assertTrue($sheetReader->getEnabledTotems()['notes']);
 
         // Anlegen nur für die eigenen Typen; Lagepläne gar nicht mehr (sind jetzt Boards)
         $this->assertSame(403, $this->api($this->editor, 'POST', 'store', [
@@ -84,7 +84,7 @@ class TextPlansArchiveTest extends TextApiTestCase
         // Lesen über die Karten-API: wer die Seite sieht
         $this->apiOk($this->reader, 'GET', 'view/' . $mapID, null, 'maps');
         $this->assertSame(403, $this->api($this->outsider, 'GET', 'view/' . $mapID, null, 'maps')['_status']);
-        $sheetsOnly = $this->memberWith('Tabea', [OrgPermissions::TEXT_SHEETS_VIEW]);
+        $sheetsOnly = $this->memberWith('Tabea', [OrgPermissions::NOTES_SHEETS_VIEW]);
         $this->assertSame(403, $this->api($sheetsOnly, 'GET', 'view/' . $mapID, null, 'maps')['_status']);
 
         // Leser dürfen nicht bearbeiten, eine Sperre hält auch Admins ab
@@ -139,7 +139,7 @@ class TextPlansArchiveTest extends TextApiTestCase
     {
         $container = $this->createPage('Pläne', 0, 'document', $this->admin);
         $this->createPage('Halle', $container['ID'], 'board', $this->admin);
-        $planViewer = $this->memberWith('Pia', [OrgPermissions::TEXT_BOARDS_VIEW]);
+        $planViewer = $this->memberWith('Pia', [OrgPermissions::NOTES_BOARDS_VIEW]);
 
         $tree = array_column($this->apiOk($planViewer, 'GET', '')['pages'], null, 'Title');
         $this->assertTrue($tree['Pläne']['Hidden']);
@@ -179,17 +179,17 @@ class TextPlansArchiveTest extends TextApiTestCase
 
     public function testPermissionMigration(): void
     {
-        $codes = TextPermissionMigration::migrateCodes([OrgPermissions::TEXT_EDIT], true);
-        $this->assertNotContains(OrgPermissions::TEXT_EDIT, $codes);
+        $codes = TextPermissionMigration::migrateCodes([OrgPermissions::NOTES_EDIT], true);
+        $this->assertNotContains(OrgPermissions::NOTES_EDIT, $codes);
         $this->assertSame([], array_diff(
-            [...TextPermissionMigration::LEGACY_TEXT_EDIT_CODES, ...OrgPermissions::textViewCodes()],
+            [...TextPermissionMigration::LEGACY_NOTES_EDIT_CODES, ...OrgPermissions::notesViewCodes()],
             $codes
         ));
         $codes = TextPermissionMigration::migrateCodes([OrgPermissions::MAPS_MANAGE_LAYERS, OrgPermissions::CALENDAR_MANAGE], false);
         $this->assertEqualsCanonicalizing([
             OrgPermissions::CALENDAR_MANAGE,
-            OrgPermissions::TEXT_BOARDS_EDIT,
-            OrgPermissions::TEXT_SEATING_EDIT,
+            OrgPermissions::NOTES_BOARDS_EDIT,
+            OrgPermissions::NOTES_SEATING_EDIT,
         ], $codes);
         $this->assertNull(TextPermissionMigration::migrateCodes([OrgPermissions::CALENDAR_MANAGE], false));
     }

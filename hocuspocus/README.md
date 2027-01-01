@@ -1,4 +1,4 @@
-# Hocuspocus — Echtzeit-Bearbeitung im Text-Totem
+# Hocuspocus — Echtzeit-Bearbeitung im Notizen-Totem
 
 Eigener Node-Dienst ([Hocuspocus](https://tiptap.dev/docs/hocuspocus), Yjs), über den
 mehrere Leute gleichzeitig an Dokumenten und Skripten schreiben. ToTeam bleibt die

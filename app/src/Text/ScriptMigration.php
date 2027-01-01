@@ -39,8 +39,8 @@ class ScriptMigration
             if (!in_array(OrgPermissions::LEGACY_SCRIPT_EDIT, $codes, true)) {
                 continue;
             }
-            // Früher SCRIPT_EDIT → zwischenzeitlich TEXT_EDIT → heute die Bearbeiten-Rechte der Text-Seitentypen
-            $codes = [...array_diff($codes, [OrgPermissions::LEGACY_SCRIPT_EDIT]), ...TextPermissionMigration::LEGACY_TEXT_EDIT_CODES];
+            // Früher SCRIPT_EDIT → zwischenzeitlich NOTES_EDIT → heute die Bearbeiten-Rechte der Text-Seitentypen
+            $codes = [...array_diff($codes, [OrgPermissions::LEGACY_SCRIPT_EDIT]), ...TextPermissionMigration::LEGACY_NOTES_EDIT_CODES];
             $role->setPermissionCodes($codes);
             $role->write();
             $stats['permissions']++;
@@ -116,7 +116,7 @@ class ScriptMigration
         $page->write();
         $page->snapshot(null, true);
 
-        // Alte Verknüpfungstabelle (nur in Datenbanken von vor dem Text-Totem)
+        // Alte Verknüpfungstabelle (nur in Datenbanken von vor dem Notizen-Totem)
         $eventIDs = isset(DB::get_schema()->tableList()['orgevent_scripts'])
             ? DB::prepared_query('SELECT "OrgEventID" FROM "OrgEvent_Scripts" WHERE "ScriptID" = ?', [$script->ID])->column()
             : [];

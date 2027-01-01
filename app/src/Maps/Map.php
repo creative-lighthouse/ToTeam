@@ -156,7 +156,7 @@ class Map extends DataObject implements PermissionProvider
     public function getLink()
     {
         $page = $this->textPage();
-        return $page ? '/app/text/' . $page->Hash : null;
+        return $page ? '/app/notes/' . $page->Hash : null;
     }
 
     /**
@@ -170,7 +170,7 @@ class Map extends DataObject implements PermissionProvider
         $changedFields = $this->getChangedFields(false, 1);
         $isNew = isset($changedFields['ID']) && empty($changedFields['ID']['before']);
 
-        // Jeder Plan ist eine Seite im Text-Totem (TextPlanPages)
+        // Jeder Plan ist eine Seite im Notizen-Totem (TextPlanPages)
         if (!TextPlanPages::$suspended) {
             if ($isNew) {
                 TextPlanPages::ensure($this, Security::getCurrentUser());
@@ -180,7 +180,7 @@ class Map extends DataObject implements PermissionProvider
         }
     }
 
-    /** Die Seite im Text-Totem, über die der Plan erreichbar ist */
+    /** Die Seite im Notizen-Totem, über die der Plan erreichbar ist */
     public function textPage(): ?TextPage
     {
         return TextPlanPages::pageFor($this);
@@ -189,7 +189,7 @@ class Map extends DataObject implements PermissionProvider
     protected function onBeforeDelete()
     {
         parent::onBeforeDelete();
-        // Direkt gelöscht (nicht über den Papierkorb des Text-Totems): Seite mitnehmen
+        // Direkt gelöscht (nicht über den Papierkorb des Notizen-Totems): Seite mitnehmen
         if (!TextPlanPages::$suspended && ($page = $this->textPage())) {
             TextPlanPages::$suspended = true;
             try {

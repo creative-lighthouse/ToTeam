@@ -54,9 +54,27 @@ class ScriptType extends TextPageType
                 'URLSegment' => $event->URLSegment,
             ];
         }
+        // Zeitabläufe, denen dieses Skript zugeordnet ist (TextPage.TimelineScript) —
+        // die Skript-Seite verlinkt sie oben, wie der Zeitablauf sein Skript
+        $timelines = [];
+        if ($page->ID) {
+            $linked = TextPage::get()
+                ->filter(['TimelineScriptID' => $page->ID, 'Type' => 'timeline', 'DeletedAt' => null])
+                ->sort('Title');
+            foreach ($linked as $timeline) {
+                if ($access->canView($timeline)) {
+                    $timelines[] = [
+                        'ID'    => (int) $timeline->ID,
+                        'Hash'  => $timeline->Hash,
+                        'Title' => (string) $timeline->Title,
+                    ];
+                }
+            }
+        }
         return [
             'Roles'          => $roles,
             'Events'         => $events,
+            'Timelines'      => $timelines,
             'CanManageRoles' => $access->canManageRoles && $access->canView($page),
         ];
     }

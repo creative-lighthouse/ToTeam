@@ -20,10 +20,14 @@
 .timeline-colors {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    justify-content: center;
+    gap: 10px;
+    // Platz für den Ring um die gewählte Farbe
+    padding: 4px;
 }
 
 .timeline-colors_swatch {
+    position: relative;
     width: 28px;
     height: 28px;
     padding: 0;
@@ -33,20 +37,34 @@
     box-shadow: inset 0 0 0 3px var(--TimelineColor, var(--ColorDarkGray));
     cursor: pointer;
 
+    // Der Ring ist ein Schatten, kein outline: die globale Regel
+    // ":focus:not(:focus-visible) { outline: none }" nähme ihn der eben
+    // angeklickten Farbe sonst wieder weg, solange sie den Fokus hat.
     &.is-selected {
-        outline: 2px solid var(--ColorBlack);
-        outline-offset: 2px;
+        box-shadow:
+            inset 0 0 0 3px var(--TimelineColor, var(--ColorDarkGray)),
+            0 0 0 2px var(--ColorWhite),
+            0 0 0 4px var(--ColorBlack);
+
+        // Dazu ein Haken: "Weiß" hat selbst einen hellen Rand und sähe sonst
+        // im Dunkelmodus immer wie ausgewählt aus
+        &::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 46%;
+            width: 5px;
+            height: 9px;
+            border: solid var(--TimelineColor, var(--ColorDarkGray));
+            border-width: 0 2px 2px 0;
+            transform: translate(-50%, -50%) rotate(45deg);
+        }
     }
 
     &:focus-visible {
         outline: 2px solid var(--ColorPrimary);
         outline-offset: 2px;
     }
-}
-
-// "Wie die Ebene": halb gefüllt, damit man den Unterschied sieht
-.timeline-colors_swatch--inherit {
-    background: linear-gradient(135deg, var(--TimelineSurface) 50%, transparent 50%);
 }
 
 .timeline-point-modal_hint,
@@ -56,4 +74,50 @@
     margin: 0;
     font-size: 0.8rem;
     color: var(--ColorGray);
+}
+
+// Löschen links in der Aktionsleiste (Punkt- und Charakter-Dialog), wie in den anderen Modals
+.timeline-modal_delete {
+    margin-right: auto;
+    align-self: center;
+}
+
+// ── Strichstärke und Strichart eines Verlaufs (TimelineCharacterModal) ──
+.timeline-line-options {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+}
+
+.timeline-line-options_btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 6px;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: var(--BorderRadiusSmall);
+    background: var(--ColorWhite);
+    cursor: pointer;
+
+    line {
+        stroke: var(--TimelineColor, var(--ColorDarkGray));
+        stroke-linecap: round;
+    }
+
+    // Rahmen statt outline (siehe .timeline-colors_swatch)
+    &.is-selected {
+        border-color: var(--ColorPrimary);
+        box-shadow: 0 0 0 1px var(--ColorPrimary);
+        background: var(--ColorVeryLightGray);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 2px;
+    }
+}
+
+// Punkt oder Verlauf: Umschalter oben im Dialog "Eintrag hinzufügen"
+.modalform .timeline-point-modal_kind {
+    align-items: center;
 }

@@ -41,7 +41,7 @@ class OrgPermissions
 
     public const LINKS_MANAGE = 'LINKS_MANAGE';
 
-    /** Veraltet (Lagepläne leben im Text-Totem): nur noch für die Migration */
+    /** Veraltet (Lagepläne leben im Notizen-Totem): nur noch für die Migration */
     public const MAPS_MANAGE_MAPS = 'MAPS_MANAGE_MAPS';
     public const MAPS_MANAGE_LAYERS = 'MAPS_MANAGE_LAYERS';
 
@@ -53,63 +53,63 @@ class OrgPermissions
      * Veraltet: früher "alle Seiten anlegen und bearbeiten". Wird von
      * {@see \App\Text\TextPermissionMigration} in die Rechte je Seitentyp überführt.
      */
-    public const TEXT_EDIT = 'TEXT_EDIT';
+    public const NOTES_EDIT = 'NOTES_EDIT';
 
-    // Text-Totem: Rechte je Seitentyp ({@see self::TEXT_GROUPS}). Bearbeiten schließt
+    // Notizen-Totem: Rechte je Seitentyp ({@see self::NOTES_GROUPS}). Bearbeiten schließt
     // Ansehen ein; wer keines davon hat, sieht das Totem nicht.
-    public const TEXT_DOCUMENTS_VIEW = 'TEXT_DOCUMENTS_VIEW';
-    public const TEXT_DOCUMENTS_EDIT = 'TEXT_DOCUMENTS_EDIT';
-    public const TEXT_SCRIPTS_VIEW = 'TEXT_SCRIPTS_VIEW';
-    public const TEXT_SCRIPTS_EDIT = 'TEXT_SCRIPTS_EDIT';
-    public const TEXT_SHEETS_VIEW = 'TEXT_SHEETS_VIEW';
-    public const TEXT_SHEETS_EDIT = 'TEXT_SHEETS_EDIT';
-    public const TEXT_TIMELINES_VIEW = 'TEXT_TIMELINES_VIEW';
-    public const TEXT_TIMELINES_EDIT = 'TEXT_TIMELINES_EDIT';
-    public const TEXT_BOARDS_VIEW = 'TEXT_BOARDS_VIEW';
-    public const TEXT_BOARDS_EDIT = 'TEXT_BOARDS_EDIT';
-    public const TEXT_SEATING_VIEW = 'TEXT_SEATING_VIEW';
-    public const TEXT_SEATING_EDIT = 'TEXT_SEATING_EDIT';
+    public const NOTES_DOCUMENTS_VIEW = 'NOTES_DOCUMENTS_VIEW';
+    public const NOTES_DOCUMENTS_EDIT = 'NOTES_DOCUMENTS_EDIT';
+    public const NOTES_SCRIPTS_VIEW = 'NOTES_SCRIPTS_VIEW';
+    public const NOTES_SCRIPTS_EDIT = 'NOTES_SCRIPTS_EDIT';
+    public const NOTES_SHEETS_VIEW = 'NOTES_SHEETS_VIEW';
+    public const NOTES_SHEETS_EDIT = 'NOTES_SHEETS_EDIT';
+    public const NOTES_TIMELINES_VIEW = 'NOTES_TIMELINES_VIEW';
+    public const NOTES_TIMELINES_EDIT = 'NOTES_TIMELINES_EDIT';
+    public const NOTES_BOARDS_VIEW = 'NOTES_BOARDS_VIEW';
+    public const NOTES_BOARDS_EDIT = 'NOTES_BOARDS_EDIT';
+    public const NOTES_SEATING_VIEW = 'NOTES_SEATING_VIEW';
+    public const NOTES_SEATING_EDIT = 'NOTES_SEATING_EDIT';
 
     /**
-     * Rechte-Gruppen des Text-Totems: Gruppe => [view, edit, Bezeichnung]. Welcher
+     * Rechte-Gruppen des Notizen-Totems: Gruppe => [view, edit, Bezeichnung]. Welcher
      * Seitentyp zu welcher Gruppe gehört, sagt TextPageType::permissionGroup().
      */
-    public const TEXT_GROUPS = [
-        'documents' => [self::TEXT_DOCUMENTS_VIEW, self::TEXT_DOCUMENTS_EDIT, 'Dokumente & Notizbücher'],
-        'scripts'   => [self::TEXT_SCRIPTS_VIEW, self::TEXT_SCRIPTS_EDIT, 'Skripte'],
-        'sheets'    => [self::TEXT_SHEETS_VIEW, self::TEXT_SHEETS_EDIT, 'Tabellen'],
-        'timelines' => [self::TEXT_TIMELINES_VIEW, self::TEXT_TIMELINES_EDIT, 'Zeitabläufe'],
-        'boards'    => [self::TEXT_BOARDS_VIEW, self::TEXT_BOARDS_EDIT, 'Boards & Lagepläne'],
-        'seating'   => [self::TEXT_SEATING_VIEW, self::TEXT_SEATING_EDIT, 'Sitzpläne'],
+    public const NOTES_GROUPS = [
+        'documents' => [self::NOTES_DOCUMENTS_VIEW, self::NOTES_DOCUMENTS_EDIT, 'Dokumente & Notizbücher'],
+        'scripts'   => [self::NOTES_SCRIPTS_VIEW, self::NOTES_SCRIPTS_EDIT, 'Skripte'],
+        'sheets'    => [self::NOTES_SHEETS_VIEW, self::NOTES_SHEETS_EDIT, 'Tabellen'],
+        'timelines' => [self::NOTES_TIMELINES_VIEW, self::NOTES_TIMELINES_EDIT, 'Zeitabläufe'],
+        'boards'    => [self::NOTES_BOARDS_VIEW, self::NOTES_BOARDS_EDIT, 'Boards & Lagepläne'],
+        'seating'   => [self::NOTES_SEATING_VIEW, self::NOTES_SEATING_EDIT, 'Sitzpläne'],
     ];
 
-    /** Rechte-Liste der Kategorie "Texte": je Gruppe "… ansehen" und "… anlegen und bearbeiten" */
-    private static function textCategoryEntries(): array
+    /** Rechte-Liste der Kategorie "Notizen": je Gruppe "… ansehen" und "… anlegen und bearbeiten" */
+    private static function notesCategoryEntries(): array
     {
         $entries = [];
-        foreach (self::TEXT_GROUPS as [$view, $edit, $label]) {
+        foreach (self::NOTES_GROUPS as [$view, $edit, $label]) {
             $entries[$view] = $label . ' ansehen';
             $entries[$edit] = $label . ' anlegen und bearbeiten';
         }
         return $entries;
     }
 
-    /** @return string[] alle Ansehen-Rechte des Text-Totems */
-    public static function textViewCodes(): array
+    /** @return string[] alle Ansehen-Rechte des Notizen-Totems */
+    public static function notesViewCodes(): array
     {
-        return array_column(self::TEXT_GROUPS, 0);
+        return array_column(self::NOTES_GROUPS, 0);
     }
 
-    /** @return string[] alle Bearbeiten-Rechte des Text-Totems */
-    public static function textEditCodes(): array
+    /** @return string[] alle Bearbeiten-Rechte des Notizen-Totems */
+    public static function notesEditCodes(): array
     {
-        return array_column(self::TEXT_GROUPS, 1);
+        return array_column(self::NOTES_GROUPS, 1);
     }
     /** Nur noch für die Datenmigration (MigrateScriptsToTextTask) */
     public const LEGACY_SCRIPT_EDIT = 'SCRIPT_EDIT';
     public const SCRIPT_MANAGE_ROLES = 'SCRIPT_MANAGE_ROLES';
-    /** Text-Totem: Sperren fremder Seiten ändern und aufheben (die eigene darf der Ersteller immer) */
-    public const TEXT_LOCK = 'TEXT_LOCK';
+    /** Notizen-Totem: Sperren fremder Seiten ändern und aufheben (die eigene darf der Ersteller immer) */
+    public const NOTES_LOCK = 'NOTES_LOCK';
 
     public const MARKETING_MANAGE_SIZES = 'MARKETING_MANAGE_SIZES';
     public const MARKETING_MANAGE_ENTRIES = 'MARKETING_MANAGE_ENTRIES';
@@ -181,10 +181,10 @@ class OrgPermissions
                 self::ROOMS_EDIT => 'Räume bearbeiten',
                 self::ROOMS_DELETE => 'Räume löschen',
             ],
-            'Texte' => [
-                ...self::textCategoryEntries(),
+            'Notizen' => [
+                ...self::notesCategoryEntries(),
                 self::SCRIPT_MANAGE_ROLES => 'Skript-Rollen verwalten & zuweisen',
-                self::TEXT_LOCK => 'Gesperrte Seiten entsperren und Sperren ändern',
+                self::NOTES_LOCK => 'Gesperrte Seiten entsperren und Sperren ändern',
             ],
             'Marketing' => [
                 self::MARKETING_MANAGE_SIZES => 'Plakat-Größen verwalten',
@@ -233,7 +233,7 @@ class OrgPermissions
         'food'          => ['Essen', 'Mahlzeiten an Terminen, Essens-Vorschläge und die eigenen Essens-Zu- und Absagen.'],
         'links'         => ['Links', 'Die gesammelten Links der Organisation.'],
         'tasks'         => ['Aufgaben', 'Die Aufgabenliste der Organisation mit Verantwortlichen und Unterstützern.'],
-        'text'          => ['Texte', 'Dokumente, Notizbücher, Skripte, Tabellen, Zeitabläufe, Boards und Sitzpläne. Welche Seitentypen jemand sieht, regeln zusätzlich die Rechte unter „Texte“.'],
+        'notes'         => ['Notizen', 'Dokumente, Notizbücher, Skripte, Tabellen, Zeitabläufe, Boards und Sitzpläne. Welche Seitentypen jemand sieht, regeln zusätzlich die Rechte unter „Notizen“.'],
         'marketing'     => ['Marketing', 'Plakat-Verteilung: wo welche Plakate hängen und wer sie verteilt hat.'],
         'inventory'     => ['Inventar', 'Inventar-Objekte, Räume, Lager und Ausleihen.'],
         'feedback'      => ['Feedback', 'Gesammeltes Feedback der Mitglieder mit „+1“ und Kommentaren.'],
@@ -252,7 +252,7 @@ class OrgPermissions
         'Essen'        => 'food',
         'Links'        => 'links',
         'Räume'        => 'inventory',
-        'Texte'        => 'text',
+        'Notizen'      => 'notes',
         'Marketing'    => 'marketing',
         'Mitteilungen' => 'announcements',
         'Inventar'     => 'inventory',
@@ -271,7 +271,7 @@ class OrgPermissions
         'Essen'        => 'Totem Essen',
         'Links'        => 'Totem Links',
         'Räume'        => 'Totem Inventar, Bereich „Räume“',
-        'Texte'        => 'Totem Texte',
+        'Notizen'      => 'Totem Notizen',
         'Marketing'    => 'Totem Marketing',
         'Mitteilungen' => 'Totem Feed',
         'Inventar'     => 'Totem Inventar',
@@ -283,7 +283,7 @@ class OrgPermissions
 
     /**
      * Beschreibung je Code für das (?) in der Rollenverwaltung: wo das Recht wirkt
-     * und was es erlaubt. Text-Rechte kommen aus {@see self::TEXT_GROUPS}.
+     * und was es erlaubt. Text-Rechte kommen aus {@see self::NOTES_GROUPS}.
      * @return array<string, array{where: string, text: string}>
      */
     public static function descriptions(): array
@@ -322,7 +322,7 @@ class OrgPermissions
             self::ROOMS_DELETE => 'Räume der Organisation löschen.',
 
             self::SCRIPT_MANAGE_ROLES => 'Rollen in Skripten anlegen und auf Event-Seiten besetzen (Rollenplan), auch ohne Skripte selbst bearbeiten zu dürfen.',
-            self::TEXT_LOCK => 'Sperren auf Seiten ändern oder aufheben, die andere gesetzt haben. Eine neue Sperre setzen darf jeder, der die Seite bearbeiten darf; ändern darf sie sonst nur, wer die Seite angelegt hat.',
+            self::NOTES_LOCK => 'Sperren auf Seiten ändern oder aufheben, die andere gesetzt haben. Eine neue Sperre setzen darf jeder, der die Seite bearbeiten darf; ändern darf sie sonst nur, wer die Seite angelegt hat.',
 
             self::MARKETING_MANAGE_SIZES => 'Die Liste der Plakat-Größen pflegen, aus der man beim Eintragen einer Verteilung wählt.',
             self::MARKETING_MANAGE_ENTRIES => 'Verteil-Einträge anderer bearbeiten und löschen. Die eigenen Einträge darf jeder ändern.',
@@ -349,11 +349,11 @@ class OrgPermissions
             self::TICKETS_CHECKIN => 'Die Einlasskontrolle einer Vorstellung öffnen: Plätze abhaken und Tickets per QR-Code scannen. Sieht die Namen der Buchenden, aber nicht ihre E-Mail-Adressen.',
         ];
 
-        foreach (self::TEXT_GROUPS as [$view, $edit, $label]) {
-            $texts[$view] = "{$label} im Text-Totem sehen und öffnen. Ohne irgendein Ansehen-Recht erscheint das Text-Totem nicht im Menü.";
-            $texts[$edit] = "{$label} im Text-Totem anlegen, bearbeiten, verschieben und in den Papierkorb legen. Schließt das Ansehen ein.";
+        foreach (self::NOTES_GROUPS as [$view, $edit, $label]) {
+            $texts[$view] = "{$label} im Notizen-Totem sehen und öffnen. Ohne irgendein Ansehen-Recht erscheint das Notizen-Totem nicht im Menü.";
+            $texts[$edit] = "{$label} im Notizen-Totem anlegen, bearbeiten, verschieben und in den Papierkorb legen. Schließt das Ansehen ein.";
         }
-        $texts[self::TEXT_BOARDS_EDIT] .= ' Boards eines Events dürfen zusätzlich alle bearbeiten, die Termine verwalten dürfen.';
+        $texts[self::NOTES_BOARDS_EDIT] .= ' Boards eines Events dürfen zusätzlich alle bearbeiten, die Termine verwalten dürfen.';
 
         $descriptions = [];
         foreach (self::categories() as $category => $permissions) {

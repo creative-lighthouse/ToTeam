@@ -1,5 +1,5 @@
 <template>
-  <!-- Protokolle des Termins (Text-Totem): öffnen oder neu anlegen -->
+  <!-- Protokolle des Termins (Notizen-Totem): öffnen oder neu anlegen -->
   <div v-if="visible" class="protocol-section">
     <div class="section-feature-header">
       <h3 class="event-protocol_title">Protokoll</h3>
@@ -18,7 +18,7 @@
 
     <ul v-if="protocols.length" class="protocol-list">
       <li v-for="protocol in protocols" :key="protocol.ID">
-        <router-link :to="`/text/${protocol.Hash}`" class="protocol-list_item">
+        <router-link :to="`/notes/${protocol.Hash}`" class="protocol-list_item">
           <NotebookPenIcon :size="16" />
           <span class="protocol-list_title">{{ protocol.Title }}</span>
           <span v-if="protocol.PresentCount" class="protocol-list_meta">{{ protocol.PresentCount }} anwesend</span>
@@ -56,9 +56,9 @@ const creating = ref(false)
 const addButton = ref(null)
 const orgMenu = ref(null)
 
-// Nur mit Text-Totem und eingeschaltetem "Protokoll" am Termin (wie Mahlzeiten/Tagesordnung);
+// Nur mit Notizen-Totem und eingeschaltetem "Protokoll" am Termin (wie Mahlzeiten/Tagesordnung);
 // ohne Protokoll und ohne Recht zum Anlegen bleibt der Abschnitt ebenfalls weg
-const enabled = computed(() => authStore.hasTotem('text') && props.event.EnableProtocol !== false)
+const enabled = computed(() => authStore.hasTotem('notes') && props.event.EnableProtocol !== false)
 const visible = computed(() => enabled.value && loaded.value && (protocols.value.length || organizations.value.length))
 
 async function load() {
@@ -82,7 +82,7 @@ async function create(organizationId) {
       toast.error('Fehler', { text: (response?.error || 'Protokoll konnte nicht angelegt werden.') })
       return
     }
-    router.push({ path: `/text/${response.data.page.Hash}`, query: { edit: '1' } })
+    router.push({ path: `/notes/${response.data.page.Hash}`, query: { edit: '1' } })
   } finally {
     creating.value = false
   }

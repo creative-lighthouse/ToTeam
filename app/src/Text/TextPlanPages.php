@@ -8,7 +8,7 @@ use SilverStripe\ORM\DB;
 use SilverStripe\Security\Member;
 
 /**
- * Lagepläne, Boards und Sitzpläne leben als Seiten im Text-Totem
+ * Lagepläne, Boards und Sitzpläne leben als Seiten im Notizen-Totem
  * (Typen board/seating, {@see \App\Text\Types\PlanType}): jede Map
  * hat genau eine Seite (`TextPage.Map`). Die Seite ist für Titel, Ort im Baum,
  * Sichtbarkeit, Sperre und Papierkorb zuständig, die Map für den Inhalt.
@@ -181,7 +181,7 @@ class TextPlanPages
         );
     }
 
-    /** Ob der Plan im Text-Totem im Papierkorb liegt (dann taucht er nirgends mehr auf) */
+    /** Ob der Plan im Notizen-Totem im Papierkorb liegt (dann taucht er nirgends mehr auf) */
     public static function isTrashed(Map $map): bool
     {
         $page = self::pageFor($map);

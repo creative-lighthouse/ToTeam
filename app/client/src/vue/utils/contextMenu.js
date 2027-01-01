@@ -8,6 +8,10 @@
 // ContextMenu.open); per Tastatur zusätzlich `fromKeyboard: true`, damit das
 // Menü den Fokus danach zurückgibt. Ist der Wert null, bleibt das normale
 // Browser-Menü und das Element wird nicht zusätzlich fokussierbar gemacht.
+//
+// Mit `.pointer` (v-context-menu.pointer) nur Rechtsklick und langes Drücken,
+// ohne tabindex/ARIA und ohne eigene Tastenbehandlung — für Flächen, die ihre
+// Tastatur selbst regeln oder zu Hunderten vorkommen (Tabellenzellen).
 
 const LONG_PRESS_MS = 500
 const MOVE_TOLERANCE = 10 // px Fingerbewegung, ab der es als Scrollen gilt
@@ -18,6 +22,7 @@ const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]'
 
 /** Macht das Element für Tastatur und Screenreader als "hat ein Menü" erkennbar */
 function applyAccessibility(el, state) {
+  if (state.pointerOnly) return
   const active = !!state.handler
   if (active && !state.addedTabindex && !el.matches(FOCUSABLE)) {
     el.setAttribute('tabindex', '0')
@@ -46,6 +51,7 @@ export const vContextMenu = {
       startY: 0,
       firedAt: 0,
       addedTabindex: false,
+      pointerOnly: !!binding.modifiers?.pointer,
     }
 
     const clear = () => {
@@ -69,7 +75,7 @@ export const vContextMenu = {
 
     // Menütaste bzw. Umschalt+F10 — nur wenn das Element selbst fokussiert ist
     state.onKeydown = (event) => {
-      if (!state.handler || event.target !== el) return
+      if (!state.handler || state.pointerOnly || event.target !== el) return
       const isMenuKey = event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)
       if (!isMenuKey) return
       event.preventDefault()

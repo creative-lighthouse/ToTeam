@@ -12,6 +12,15 @@
       </router-link>
     </p>
 
+    <!-- Zeitabläufe, deren Charaktere die Rollen dieses Skripts sind -->
+    <p v-if="page.TypeData?.Timelines?.length" class="text-script-page_events text-script-page_timelines no-print">
+      <ChartGanttIcon :size="15" aria-hidden="true" />
+      {{ page.TypeData.Timelines.length === 1 ? 'Zeitablauf:' : 'Zeitabläufe:' }}
+      <router-link v-for="timeline in page.TypeData.Timelines" :key="timeline.ID" :to="{ name: 'NotesPage', params: { hash: timeline.Hash } }">
+        {{ timeline.Title }}
+      </router-link>
+    </p>
+
     <ScriptRolesView v-if="mode === 'roles'" :script="page" />
 
     <div v-show="mode !== 'roles'" class="skript-detail_layout">
@@ -37,6 +46,7 @@
 </template>
 
 <script setup>
+import { ChartGanttIcon } from '@lucide/vue'
 import { ref, reactive, computed, provide, onMounted } from 'vue'
 import { useSkriptStore } from '@stores/skript'
 import TextEditor from '@components/text/TextEditor.vue'

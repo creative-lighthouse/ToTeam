@@ -8,7 +8,7 @@ use App\Text\TextImage;
 use App\Text\TextPage;
 
 /**
- * Ein Seitentyp des Text-Totems. Neue Typen: Klasse von hier ableiten und in
+ * Ein Seitentyp des Notizen-Totems. Neue Typen: Klasse von hier ableiten und in
  * {@see \App\Text\TextPage::$page_types} eintragen; das Frontend braucht dazu
  * eine Komponente in `components/text/types/`.
  */
@@ -19,7 +19,7 @@ abstract class TextPageType
     abstract public function label(): string;
 
     /**
-     * Rechte-Gruppe des Typs ({@see \App\Teams\OrgPermissions::TEXT_GROUPS}): wer
+     * Rechte-Gruppe des Typs ({@see \App\Teams\OrgPermissions::NOTES_GROUPS}): wer
      * Seiten dieses Typs sehen bzw. anlegen und bearbeiten darf.
      */
     public function permissionGroup(): string

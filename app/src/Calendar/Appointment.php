@@ -84,7 +84,7 @@ class Appointment extends DataObject implements PermissionProvider
         // Rollenplan: an den Tagen dieses Termins werden die Skript-Rollen des Events
         // zugeteilt (siehe ScriptRoleAssignment) — nur sinnvoll mit Event
         "EnableRoleCasting" => "Boolean",
-        // Abschnitt "Protokoll" im Termin (Protokoll-Seiten des Text-Totems)
+        // Abschnitt "Protokoll" im Termin (Protokoll-Seiten des Notizen-Totems)
         "EnableProtocol" => "Boolean(1)",
     ];
 

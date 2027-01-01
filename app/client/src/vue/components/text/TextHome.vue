@@ -1,7 +1,7 @@
 <template>
   <div class="text-home">
     <header class="text-home_head">
-      <h1 class="text-home_title">{{ store.organization?.Title || 'Texte' }}</h1>
+      <h1 class="text-home_title">{{ store.organization?.Title || 'Notizen' }}</h1>
       <p class="text-home_lead">Wissen, Anleitungen, Skripte, Tabellen und Protokolle eurer Organisation an einem Ort.</p>
     </header>
 
@@ -11,7 +11,7 @@
       <section v-if="notebooks.length" class="text-home_section">
         <h2 class="text-home_section-title"><BookOpenIcon :size="16" /> Notizbücher</h2>
         <div class="text-home_grid text-home_grid--books">
-          <router-link v-for="book in notebooks" :key="book.ID" :to="`/text/${book.Hash}`" class="text-home_book">
+          <router-link v-for="book in notebooks" :key="book.ID" :to="`/notes/${book.Hash}`" class="text-home_book">
             <TextPageIcon :icon="book.Icon" type="notebook" :size="28" class="text-home_book-icon" />
             <span class="text-home_book-title">{{ book.Title }}</span>
             <span class="text-home_meta">{{ book.PageCount }} Seite{{ book.PageCount === 1 ? '' : 'n' }} · {{ formatRelative(book.LastEdited) }}</span>
@@ -29,7 +29,7 @@
           <AppButton v-if="store.organization?.CanEdit" size="small" @click="$emit('create', $event.currentTarget)"><PlusIcon :size="14" /> Notizbuch anlegen</AppButton>
         </p>
         <div v-else class="text-home_grid">
-          <router-link v-for="page in recent" :key="page.ID" :to="`/text/${page.Hash}`" class="text-home_card">
+          <router-link v-for="page in recent" :key="page.ID" :to="`/notes/${page.Hash}`" class="text-home_card">
             <span class="text-home_card-head">
               <TextPageIcon :icon="page.Icon" :type="page.Type" :size="16" />
               <span class="text-home_card-title">{{ page.Title }}</span>
@@ -55,7 +55,7 @@ import TextPageIcon from '@components/text/TextPageIcon.vue'
 import { formatRelative } from '@utils/format'
 import AppState from '@components/ui/AppState.vue'
 
-/** Startseite des Text-Totems: Notizbücher und zuletzt bearbeitete Seiten der Organisation */
+/** Startseite des Notizen-Totems: Notizbücher und zuletzt bearbeitete Seiten der Organisation */
 defineEmits(['create'])
 
 const store = useTextStore()

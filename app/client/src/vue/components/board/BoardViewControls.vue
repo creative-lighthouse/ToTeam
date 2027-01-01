@@ -67,7 +67,7 @@ const props = defineProps({
   errorMessage: { type: String, default: '' },
   zoom: { type: Number, default: 1 },
   canEdit: { type: Boolean, default: false },
-  // Eingebettet im Text-Totem zeigt die Seite den Speicherstand (TextSaveStatus)
+  // Eingebettet im Notizen-Totem zeigt die Seite den Speicherstand (TextSaveStatus)
   showSave: { type: Boolean, default: true },
   // Verortetes Board: { basemap, basemapShown, locating, located } — sonst null
   geo: { type: Object, default: null },

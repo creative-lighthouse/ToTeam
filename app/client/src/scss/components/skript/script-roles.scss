@@ -3,16 +3,6 @@
 // zugeordnetem Skript dessen Rollen). Beide benutzen dieselben Klassen, damit
 // die Liste an beiden Stellen gleich aussieht.
 
-.script-roles-view_new {
-    display: flex;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-
-    .input {
-        flex: 1;
-    }
-}
-
 .script-roles-view_error {
     color: var(--ColorStatusBad);
     margin-bottom: 0.75rem;
@@ -63,17 +53,21 @@
     gap: 0.5rem;
     margin-top: 0.75rem;
     padding-top: 0.75rem;
-    padding-right: 2.75rem; // room for the stacked edit/delete icon buttons in the corner
+    // Platz für Bearbeiten/Löschen nebeneinander oben rechts; die Mindesthöhe
+    // hält sie auch bei einer einzelnen Textzeile innerhalb des Rahmens
+    padding-right: 5rem;
+    // Höhe der Buttons (31px) plus der Abstand nach oben
+    box-sizing: border-box;
+    min-height: calc(31px + 0.75rem);
     border-top: 1px solid var(--ColorLightGray);
 }
 
-// Edit sits above delete, both pinned to the top-right of the expanded role.
+// Bearbeiten links neben Löschen, oben rechts in der ausgeklappten Rolle
 .script-roles-view_role-actions {
     position: absolute;
     top: 0.75rem;
     right: 0;
     display: flex;
-    flex-direction: column;
     gap: 0.4rem;
 }
 
@@ -114,4 +108,9 @@
 .timeline-roles-view_own {
     font-size: 0.8rem;
     opacity: 0.6;
+}
+
+// Im Zeitablauf haben Rollen eines Skripts drei Knöpfe (Verlauf gestalten, Bearbeiten, Löschen)
+.timeline-roles-view .script-roles-view_role-body {
+    padding-right: 7.5rem;
 }

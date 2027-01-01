@@ -357,9 +357,9 @@ const PermissionHelpButton = props => describe(props.code) ? h('button', {
 }, [h(CircleHelpIcon, { size: 15, 'aria-hidden': 'true' })]) : null
 PermissionHelpButton.props = ['code']
 
-// Text-Totem: "bearbeiten" schließt "ansehen" ein (TEXT_X_EDIT → TEXT_X_VIEW)
+// Notizen-Totem: "bearbeiten" schließt "ansehen" ein (NOTES_X_EDIT → NOTES_X_VIEW)
 function editCodeFor(code) {
-  return code.startsWith('TEXT_') && code.endsWith('_VIEW') ? code.replace(/_VIEW$/, '_EDIT') : null
+  return code.startsWith('NOTES_') && code.endsWith('_VIEW') ? code.replace(/_VIEW$/, '_EDIT') : null
 }
 
 function impliedReason(code) {

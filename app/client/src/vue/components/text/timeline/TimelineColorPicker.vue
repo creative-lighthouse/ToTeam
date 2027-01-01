@@ -1,17 +1,6 @@
 <template>
   <div class="timeline-colors" role="radiogroup" :aria-label="label">
     <button
-      v-if="withLayer"
-      type="button"
-      class="timeline-colors_swatch timeline-colors_swatch--inherit"
-      :class="[`timeline-color--${layerColor}`, { 'is-selected': modelValue === LAYER_COLOR }]"
-      role="radio"
-      :aria-checked="modelValue === LAYER_COLOR"
-      title="Wie die Ebene"
-      aria-label="Wie die Ebene"
-      @click="$emit('update:modelValue', LAYER_COLOR)"
-    />
-    <button
       v-for="color in TIMELINE_COLORS"
       :key="color.key"
       type="button"
@@ -27,15 +16,12 @@
 </template>
 
 <script setup>
-import { TIMELINE_COLORS, LAYER_COLOR } from '@utils/timelineModel'
+import { TIMELINE_COLORS } from '@utils/timelineModel'
 
-/** Farbwahl für Ebenen und Punkte eines Zeitablaufs (Board-Farben als Schlüssel) */
+/** Farbwahl für Punkte und Charaktere eines Zeitablaufs (Board-Farben als Schlüssel) */
 defineProps({
   modelValue: { type: String, default: 'default' },
   label: { type: String, default: 'Farbe' },
-  // Punkte dürfen zusätzlich "wie die Ebene" sein
-  withLayer: { type: Boolean, default: false },
-  layerColor: { type: String, default: 'default' },
 })
 defineEmits(['update:modelValue'])
 </script>

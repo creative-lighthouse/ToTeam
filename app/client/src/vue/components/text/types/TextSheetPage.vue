@@ -55,7 +55,7 @@
             :class="{ 'is-active': c >= range.c1 && c <= range.c2 }"
             :style="{ left: `${colLeft(c)}px`, width: `${colWidth(c)}px` }"
             @mousedown.prevent="selectCol(c, $event)"
-            @contextmenu.prevent="openMenu($event, 'col', c)"
+            v-context-menu.pointer="event => openMenu(event, 'col', c)"
           >
             {{ colName(c) }}
             <span v-if="editable" class="sheet-grid_resize" @mousedown.stop.prevent="startResize(c, $event)" />
@@ -73,7 +73,7 @@
             :class="{ 'is-active': r >= range.r1 && r <= range.r2, 'is-frozen': r < sheet.freezeRows }"
             :style="{ top: `${rowHeadTop(r)}px`, height: `${ROW_HEIGHT}px` }"
             @mousedown.prevent="selectRow(r, $event)"
-            @contextmenu.prevent="openMenu($event, 'row', r)"
+            v-context-menu.pointer="event => openMenu(event, 'row', r)"
           >{{ r + 1 }}</div>
         </div>
       </div>
@@ -101,7 +101,7 @@
               @mousedown="onCellDown(r, c, $event)"
               @mouseenter="onCellEnter(r, c)"
               @dblclick="startEdit()"
-              @contextmenu.prevent="openMenu($event, 'cell', r, c)"
+              v-context-menu.pointer="event => openMenu(event, 'cell', r, c)"
             >{{ display(r, c) }}</div>
           </template>
         </div>
@@ -116,7 +116,7 @@
               @mousedown="onCellDown(r, c, $event)"
               @mouseenter="onCellEnter(r, c)"
               @dblclick="startEdit()"
-              @contextmenu.prevent="openMenu($event, 'cell', r, c)"
+              v-context-menu.pointer="event => openMenu(event, 'cell', r, c)"
             >{{ display(r, c) }}</div>
           </template>
 
@@ -152,6 +152,7 @@
 import { ref, reactive, computed, inject, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { PlusIcon } from '@lucide/vue'
+import { vContextMenu } from '@utils/contextMenu'
 import ContextMenu from '@components/ui/ContextMenu.vue'
 import SheetToolbar from '@components/text/sheet/SheetToolbar.vue'
 import {

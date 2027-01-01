@@ -472,7 +472,7 @@ const addActions = computed(() => [
     label: 'Board',
     hint: 'Vorhandenen Plan der Organisation mitbenutzen oder neu anlegen – darauf platzierst du die ausgeliehenen Objekte (z.B. mit DMX-Adresse)',
   },
-  ticketState.value?.CanManagePlans && authStore.hasTotem('text') && {
+  ticketState.value?.CanManagePlans && authStore.hasTotem('notes') && {
     key: 'seating',
     label: 'Sitzplan',
     hint: 'Neu oder als Kopie eines vorbereiteten Saals — Grundlage für die Online-Buchung von Tickets',
@@ -511,7 +511,7 @@ function onSitePlanCreated({ mapId, linked, plans }) {
     router.push({ name: 'Board', params: { id: mapId }, query: linked ? { event: event.value.ID } : { edit: 1 } })
     return
   }
-  router.push({ path: `/text/${plan.PageHash}`, query: linked ? { event: event.value.ID } : { edit: 1 } })
+  router.push({ path: `/notes/${plan.PageHash}`, query: linked ? { event: event.value.ID } : { edit: 1 } })
 }
 
 // Neuer Sitzplan (leer oder als Kopie einer Vorlage): danach gleich im Editor öffnen
@@ -553,7 +553,7 @@ async function loadPhotos() {
 
 async function loadPlans() {
   // Gesperrtes Totem: gar nicht erst anfragen (das Backend liefert dann ohnehin nichts)
-  if (!authStore.hasTotem('text')) {
+  if (!authStore.hasTotem('notes')) {
     planState.value = null
     return
   }
@@ -650,7 +650,7 @@ async function loadMoney() {
 
 async function loadScripts() {
   // Gesperrtes Totem: gar nicht erst anfragen (das Backend liefert dann ohnehin nichts)
-  if (!authStore.hasTotem('text')) {
+  if (!authStore.hasTotem('notes')) {
     scriptState.value = null
     return
   }

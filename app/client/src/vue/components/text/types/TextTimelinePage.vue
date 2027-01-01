@@ -9,7 +9,7 @@
       :editable="page.CanEdit"
       @changed="reloadPage"
       @link-script="scriptModal?.open()"
-      @add-character="addCharacterNamed"
+      @add-character="addCharacter"
       @edit-character="character => characterModal?.open(character)"
       @remove-character="removeCharacter"
     />
@@ -23,7 +23,7 @@
           <router-link
             v-if="script?.Hash"
             class="timeline-bar_script"
-            :to="{ name: 'TextPage', params: { hash: script.Hash } }"
+            :to="{ name: 'NotesPage', params: { hash: script.Hash } }"
             title="Die Charaktere sind die Rollen dieses Skripts"
           ><DramaIcon :size="14" />{{ script.Title }}</router-link>
           <span v-else-if="script" class="timeline-bar_script"><DramaIcon :size="14" />{{ script.Title }}</span>
@@ -39,76 +39,15 @@
             <MaximizeIcon :size="18" />
           </AppIconButton>
           <template v-if="editable">
-            <span class="timeline-tools" role="group" aria-label="Werkzeug">
-              <button
-                v-for="option in TOOLS"
-                :key="option.key"
-                type="button"
-                class="timeline-tools_btn"
-                :class="{ 'is-active': tool === option.key }"
-                :aria-pressed="tool === option.key"
-                @click="tool = option.key"
-              >
-                <component :is="option.icon" :size="15" />
-                <span>{{ option.label }}</span>
-              </button>
-            </span>
             <AppButton size="small" variant="secondary" @click="openSettings">Einstellungen</AppButton>
-            <AppButton
-              size="small"
-              variant="primary"
-              aria-haspopup="menu"
-              aria-label="Neu: Ebene oder Charakter anlegen"
-              @click="openCreateMenu"
-            >+ Neu</AppButton>
-            <ContextMenu ref="createMenu" />
+            <ContextMenu ref="layerMenu" />
           </template>
         </div>
       </div>
 
-      <div v-if="editable && tool === 'tracks'" class="timeline-cast">
-        <p v-if="!timeline.characters.length" class="timeline-cast_empty">
-          {{ script ? `„${script.Title}“ hat noch keine Rollen.` : 'Noch keine Charaktere. „+ Neu → Charakter“ legt den ersten an.' }}
-        </p>
-        <template v-else>
-          <span class="timeline-cast_label">Setzen:</span>
-          <span
-            v-for="character in timeline.characters"
-            :key="character.id"
-            class="timeline-cast_chip"
-            :class="[`timeline-color--${character.color}`, { 'is-active': activeCharacterId === character.id }]"
-          >
-            <button
-              type="button"
-              class="timeline-cast_pick"
-              :aria-pressed="activeCharacterId === character.id"
-              @click="activeCharacterId = activeCharacterId === character.id ? null : character.id"
-            >
-              <span class="timeline-cast_dot" aria-hidden="true" />
-              <span>{{ character.title || 'Ohne Namen' }}</span>
-            </button>
-            <button
-              type="button"
-              class="timeline-cast_edit"
-              :aria-label="`${character.title || 'Charakter'} bearbeiten`"
-              @click="characterModal?.open(character)"
-            ><PencilIcon :size="13" /></button>
-          </span>
-        </template>
-        <button type="button" class="timeline-cast_script" @click="scriptModal?.open()">
-          <DramaIcon :size="13" />
-          <span>{{ script ? 'Skript ändern' : 'Skript zuordnen' }}</span>
-        </button>
-      </div>
-
-      <p v-if="editable && tool === 'points'" class="timeline-help">
-        Klicke in eine Zeile, um dort einen Punkt anzulegen. Ziehen geht am senkrechten Strich — auch in eine
-        andere Ebene; mit gedrückter Alt-Taste ohne Raster. Strg und Mausrad zoomen.
-      </p>
-      <p v-else-if="editable" class="timeline-help">
-        Klicke eine Linie an, um sie zu bearbeiten, und dann in eine Zeile: der erste Klick legt die Linie
-        dorthin, jeder weitere setzt einen Punkt. Punkte ziehst du in eine andere Ebene — die Strecke dazwischen
-        ist der Übergang. Das X über einem gewählten Punkt (oder Entf) entfernt ihn.
+      <p v-if="editable" class="timeline-help">
+        Klicke in eine Zeile, um dort einen Punkt oder einen Wegpunkt eines Verlaufs anzulegen. Ziehen mit
+        gedrückter Alt-Taste geht ohne Raster. Strg und Mausrad zoomen.
       </p>
       <p v-else-if="!timeline.points.length && !timeline.characters.length" class="timeline-help">
         Noch nichts eingetragen. Im Modus „Bearbeiten“ lassen sich Ebenen, Punkte und Charaktere anlegen.
@@ -147,15 +86,19 @@
               v-for="(layer, index) in timeline.layers"
             :key="layer.id"
             class="timeline-row"
-            :class="[`timeline-color--${layer.color}`, {
+            :class="{
               'is-drop-above': dropHint(layer.id) === 'above',
               'is-drop-below': dropHint(layer.id) === 'below',
               'is-stacked': rowLayout.lanes[index] > 1,
-            }]"
+            }"
             :style="{ '--TimelineRowHeight': `${rowLayout.heights[index]}px` }"
             :data-drop-zone="`layer-${layer.id}`"
           >
-            <div class="timeline-row_head" @pointerdown="editable && layerDrag.start($event, layer.id)">
+            <div
+              class="timeline-row_head"
+              @pointerdown="editable && layerDrag.start($event, layer.id)"
+              v-context-menu.pointer="editable && editingLayerId !== layer.id ? (event => openLayerMenu(event, layer)) : null"
+            >
               <span
                 v-if="editable"
                 class="timeline-row_grip"
@@ -166,13 +109,27 @@
                 @keydown.up.prevent="moveLayer(index, -1)"
                 @keydown.down.prevent="moveLayer(index, 1)"
               ><GripVerticalIcon :size="15" /></span>
-              <span class="timeline-row_dot" aria-hidden="true" />
+              <!-- Der Name wird direkt in der Zeile geändert: Klick → Eingabefeld -->
+              <span v-if="editingLayerId === layer.id" class="timeline-row_title">
+                <input
+                  :ref="setTitleInput"
+                  v-model="editingTitle"
+                  class="timeline-row_input"
+                  type="text"
+                  maxlength="120"
+                  placeholder="Name der Ebene"
+                  aria-label="Name der Ebene"
+                  @keydown.enter.prevent="commitLayerTitle"
+                  @keydown.esc.stop.prevent="cancelLayerTitle"
+                  @blur="commitLayerTitle"
+                />
+              </span>
               <button
-                v-if="editable"
+                v-else-if="editable"
                 type="button"
                 class="timeline-row_title timeline-row_title--button"
-                title="Ebene bearbeiten"
-                @click="layerModal?.open(layer)"
+                title="Klicken zum Umbenennen, Rechtsklick oder langes Drücken für mehr"
+                @click="startLayerTitle(layer)"
               >
                 <span>{{ layer.title || 'Ohne Namen' }}</span>
                 <small v-if="roomName(layer)">{{ roomName(layer) }}</small>
@@ -193,12 +150,15 @@
                 :key="entry.point.id"
                 class="timeline-point"
                 :class="[
-                  entry.point.color === LAYER_COLOR ? '' : `timeline-color--${entry.point.color}`,
+                  `timeline-color--${entry.point.color}`,
                   { 'is-dragging': drag?.point === entry.point, 'is-hovered': hovered?.point === entry.point },
                 ]"
                 :style="pointStyle(entry, index)"
               >
-                <!-- Gezogen und überfahren wird nur die Linie, nicht der Text -->
+                <!-- Gezogen, überfahren und angeklickt (→ bearbeiten) wird nur die Linie. Die
+                     Beschriftung lässt im Bearbeiten-Modus Klicks zur Zeile durch, damit man
+                     dicht neben einem Punkt einen neuen anlegen kann; per Tastatur (Enter)
+                     öffnet sie weiter den Dialog. -->
                 <span
                   class="timeline-point_grip"
                   :class="{ 'is-grabbable': editable }"
@@ -211,7 +171,7 @@
                   type="button"
                   class="timeline-point_label"
                   :aria-label="pointTitle(entry.point)"
-                  @click="onPointClick(entry.point)"
+                  @click.stop="onPointClick(entry.point)"
                   @keydown="onPointKeydown($event, entry.point)"
                   @focus="showTooltip($event, entry.point)"
                   @blur="hideTooltip(entry.point)"
@@ -224,6 +184,19 @@
             </div>
           </div>
 
+          <!-- Rest der Fläche: die Namensspalte läuft weiter, darin "+ Ebene" -->
+          <div class="timeline-rows_foot">
+            <div class="timeline-rows_foot-head">
+              <button v-if="editable" type="button" class="timeline-rows_add" @click="addLayer">
+                <PlusIcon :size="15" />
+                <span>Ebene</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Die senkrechten Zeitlinien: über alle Zeilen bis zum unteren Rand -->
+          <div class="timeline-rows_grid" aria-hidden="true" />
+
           <TimelineTracks
             v-if="timeline.characters.length"
             class="timeline-rows_tracks"
@@ -234,7 +207,8 @@
             :px-per-second="pxPerSecond"
             :row-tops="rowLayout.tops"
             :row-heights="rowLayout.heights"
-            :editable="editable && tool === 'tracks'"
+            :track-slots="trackSlots"
+            :editable="editable"
             :selected="selectedWaypoint"
             @handle-down="onWaypointPointerDown"
             @handle-keydown="onWaypointKeydown"
@@ -266,10 +240,12 @@
       :layers="timeline.layers"
       :duration="timeline.duration"
       :start-time="timeline.startTime"
+      :characters="timeline.characters"
+      @save-waypoint="saveWaypoint"
       @save="savePoint"
       @remove="removePoint"
     />
-    <TimelineLayerModal ref="layerModal" :rooms="rooms" @save="saveLayer" @remove="removeLayer" />
+    <TimelineLayerModal ref="layerModal" :rooms="rooms" @save="saveLayer" />
     <TimelineCharacterModal
       ref="characterModal"
       :layers="timeline.layers"
@@ -285,7 +261,7 @@
 
 <script setup>
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import { ClockIcon, ZoomInIcon, ZoomOutIcon, MaximizeIcon, GripVerticalIcon, PencilIcon, MilestoneIcon, WaypointsIcon, LayersIcon, UsersIcon, DramaIcon } from '@lucide/vue'
+import { ClockIcon, ZoomInIcon, ZoomOutIcon, MaximizeIcon, GripVerticalIcon, PencilIcon, PlusIcon, Trash2Icon, DoorOpenIcon, DramaIcon } from '@lucide/vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import ContextMenu from '@components/ui/ContextMenu.vue'
@@ -298,6 +274,7 @@ import TimelineScriptModal from '@components/text/timeline/TimelineScriptModal.v
 import TimelineRolesView from '@components/text/timeline/TimelineRolesView.vue'
 import { useTextStore } from '@stores/text'
 import { usePointerDrag } from '@utils/pointerDrag'
+import { vContextMenu } from '@utils/contextMenu'
 import { confirmDialog } from '@utils/confirm'
 import { toast } from '@utils/toast'
 import {
@@ -309,8 +286,9 @@ import {
   snapTime,
   snapStep,
   timelineId,
+  trackLayout,
+  TRACK_GAP,
   nextLayerColor,
-  LAYER_COLOR,
   MAX_LAYERS,
   MAX_POINTS,
   MAX_CHARACTERS,
@@ -333,16 +311,9 @@ const emit = defineEmits(['change'])
 const MIN_PX_PER_SECOND = 0.01
 const MAX_PX_PER_SECOND = 40
 // Nur als Rückfall, solange nichts gerendert ist — die Breite steht im CSS
-const HEAD_WIDTH = 190
-
-// Werkzeuge im Bearbeiten-Modus: Punkte setzen oder Charakterwege legen
-const TOOLS = [
-  { key: 'points', label: 'Punkte', icon: MilestoneIcon },
-  { key: 'tracks', label: 'Verläufe', icon: WaypointsIcon },
-]
+const HEAD_WIDTH = 250
 
 const timeline = reactive(normalizeTimeline(props.page.Content))
-const tool = ref('points')
 const activeCharacterId = ref(null)
 const selectedWaypoint = ref(null)
 const rooms = computed(() => props.page.TypeData?.Rooms ?? [])
@@ -362,15 +333,7 @@ const layerModal = ref(null)
 const characterModal = ref(null)
 const settingsModal = ref(null)
 const scriptModal = ref(null)
-const createMenu = ref(null)
-
-/** „+ Neu“: Ebene oder Charakter — beides geht in jedem Werkzeug */
-function openCreateMenu(event) {
-  createMenu.value?.open({ anchor: event.currentTarget }, [
-    { label: 'Ebene', icon: LayersIcon, onClick: addLayer },
-    { label: 'Charakter', icon: UsersIcon, onClick: addCharacter },
-  ])
-}
+const layerMenu = ref(null)
 
 // ── Maßstab ───────────────────────────────────────────────────────────
 const pxPerSecond = ref(1)
@@ -443,13 +406,17 @@ const LANES_PER_ROW = 3
 
 // Höhe der Zeitachse (CSS) — davon hängt ab, wie hoch die Zeilen werden dürfen
 const AXIS_HEIGHT = 59
-const MIN_ROW_HEIGHT = 44
+// Mindesthöhe der Zeile mit "+ Ebene" unter den Ebenen (CSS)
+const FOOT_HEIGHT = 44
+// Nicht flacher als drei gut lesbare Spuren (je 20px) — mit vielen Ebenen wird
+// lieber senkrecht gescrollt, als dass gestapelte Punkte ineinanderlaufen
+const MIN_ROW_HEIGHT = 60
 const MAX_ROW_HEIGHT = 72
 const rowHeight = ref(64)
 
 /** Zeilen so hoch machen, dass möglichst alle Ebenen auf die Fläche passen */
 function updateRowHeight() {
-  const available = (scroller.value?.clientHeight ?? 420) - AXIS_HEIGHT
+  const available = (scroller.value?.clientHeight ?? 420) - AXIS_HEIGHT - (editable.value ? FOOT_HEIGHT : 0)
   const perRow = Math.floor(available / Math.max(1, timeline.layers.length))
   rowHeight.value = Math.max(MIN_ROW_HEIGHT, Math.min(MAX_ROW_HEIGHT, perRow))
 }
@@ -472,9 +439,8 @@ onMounted(() => {
   })
 })
 
-watch(() => timeline.layers.length, updateRowHeight)
+watch(() => [timeline.layers.length, editable.value], updateRowHeight)
 
-watch(tool, () => clearSelection())
 onBeforeUnmount(() => {
   observer?.disconnect()
   stopDrag()
@@ -549,6 +515,18 @@ const pointsByLayer = computed(() => {
 })
 
 /**
+ * Spuren der Verläufe je Ebene (trackLayout). Während ein Wegpunkt gezogen wird,
+ * bleibt die Aufteilung stehen: sonst änderten die Zeilen unter dem Zeiger ihre
+ * Höhe und die Ebene darunter spränge hin und her.
+ */
+let frozenTrackSlots = null
+const trackSlots = computed(() => {
+  if (drag.value?.waypoint && frozenTrackSlots) return frozenTrackSlots
+  frozenTrackSlots = trackLayout(timeline.layers, timeline.characters, timeline.duration)
+  return frozenTrackSlots
+})
+
+/**
  * Höhe und Lage jeder Zeile: `LANES_PER_ROW` Spuren passen in die normale
  * Höhe, darüber hinaus wächst die Zeile mit. `tops` sind die Abstände von
  * oben — danach richten sich die Charakterlinien (TimelineTracks).
@@ -556,19 +534,24 @@ const pointsByLayer = computed(() => {
 const rowLayout = computed(() => {
   const laneHeight = rowHeight.value / LANES_PER_ROW
   const lanes = timeline.layers.map(layer => pointsByLayer.value[layer.id]?.lanes ?? 1)
-  const heights = lanes.map(count => (count > LANES_PER_ROW ? Math.round(count * laneHeight) : rowHeight.value))
+  // Platz für die Punkte — darunter kommt je weiterem Verlauf in der Ebene eine Spur dazu
+  const pointHeights = lanes.map(count => (count > LANES_PER_ROW ? Math.round(count * laneHeight) : rowHeight.value))
+  const heights = pointHeights.map((height, index) => {
+    const tracks = trackSlots.value.counts[timeline.layers[index].id] ?? 0
+    return height + Math.max(0, tracks - 1) * TRACK_GAP
+  })
   const tops = []
   let total = 0
   for (const height of heights) {
     tops.push(total)
     total += height
   }
-  return { lanes, heights, tops, total }
+  return { lanes, pointHeights, heights, tops, total }
 })
 
 /** Lage eines Punkts: waagerecht die Zeit, senkrecht seine Spur */
 function pointStyle(entry, rowIndex) {
-  const height = rowLayout.value.heights[rowIndex] / rowLayout.value.lanes[rowIndex]
+  const height = rowLayout.value.pointHeights[rowIndex] / rowLayout.value.lanes[rowIndex]
   return {
     left: px(entry.point.time),
     top: `${Math.round(entry.lane * height)}px`,
@@ -616,12 +599,14 @@ function emitChange() {
     startTime: timeline.startTime,
     startNote: timeline.startNote,
     endNote: timeline.endNote,
-    layers: timeline.layers.map(({ id, title, color, roomId }) => ({ id, title, color, roomId })),
+    layers: timeline.layers.map(({ id, title, roomId }) => ({ id, title, roomId })),
     points: timeline.points.map(({ id, layerId, time, title, note, color }) => ({ id, layerId, time, title, note, color })),
-    characters: timeline.characters.map(({ id, title, color, roleId, waypoints }) => ({
+    characters: timeline.characters.map(({ id, title, color, lineWidth, lineStyle, roleId, waypoints }) => ({
       id,
       title,
       color,
+      lineWidth,
+      lineStyle,
       roleId,
       waypoints: waypoints.map(({ time, layerId }) => ({ time, layerId })),
     })),
@@ -639,42 +624,110 @@ function saveSettings(values) {
   emitChange()
 }
 
+/** Neue Ebene ans Ende — der Name steht gleich zum Überschreiben bereit */
 function addLayer() {
   if (timeline.layers.length >= MAX_LAYERS) {
     toast.info(`Mehr als ${MAX_LAYERS} Ebenen gehen nicht.`, { key: 'timeline-limit' })
     return
   }
-  layerModal.value?.open({
-    title: '',
-    color: nextLayerColor(timeline.layers),
+  commitLayerTitle()
+  const layer = {
+    id: timelineId('l', timeline.layers.map(entry => entry.id)),
+    title: `Ebene ${timeline.layers.length + 1}`,
     roomId: 0,
-  })
+  }
+  timeline.layers.push(layer)
+  emitChange()
+  startLayerTitle(layer)
 }
 
+/** Aus dem Dialog (Raum zuordnen) */
 function saveLayer(values) {
   const existing = timeline.layers.find(layer => layer.id === values.id)
-  if (existing) {
-    Object.assign(existing, values)
-  } else {
-    timeline.layers.push({ ...values, id: timelineId('l', timeline.layers.map(layer => layer.id)) })
-  }
+  if (!existing) return
+  Object.assign(existing, { title: values.title, roomId: values.roomId })
   emitChange()
 }
 
+// ── Name einer Ebene direkt in der Zeile ändern ───────────────────────
+const editingLayerId = ref(null)
+const editingTitle = ref('')
+let titleInput = null
+
+function setTitleInput(element) {
+  titleInput = element
+}
+
+function startLayerTitle(layer) {
+  if (!editable.value) return
+  editingLayerId.value = layer.id
+  editingTitle.value = layer.title
+  nextTick(() => {
+    titleInput?.focus()
+    titleInput?.select()
+    titleInput?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  })
+}
+
+function commitLayerTitle() {
+  const layer = timeline.layers.find(entry => entry.id === editingLayerId.value)
+  editingLayerId.value = null
+  if (!layer) return
+  const title = editingTitle.value.trim()
+  if (title === layer.title) return
+  layer.title = title
+  emitChange()
+}
+
+function cancelLayerTitle() {
+  editingLayerId.value = null
+}
+
+/** Rechtsklick, langes Drücken oder Kontextmenü-Taste auf einer Ebene (v-context-menu) */
+function openLayerMenu(event, layer) {
+  layerMenu.value?.open(event, [
+    { label: 'Umbenennen', icon: PencilIcon, onClick: () => startLayerTitle(layer) },
+    rooms.value.length && { label: 'Raum zuordnen…', icon: DoorOpenIcon, onClick: () => layerModal.value?.open(layer) },
+    { label: 'Löschen', icon: Trash2Icon, danger: true, onClick: () => removeLayer(layer) },
+  ].filter(Boolean))
+}
+
+/**
+ * Ebene löschen: ihre Punkte und die Wegpunkte der Verläufe in dieser Ebene
+ * gehen mit. Ein Verlauf, der auch durch andere Ebenen führt, bleibt mit seinen
+ * übrigen Wegpunkten stehen; lag er nur hier, verschwindet seine Linie (der
+ * Charakter selbst bleibt — er kann die Rolle eines Skripts sein).
+ */
 async function removeLayer(layer) {
   const points = timeline.points.filter(point => point.layerId === layer.id).length
+  const affected = timeline.characters.filter(character => character.waypoints.some(point => point.layerId === layer.id))
+  const lost = affected.filter(character => character.waypoints.every(point => point.layerId === layer.id))
+  const names = list => list.map(character => `„${character.title || 'Ohne Namen'}“`).join(', ')
+
+  const lines = []
+  if (points) lines.push(`${points} ${points === 1 ? 'Punkt wird' : 'Punkte werden'} mit gelöscht.`)
+  if (affected.length > lost.length) {
+    const kept = affected.filter(character => !lost.includes(character))
+    lines.push(`${kept.length === 1 ? 'Der Verlauf von' : 'Die Verläufe von'} ${names(kept)} ${kept.length === 1 ? 'verliert' : 'verlieren'} die Wegpunkte in dieser Ebene und ${kept.length === 1 ? 'bleibt' : 'bleiben'} sonst bestehen.`)
+  }
+  if (lost.length) {
+    lines.push(`${lost.length === 1 ? 'Der Verlauf von' : 'Die Verläufe von'} ${names(lost)} ${lost.length === 1 ? 'liegt' : 'liegen'} nur in dieser Ebene und ${lost.length === 1 ? 'wird' : 'werden'} ganz gelöscht.`)
+  }
+
   const ok = await confirmDialog({
     title: `Ebene „${layer.title || 'Ohne Namen'}“ löschen?`,
-    text: points ? `${points} ${points === 1 ? 'Punkt wird' : 'Punkte werden'} mit gelöscht.` : '',
+    text: lines.join('\n\n'),
     confirmLabel: 'Löschen',
     danger: true,
   })
   if (!ok) return
+  if (editingLayerId.value === layer.id) editingLayerId.value = null
   timeline.points = timeline.points.filter(point => point.layerId !== layer.id)
   timeline.layers = timeline.layers.filter(entry => entry.id !== layer.id)
   if (!timeline.layers.length) {
-    timeline.layers.push({ id: timelineId('l'), title: 'Ebene 1', color: 'blue', roomId: 0 })
+    timeline.layers.push({ id: timelineId('l'), title: 'Ebene 1', roomId: 0 })
   }
+  if (selectedWaypoint.value) selectedWaypoint.value = null
   tidyWaypoints()
   emitChange()
 }
@@ -700,6 +753,10 @@ function savePoint(values) {
   if (existing) {
     Object.assign(existing, values)
   } else {
+    if (timeline.points.length >= MAX_POINTS) {
+      toast.info(`Mehr als ${MAX_POINTS} Punkte gehen nicht.`, { key: 'timeline-limit' })
+      return
+    }
     timeline.points.push({ ...values, id: timelineId('p', timeline.points.map(point => point.id)) })
   }
   emitChange()
@@ -711,16 +768,7 @@ function addCharacter() {
     toast.info(`Mehr als ${MAX_CHARACTERS} Charaktere gehen nicht.`, { key: 'timeline-limit' })
     return
   }
-  characterModal.value?.open({ title: '', color: nextLayerColor(timeline.characters), waypoints: [] })
-}
-
-/** Aus der Rollenliste: Charakter nur mit Namen anlegen */
-function addCharacterNamed(title) {
-  if (timeline.characters.length >= MAX_CHARACTERS) {
-    toast.info(`Mehr als ${MAX_CHARACTERS} Charaktere gehen nicht.`, { key: 'timeline-limit' })
-    return
-  }
-  saveCharacter({ title, color: nextLayerColor(timeline.characters), roleId: 0, waypoints: [] })
+  characterModal.value?.open({ title: '', color: nextLayerColor(timeline.characters), lineWidth: 'normal', lineStyle: 'solid', waypoints: [] })
 }
 
 function saveCharacter(values) {
@@ -730,9 +778,8 @@ function saveCharacter(values) {
   } else {
     const id = timelineId('c', timeline.characters.map(character => character.id))
     timeline.characters.push({ ...values, id })
+    // Gleich gewählt: der nächste Klick in eine Zeile schlägt einen Wegpunkt für ihn vor
     activeCharacterId.value = id
-    // Der Weg wird im Werkzeug „Verläufe“ gelegt — direkt dorthin
-    tool.value = 'tracks'
   }
   tidyWaypoints()
   emitChange()
@@ -753,12 +800,12 @@ function removeCharacter(character) {
  * hintereinander bleibt stehen); zwischen zwei Punkten verschiedener Ebenen
  * läuft sie schräg, und diese Strecke ist der Übergang.
  */
-function setWaypoint(layerId, time) {
-  const character = timeline.characters.find(entry => entry.id === activeCharacterId.value)
+function setWaypoint(layerId, time, characterId = activeCharacterId.value) {
+  const character = timeline.characters.find(entry => entry.id === characterId)
   if (!character) {
     toast.info(
       timeline.characters.length
-        ? 'Wähle zuerst einen Charakter — seine Linie oder den Chip oben anklicken.'
+        ? 'Wähle zuerst einen Charakter — klicke seine Linie an.'
         : 'Lege zuerst einen Charakter an.',
       { key: 'timeline-character' }
     )
@@ -774,6 +821,12 @@ function setWaypoint(layerId, time) {
   const index = character.waypoints.findIndex(point => point.time === time && point.layerId === layerId)
   if (index >= 0) selectedWaypoint.value = { characterId: character.id, index }
   emitChange()
+}
+
+/** Aus dem Dialog: Wegpunkt für den gewählten Charakter (der damit auch gewählt ist) */
+function saveWaypoint({ characterId, layerId, time }) {
+  activeCharacterId.value = characterId
+  setWaypoint(layerId, time, characterId)
 }
 
 function removePoint(point) {
@@ -793,12 +846,12 @@ function onTrackClick(event, layer) {
   if (justDragged || !editable.value) return
   const time = snapTime(timeAt(event, event.currentTarget), pxPerSecond.value, event.altKey)
 
-  if (tool.value === 'tracks') {
-    setWaypoint(layer.id, time)
-    return
-  }
-  if (timeline.points.length >= MAX_POINTS) return
-  pointModal.value?.open({ layerId: layer.id, time, title: '', note: '', color: LAYER_COLOR })
+  // Ein Dialog für beides: Punkt oder Wegpunkt eines Verlaufs. Ist ein Charakter
+  // gewählt (Linie oder Chip angeklickt), ist der Wegpunkt für ihn vorgeschlagen.
+  pointModal.value?.open(
+    { layerId: layer.id, time, title: '', note: '', color: 'default' },
+    { characterId: activeCharacterId.value }
+  )
 }
 
 /** Klick neben alle Punkte und Linien (Achse, Namensspalte, Fläche darunter): nichts mehr gewählt */
@@ -822,6 +875,9 @@ let justDragged = false
 function onPointPointerDown(event, point) {
   if (!editable.value || (event.button !== undefined && event.button !== 0)) return
   event.stopPropagation()
+  // Kein Markieren und kein natives Ziehen: ist auf der Seite Text markiert, zöge der
+  // Browser sonst die Markierung und bräche unser Ziehen mit pointercancel ab
+  event.preventDefault()
   drag.value = {
     point,
     startX: event.clientX,
@@ -886,8 +942,9 @@ function stopDrag() {
 
 // ── Wegpunkte ziehen ──────────────────────────────────────────────────
 function onWaypointPointerDown(event, character, index) {
-  if (!editable.value || tool.value !== 'tracks' || (event.button !== undefined && event.button !== 0)) return
+  if (!editable.value || (event.button !== undefined && event.button !== 0)) return
   event.stopPropagation()
+  event.preventDefault()
   event.currentTarget.focus?.()
   selectedWaypoint.value = { characterId: character.id, index }
   activeCharacterId.value = character.id
@@ -912,7 +969,7 @@ function onWaypointPointerDown(event, character, index) {
  * neuer Punkt dazu.
  */
 function onTrackLineClick(character, time, layerId) {
-  if (!editable.value || tool.value !== 'tracks') return
+  if (!editable.value) return
   if (activeCharacterId.value !== character.id) {
     activeCharacterId.value = character.id
     selectedWaypoint.value = null

@@ -34,15 +34,15 @@ use SilverStripe\Core\Validation\ValidationException;
 use SilverStripe\Security\Member;
 
 /**
- * API des Text-Totems (`api/v1/text`): Seitenbaum pro Organisation, Seiten
+ * API des Notizen-Totems (`api/v1/notes`): Seitenbaum pro Organisation, Seiten
  * lesen/anlegen/bearbeiten/verschieben, Sichtbarkeit, Papierkorb, Versionen,
  * Suche und Bilder. Rechte: {@see TextAccess} (Mitglied + Totem aktiv +
- * Sichtbarkeit; ansehen/bearbeiten je Seitentyp, siehe OrgPermissions::TEXT_GROUPS).
+ * Sichtbarkeit; ansehen/bearbeiten je Seitentyp, siehe OrgPermissions::NOTES_GROUPS).
  */
 class TextApiController extends ApiController
 {
-    private static $url_segment = 'api/v1/text';
-    private static $totem = 'text';
+    private static $url_segment = 'api/v1/notes';
+    private static $totem = 'notes';
 
     /** Seitentypen mit Fließtext-Editor — nur dort lassen sich Textstellen kommentieren */
     private const COMMENT_TYPES = ['document', 'script', 'notebook'];
@@ -105,7 +105,7 @@ class TextApiController extends ApiController
 
     // ── Hilfen ──────────────────────────────────────────────────────────
 
-    /** Organisationen des Mitglieds mit aktivem Text-Totem */
+    /** Organisationen des Mitglieds mit aktivem Notizen-Totem */
     private function textOrganizations(Member $member): array
     {
         $orgs = [];
@@ -332,7 +332,7 @@ class TextApiController extends ApiController
     // ── Baum & Seiten ───────────────────────────────────────────────────
 
     /**
-     * GET /api/v1/text?organization=ID — Organisationen mit Text-Totem und der
+     * GET /api/v1/notes?organization=ID — Organisationen mit Notizen-Totem und der
      * Seitenbaum der gewählten (ohne Angabe: der ersten). `roles` sind die
      * OrgRoles der Organisation (für die Sichtbarkeits-Auswahl).
      */
@@ -383,7 +383,7 @@ class TextApiController extends ApiController
         ]);
     }
 
-    /** GET /api/v1/text/page/$ID oder /page?hash=… */
+    /** GET /api/v1/notes/page/$ID oder /page?hash=… */
     public function page(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -398,7 +398,7 @@ class TextApiController extends ApiController
     }
 
     /**
-     * GET /api/v1/text/status/$ID — nur Version und letzte Änderung, damit offene
+     * GET /api/v1/notes/status/$ID — nur Version und letzte Änderung, damit offene
      * Editoren günstig merken, dass jemand anderes gespeichert hat.
      */
     public function status(HTTPRequest $request): HTTPResponse
@@ -420,7 +420,7 @@ class TextApiController extends ApiController
     }
 
     /**
-     * POST /api/v1/text/store {OrganizationID, ParentID?, Title, Type?, Icon?, Content?}
+     * POST /api/v1/notes/store {OrganizationID, ParentID?, Title, Type?, Icon?, Content?}
      */
     public function store(HTTPRequest $request): HTTPResponse
     {
@@ -496,7 +496,7 @@ class TextApiController extends ApiController
     }
 
     /**
-     * PUT /api/v1/text/update/$ID {Title?, Icon?, Content?, BaseVersion?, Force?, …Typfelder}
+     * PUT /api/v1/notes/update/$ID {Title?, Icon?, Content?, BaseVersion?, Force?, …Typfelder}
      *
      * Konfliktwarnung: Wird mit einer BaseVersion gespeichert, die nicht mehr der
      * aktuellen Version entspricht (jemand anderes hat inzwischen gespeichert),
@@ -576,7 +576,7 @@ class TextApiController extends ApiController
     }
 
     /**
-     * POST /api/v1/text/move/$ID {ParentID, OrderedIDs} — wie im Lager: neue
+     * POST /api/v1/notes/move/$ID {ParentID, OrderedIDs} — wie im Lager: neue
      * Elternseite (0 = oberste Ebene) und die Reihenfolge der Ebene inkl. der Seite.
      */
     public function move(HTTPRequest $request): HTTPResponse
@@ -650,7 +650,7 @@ class TextApiController extends ApiController
     }
 
     /**
-     * POST /api/v1/text/convert/$ID {Type} — Seitentyp wechseln (Dokument ⇄ Skript).
+     * POST /api/v1/notes/convert/$ID {Type} — Seitentyp wechseln (Dokument ⇄ Skript).
      * Was der neue Typ nicht kennt, geht verloren: beim Skript → Dokument die Rollen
      * (samt Besetzungen und Foto-Charakteren), Event-Verknüpfungen und Rollen-Angaben
      * an den Absätzen; beim Dokument → Skript Termin, Datum und Anwesenheit.
@@ -748,7 +748,7 @@ class TextApiController extends ApiController
         return $ids;
     }
 
-    /** POST /api/v1/text/favorite/$ID {Favorite: bool} — Stern an/aus (persönlich) */
+    /** POST /api/v1/notes/favorite/$ID {Favorite: bool} — Stern an/aus (persönlich) */
     public function favorite(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -778,7 +778,7 @@ class TextApiController extends ApiController
     }
 
     /**
-     * GET /api/v1/text/home?organization=ID — Startseite: Notizbücher und die
+     * GET /api/v1/notes/home?organization=ID — Startseite: Notizbücher und die
      * zuletzt bearbeiteten Seiten (sichtbar, nicht im Papierkorb).
      */
     public function home(HTTPRequest $request): HTTPResponse
@@ -831,7 +831,7 @@ class TextApiController extends ApiController
     }
 
     /**
-     * GET/PUT /api/v1/text/pageEvents/$ID {EventIDs} — Events eines Notizbuchs
+     * GET/PUT /api/v1/notes/pageEvents/$ID {EventIDs} — Events eines Notizbuchs
      * (GET liefert zusätzlich die wählbaren Events der Organisation).
      */
     public function pageEvents(HTTPRequest $request): HTTPResponse
@@ -875,7 +875,7 @@ class TextApiController extends ApiController
         return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Gespeichert');
     }
 
-    /** GET /api/v1/text/eventNotebooks/$ID — Notizbücher eines Events (für die Event-Seite) */
+    /** GET /api/v1/notes/eventNotebooks/$ID — Notizbücher eines Events (für die Event-Seite) */
     public function eventNotebooks(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -902,7 +902,7 @@ class TextApiController extends ApiController
     }
 
     /**
-     * GET /api/v1/text/export/$ID?format=pdf|md|json|csv|xlsx[&children=1] —
+     * GET /api/v1/notes/export/$ID?format=pdf|md|json|csv|xlsx[&children=1] —
      * Seite (optional mit allen sichtbaren Unterseiten) als Datei.
      */
     public function export(HTTPRequest $request): HTTPResponse
@@ -933,7 +933,7 @@ class TextApiController extends ApiController
     }
 
     /**
-     * POST /api/v1/text/import (multipart: file, OrganizationID, ParentID?) —
+     * POST /api/v1/notes/import (multipart: file, OrganizationID, ParentID?) —
      * CSV, Markdown, JSON (ToTeam) oder ZIP (Docmost, Notion, Markdown-Ordner)
      * als neue Seiten unter ParentID (0 = oberste Ebene).
      */
@@ -999,7 +999,7 @@ class TextApiController extends ApiController
         return $this->successResponse($result, sprintf('%d Seite%s importiert', $result['created'], $result['created'] === 1 ? '' : 'n'));
     }
 
-    /** PUT /api/v1/text/visibility/$ID {RoleIDs: int[]} — leer = alle Mitglieder */
+    /** PUT /api/v1/notes/visibility/$ID {RoleIDs: int[]} — leer = alle Mitglieder */
     public function visibility(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -1045,13 +1045,13 @@ class TextApiController extends ApiController
 
     // ── Archiv (geschlossene Notizbücher) ───────────────────────────────
 
-    /** POST /api/v1/text/close/$ID — Notizbuch schließen (ins Archiv) */
+    /** POST /api/v1/notes/close/$ID — Notizbuch schließen (ins Archiv) */
     public function close(HTTPRequest $request): HTTPResponse
     {
         return $this->setClosed($request, true);
     }
 
-    /** POST /api/v1/text/reopen/$ID — geschlossenes Notizbuch wieder öffnen */
+    /** POST /api/v1/notes/reopen/$ID — geschlossenes Notizbuch wieder öffnen */
     public function reopen(HTTPRequest $request): HTTPResponse
     {
         return $this->setClosed($request, false);
@@ -1093,7 +1093,7 @@ class TextApiController extends ApiController
         );
     }
 
-    /** GET /api/v1/text/archive/$ID — geschlossene Notizbücher der Organisation (ID) */
+    /** GET /api/v1/notes/archive/$ID — geschlossene Notizbücher der Organisation (ID) */
     public function archive(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -1122,7 +1122,7 @@ class TextApiController extends ApiController
     }
 
     /**
-     * GET /api/v1/text/pageForMap/$ID — Seite eines Plans (Map-ID), für alte Links
+     * GET /api/v1/notes/pageForMap/$ID — Seite eines Plans (Map-ID), für alte Links
      * auf /map/…, /board/…, /seating/… Antwort: { Hash }.
      */
     public function pageForMap(HTTPRequest $request): HTTPResponse
@@ -1142,7 +1142,7 @@ class TextApiController extends ApiController
 
     // ── Papierkorb ──────────────────────────────────────────────────────
 
-    /** DELETE /api/v1/text/remove/$ID — Seite samt Unterseiten in den Papierkorb */
+    /** DELETE /api/v1/notes/remove/$ID — Seite samt Unterseiten in den Papierkorb */
     public function remove(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -1175,7 +1175,7 @@ class TextApiController extends ApiController
         return $this->successResponse([], 'In den Papierkorb verschoben');
     }
 
-    /** GET /api/v1/text/trash/$ID — Papierkorb der Organisation (ID) */
+    /** GET /api/v1/notes/trash/$ID — Papierkorb der Organisation (ID) */
     public function trash(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -1209,7 +1209,7 @@ class TextApiController extends ApiController
         return $this->jsonResponse(['pages' => $entries, 'days' => TextPage::TRASH_DAYS]);
     }
 
-    /** POST /api/v1/text/restore/$ID */
+    /** POST /api/v1/notes/restore/$ID */
     public function restore(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -1233,7 +1233,7 @@ class TextApiController extends ApiController
         return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Seite wiederhergestellt');
     }
 
-    /** DELETE /api/v1/text/purge/$ID — endgültig löschen (nur aus dem Papierkorb) */
+    /** DELETE /api/v1/notes/purge/$ID — endgültig löschen (nur aus dem Papierkorb) */
     public function purge(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -1258,7 +1258,7 @@ class TextApiController extends ApiController
 
     // ── Versionen ───────────────────────────────────────────────────────
 
-    /** GET /api/v1/text/versions/$ID */
+    /** GET /api/v1/notes/versions/$ID */
     public function versions(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -1284,7 +1284,7 @@ class TextApiController extends ApiController
         ]);
     }
 
-    /** GET /api/v1/text/version/$ID — eine Version mit Inhalt (ID = Versions-ID) */
+    /** GET /api/v1/notes/version/$ID — eine Version mit Inhalt (ID = Versions-ID) */
     public function version(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -1300,7 +1300,7 @@ class TextApiController extends ApiController
         return $this->jsonResponse(['version' => $version->toApi(true), 'images' => (object) TextImage::urlsForPage($page)]);
     }
 
-    /** POST /api/v1/text/restoreVersion/$ID — Stand einer Version als neue Änderung übernehmen */
+    /** POST /api/v1/notes/restoreVersion/$ID — Stand einer Version als neue Änderung übernehmen */
     public function restoreVersion(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -1336,7 +1336,7 @@ class TextApiController extends ApiController
     // ── Suche ───────────────────────────────────────────────────────────
 
     /**
-     * GET /api/v1/text/search?q=…&organization=ID — Volltextsuche über Titel und
+     * GET /api/v1/notes/search?q=…&organization=ID — Volltextsuche über Titel und
      * Inhalt (MySQL FULLTEXT, Präfixsuche je Wort); Wörter unter 3 Zeichen, die
      * der Index nicht kennt, per LIKE. Nur sichtbare, nicht gelöschte Seiten.
      */
@@ -1493,7 +1493,7 @@ class TextApiController extends ApiController
     // ── Bilder ──────────────────────────────────────────────────────────
 
     /**
-     * POST /api/v1/text/image/$ID (multipart `file`) — Bild für eine Seite in
+     * POST /api/v1/notes/image/$ID (multipart `file`) — Bild für eine Seite in
      * den Bunny-Speicher der Organisation. Ohne Speicher 409 `needsStorage`.
      */
     public function image(HTTPRequest $request): HTTPResponse
@@ -1585,7 +1585,7 @@ class TextApiController extends ApiController
         return $image;
     }
 
-    /** GET /api/v1/text/images/$ID — frisch signierte Bild-URLs einer Seite */
+    /** GET /api/v1/notes/images/$ID — frisch signierte Bild-URLs einer Seite */
     public function images(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -1622,7 +1622,7 @@ class TextApiController extends ApiController
     }
 
     /**
-     * GET /api/v1/text/protocolAppointments/$ID?q= — Termine der Organisation zur
+     * GET /api/v1/notes/protocolAppointments/$ID?q= — Termine der Organisation zur
      * Auswahl: die kommenden 60 Tage und vergangene (neueste zuerst), max. 60.
      */
     public function protocolAppointments(HTTPRequest $request): HTTPResponse
@@ -1652,7 +1652,7 @@ class TextApiController extends ApiController
         return $this->jsonResponse(['appointments' => $appointments]);
     }
 
-    /** PUT /api/v1/text/protocol/$ID {AppointmentID?: int (0 = keiner), ProtocolDate?: 'Y-m-d'|null} */
+    /** PUT /api/v1/notes/protocol/$ID {AppointmentID?: int (0 = keiner), ProtocolDate?: 'Y-m-d'|null} */
     public function protocol(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -1711,7 +1711,7 @@ class TextApiController extends ApiController
     }
 
     /**
-     * POST /api/v1/text/protocolSync/$ID — "Aus Zusagen übernehmen": Anwesenheit
+     * POST /api/v1/notes/protocolSync/$ID — "Aus Zusagen übernehmen": Anwesenheit
      * einmalig aus den Antworten auf den Termin setzen (überschreibt Änderungen von Hand).
      */
     public function protocolSync(HTTPRequest $request): HTTPResponse
@@ -1740,7 +1740,7 @@ class TextApiController extends ApiController
         );
     }
 
-    /** PUT /api/v1/text/protocolAttendee/$ID {MemberID, Present} — Anwesenheit von Hand setzen */
+    /** PUT /api/v1/notes/protocolAttendee/$ID {MemberID, Present} — Anwesenheit von Hand setzen */
     public function protocolAttendee(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -1779,7 +1779,7 @@ class TextApiController extends ApiController
     }
 
     /**
-     * GET /api/v1/text/appointmentProtocols/$ID — Protokolle eines Termins (ID =
+     * GET /api/v1/notes/appointmentProtocols/$ID — Protokolle eines Termins (ID =
      * Termin), die der Nutzer sehen darf, und die Organisationen, in denen er
      * eins anlegen darf. Für den Termin-Dialog im Kalender.
      */
@@ -1831,7 +1831,7 @@ class TextApiController extends ApiController
     }
 
     /**
-     * POST /api/v1/text/appointmentProtocol/$ID {OrganizationID?} — neues Protokoll
+     * POST /api/v1/notes/appointmentProtocol/$ID {OrganizationID?} — neues Protokoll
      * für den Termin (ID = Termin). Es landet unter der Seite "Protokolle" der
      * Organisation (wird bei Bedarf angelegt); Titel und Datum kommen vom Termin.
      */
@@ -1920,9 +1920,9 @@ class TextApiController extends ApiController
     // ── Sperre ──────────────────────────────────────────────────────────
 
     /**
-     * POST /api/v1/text/lock/$ID {start?, end?} — Seite sperren (sofort oder ab `start`),
+     * POST /api/v1/notes/lock/$ID {start?, end?} — Seite sperren (sofort oder ab `start`),
      * optional bis `end` (danach von selbst entsperrt). Ändert auch eine bestehende
-     * Sperre — das dürfen nur der Ersteller der Seite und wer TEXT_LOCK hat.
+     * Sperre — das dürfen nur der Ersteller der Seite und wer NOTES_LOCK hat.
      */
     public function lock(HTTPRequest $request): HTTPResponse
     {
@@ -1973,7 +1973,7 @@ class TextApiController extends ApiController
         return $this->successResponse(['page' => $this->formatPage($page, $access)], 'Sperre gespeichert');
     }
 
-    /** POST /api/v1/text/unlock/$ID — Sperre (laufend oder geplant) aufheben */
+    /** POST /api/v1/notes/unlock/$ID — Sperre (laufend oder geplant) aufheben */
     public function unlock(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -2051,7 +2051,7 @@ class TextApiController extends ApiController
         return [$comment, $page, $access, null];
     }
 
-    /** GET /api/v1/text/comments/$ID — Kommentare der Seite */
+    /** GET /api/v1/notes/comments/$ID — Kommentare der Seite */
     public function comments(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -2066,7 +2066,7 @@ class TextApiController extends ApiController
     }
 
     /**
-     * POST /api/v1/text/commentStore/$ID {content, quote, prefix, suffix} — neuer
+     * POST /api/v1/notes/commentStore/$ID {content, quote, prefix, suffix} — neuer
      * Kommentar an einer Textstelle; mit {content, parentId} eine Antwort.
      */
     public function commentStore(HTTPRequest $request): HTTPResponse
@@ -2120,7 +2120,7 @@ class TextApiController extends ApiController
         ], 'Kommentar gespeichert');
     }
 
-    /** POST /api/v1/text/commentUpdate/$ID {content} — eigenen Kommentar ändern */
+    /** POST /api/v1/notes/commentUpdate/$ID {content} — eigenen Kommentar ändern */
     public function commentUpdate(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -2149,7 +2149,7 @@ class TextApiController extends ApiController
         return $this->successResponse(['comments' => $this->commentThreads($page, $access)], 'Kommentar gespeichert');
     }
 
-    /** POST /api/v1/text/commentRemove/$ID — eigenen Kommentar (Admins: jeden) samt Antworten löschen */
+    /** POST /api/v1/notes/commentRemove/$ID — eigenen Kommentar (Admins: jeden) samt Antworten löschen */
     public function commentRemove(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();
@@ -2170,7 +2170,7 @@ class TextApiController extends ApiController
         return $this->successResponse(['comments' => $this->commentThreads($page, $access)], 'Kommentar gelöscht');
     }
 
-    /** POST /api/v1/text/commentLike/$ID — "Gefällt mir" umschalten */
+    /** POST /api/v1/notes/commentLike/$ID — "Gefällt mir" umschalten */
     public function commentLike(HTTPRequest $request): HTTPResponse
     {
         $member = $this->requireAuth();

@@ -113,8 +113,8 @@
                     <AppToggle v-model="appt.enableAgenda" label="Tagesordnung" />
                     <!-- Rollen werden pro Event zugeteilt — ohne Event gibt es keinen Rollenplan -->
                     <AppToggle v-if="appt.eventId" v-model="appt.enableRoleCasting" label="Rollenplan" />
-                    <!-- Protokolle leben im Text-Totem -->
-                    <AppToggle v-if="authStore.hasTotem('text')" v-model="appt.enableProtocol" label="Protokoll" />
+                    <!-- Protokolle leben im Notizen-Totem -->
+                    <AppToggle v-if="authStore.hasTotem('notes')" v-model="appt.enableProtocol" label="Protokoll" />
 
                     <div v-if="apptError" class="form-error">{{ apptError }}</div>
                 </template>

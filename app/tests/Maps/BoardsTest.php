@@ -375,7 +375,7 @@ class BoardsTest extends SapphireTest
         $event = OrgEvent::create(['Title' => 'Halloween', 'OrganizationID' => $this->org->ID]);
         $event->write();
         $planner = OrgRole::create(['Title' => 'Eventplanung', 'OrganizationID' => $this->org->ID]);
-        $planner->setPermissionCodes([OrgPermissions::CALENDAR_MANAGE, ...OrgPermissions::textViewCodes()]);
+        $planner->setPermissionCodes([OrgPermissions::CALENDAR_MANAGE, ...OrgPermissions::notesViewCodes()]);
         $planner->write();
         $eventManager = $this->createOrgMember('Planer', $planner);
 

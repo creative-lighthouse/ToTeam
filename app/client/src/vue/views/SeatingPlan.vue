@@ -1,7 +1,7 @@
 <template>
   <div class="section section--SeatingPlanView" :class="{ 'is-embedded': embedded }">
     <div class="seating-view_toolbar">
-      <!-- Eingebettet (Text-Totem): Titel steht in der Seite -->
+      <!-- Eingebettet (Notizen-Totem): Titel steht in der Seite -->
       <label v-if="!embedded" class="seating-view_title">
         <span class="sr-only">Titel des Sitzplans</span>
         <input v-if="plan?.canEdit" v-model="title" maxlength="255" @input="onTitleInput" />
@@ -31,7 +31,7 @@
     <div v-if="loading" class="seating-view_message">Lade Sitzplan…</div>
     <div v-else-if="error" class="seating-view_message seating-view_message--error">
       <p>{{ error }}</p>
-      <AppButton v-if="!embedded" to="/text" variant="primary">Zur Übersicht</AppButton>
+      <AppButton v-if="!embedded" to="/notes" variant="primary">Zur Übersicht</AppButton>
     </div>
     <template v-else>
       <SeatingSidebar
@@ -280,7 +280,7 @@ const NOTICE_MS = 7000
 const IMAGE_REFRESH_MS = 60000
 
 const props = defineProps({
-  // Eingebettet in eine Seite des Text-Totems (TextSeatingPage): Plan-ID statt Route,
+  // Eingebettet in eine Seite des Notizen-Totems (TextSeatingPage): Plan-ID statt Route,
   // bearbeiten nur im Bearbeiten-Modus der Seite
   mapId: { type: [Number, String], default: null },
   embedded: { type: Boolean, default: false },

@@ -121,7 +121,7 @@ function open() {
     emit('toggle', props.page.ID)
     return
   }
-  router.push(`/text/${props.page.Hash}`)
+  router.push(`/notes/${props.page.Hash}`)
   emit('navigate')
 }
 

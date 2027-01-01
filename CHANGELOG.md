@@ -16,9 +16,12 @@
 ## 1.1.0 – 31.12.2026
 
 ### Neu
-- **Zeitablauf**: ein neuer Seitentyp im Texte-Totem für Abläufe über eine festgelegte Zeitspanne — oben die Zeitachse, darunter eine Zeile je Ebene (z. B. je Raum, wahlweise mit einem Raum verknüpft). Effekte setzt du als Punkte in die Zeit, mit Titel, Notiz und Farbe; ziehen geht am Strich, auch in eine andere Ebene.
+- **Zeitablauf**: ein neuer Seitentyp im Notizen-Totem für Abläufe über eine festgelegte Zeitspanne — oben die Zeitachse, darunter eine Zeile je Ebene (z. B. je Raum, wahlweise mit einem Raum verknüpft). Effekte setzt du als Punkte in die Zeit, mit Titel, Notiz und Farbe; ziehen geht am Strich, auch in eine andere Ebene.
 - **Charakterverläufe**: Charaktere wandern als farbige Linie durch die Ebenen — ein Klick sagt „ab hier ist sie oder er in diesem Raum“. So ist auf einen Blick zu sehen, wer wann wo ist.
-- **Skript und Zeitablauf zusammen**: Ordne einem Zeitablauf ein Skript zu, dann sind seine Charaktere die Rollen des Skripts — neue Rollen erscheinen von selbst, umbenannte heißen mit. Eigene Charaktere wie „Technik“ kannst du daneben weiter anlegen. Die Ansicht „Rollen“ gibt es im Zeitablauf immer — dort stehen seine Charaktere mit ihrem Weg, und bei zugeordnetem Skript genau die Rollenliste des Skripts samt Beschreibung und Besetzung.
+- **Skript und Zeitablauf zusammen**: Ordne einem Zeitablauf ein Skript zu, dann sind seine Charaktere die Rollen des Skripts — neue Rollen erscheinen von selbst, umbenannte heißen mit. Eigene Charaktere wie „Technik“ kannst du daneben weiter anlegen. Die Ansicht „Rollen“ gibt es im Zeitablauf immer — dort stehen seine Charaktere mit ihrem Verlauf, und bei zugeordnetem Skript genau die Rollenliste des Skripts samt Beschreibung und Besetzung.
+
+### Verbessert
+- **Aus „Texte“ wird „Notizen“**: das Totem für Notizbücher, Dokumente, Skripte, Tabellen, Zeitabläufe, Boards und Sitzpläne hat einen neuen Namen und eine neue Adresse. Alte Links funktionieren weiter, deine Appbar und alle Rollen-Rechte bleiben wie sie sind.
 
 ## 1.0.0 – 28.12.2026
 

@@ -17,7 +17,7 @@ class TextExportTest extends TextApiTestCase
     {
         TextAccess::reset();
         $response = Director::test(
-            'api/v1/text/export/' . $pageID . '?format=' . $format . ($children ? '&children=1' : ''),
+            'api/v1/notes/export/' . $pageID . '?format=' . $format . ($children ? '&children=1' : ''),
             [],
             null,
             'GET',

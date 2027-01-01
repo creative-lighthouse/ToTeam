@@ -10,7 +10,7 @@
       @click="open = !open"
     >
       <AppOrgLogo :src="store.organization?.LogoURL" :name="store.organization?.Title" :alt="store.organization?.Title" :size="22" radius="5" />
-      <span class="text-org-switcher_title">{{ store.organization?.Title || 'Texte' }}</span>
+      <span class="text-org-switcher_title">{{ store.organization?.Title || 'Notizen' }}</span>
       <ChevronsUpDownIcon v-if="store.organizations.length > 1" :size="14" class="text-org-switcher_chevron" />
     </button>
 
