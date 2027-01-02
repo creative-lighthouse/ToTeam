@@ -8,6 +8,7 @@ import {
   ScriptHeadingNode,
   ScriptBulletListNode,
   ScriptOrderedListNode,
+  ScriptTimecodeNode,
 } from '@utils/textEditor/scriptNodes'
 
 /**
@@ -29,6 +30,7 @@ export function buildTextExtensions({ ctx = {}, pages = () => [], script = false
       heading: ScriptHeadingNode,
       bulletList: ScriptBulletListNode,
       orderedList: ScriptOrderedListNode,
+      timecode: ScriptTimecodeNode,
     })
   }
   return [

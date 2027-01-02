@@ -9,7 +9,26 @@
 
 import { BOARD_COLORS } from '@utils/boardItems'
 
-export const TIMELINE_COLORS = BOARD_COLORS
+/**
+ * Satte Farben zusätzlich zu den (blassen) Board-Farben — nur im Zeitablauf,
+ * Schlüssel `vivid-<name>` (wie TextTimeline::COLORS, Töne in timeline.scss).
+ */
+export const VIVID_COLORS = [
+  { key: 'vivid-black', label: 'Schwarz' },
+  { key: 'vivid-gray', label: 'Dunkelgrau' },
+  { key: 'vivid-red', label: 'Kräftiges Rot' },
+  { key: 'vivid-orange', label: 'Kräftiges Orange' },
+  { key: 'vivid-yellow', label: 'Kräftiges Gelb' },
+  { key: 'vivid-green', label: 'Kräftiges Grün' },
+  { key: 'vivid-teal', label: 'Kräftiges Türkis' },
+  { key: 'vivid-blue', label: 'Kräftiges Blau' },
+  { key: 'vivid-purple', label: 'Kräftiges Lila' },
+  { key: 'vivid-pink', label: 'Kräftiges Pink' },
+]
+
+/** Zwei Reihen für die Farbwahl: blass (wie am Board) und satt */
+export const TIMELINE_COLOR_ROWS = [BOARD_COLORS, VIVID_COLORS]
+export const TIMELINE_COLORS = [...BOARD_COLORS, ...VIVID_COLORS]
 
 export const MIN_DURATION = 10
 export const MAX_DURATION = 24 * 60 * 60
@@ -164,9 +183,27 @@ export function cleanTracks(character, layerIds, duration, taken = new Set()) {
   return raw
     .filter(track => track && typeof track === 'object')
     .slice(0, MAX_TRACKS)
-    .map(track => ({ id: track.id, waypoints: cleanWaypoints(track.waypoints, layerIds, duration) }))
+    .map(track => ({
+      id: track.id,
+      // Bereich vom Beginn des Ablaufs bis zum ersten Wegpunkt (dort gibt es keinen Wegpunkt, an dem er hängen könnte)
+      startArea: !!track.startArea,
+      startLabel: track.startArea ? text(track.startLabel).trim().slice(0, MAX_AREA_LABEL) : '',
+      waypoints: cleanWaypoints(track.waypoints, layerIds, duration),
+    }))
     .filter(track => track.waypoints.length)
     .map(track => ({ ...track, id: uniqueId(track.id, `t${taken.size + 1}`, taken) }))
+    .sort(trackOrder([...layerIds]))
+}
+
+/**
+ * Reihenfolge der Verläufe eines Charakters = ihre Nummer ("Durchlauf 1, 2, …"):
+ * nach der Ebene ihres Starts von oben nach unten, in derselben Ebene der
+ * frühere zuerst (wie TextTimeline::cleanTracks()). Darauf beziehen sich die
+ * Zeitmarken im Skript.
+ */
+export function trackOrder(layerIds) {
+  const row = track => layerIds.indexOf(track.waypoints[0]?.layerId)
+  return (a, b) => row(a) - row(b) || (a.waypoints[0]?.time ?? 0) - (b.waypoints[0]?.time ?? 0)
 }
 
 /** Alle Linien eines Ablaufs: je Verlauf `{ id, character, track }` */

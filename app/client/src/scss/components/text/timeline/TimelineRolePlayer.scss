@@ -1,3 +1,5 @@
+@use "../../../base/variables" as *;
+
 // Rollen-Player: Vorschau eines Verlaufs über die Zeit (TimelineRolePlayer.vue)
 
 .timeline-role-player_body {
@@ -226,5 +228,307 @@
         height: 12px;
         border-radius: 50%;
         background-color: var(--ColorPrimary);
+    }
+}
+
+// ── Skripttext zum Mitsprechen ──────────────────────────────────────────
+// Mit Text wird die Bildfläche flacher, damit alles ohne Scrollen passt
+.timeline-role-player_body.has-script .timeline-role-player_stage {
+    height: min(34dvh, 360px);
+}
+
+.timeline-role-player_script {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 14px;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: var(--BorderRadiusMedium);
+}
+
+.timeline-role-player_countdown {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 1.3em;
+    font-size: 0.8rem;
+    color: var(--ColorGray);
+    font-variant-numeric: tabular-nums;
+
+    strong {
+        color: var(--ColorBlack);
+    }
+}
+
+.timeline-role-player_countdown-bar {
+    flex: 1;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background-color: var(--ColorLightGray);
+
+    span {
+        display: block;
+        height: 100%;
+        background-color: var(--TimelineColor, var(--ColorPrimary));
+    }
+}
+
+.timeline-role-player_passage {
+    text-align: left;
+    max-height: 22dvh;
+    overflow-y: auto;
+
+    p {
+        margin: 0 0 0.35em;
+        padding-left: 10px;
+        border-left: 3px solid transparent;
+        color: var(--ColorGray);
+        font-size: 0.95rem;
+        line-height: 1.4;
+        white-space: pre-line;
+    }
+
+    // Der eigene Text: groß, dunkel, mit Strich in der Farbe der Rolle
+    p.is-own {
+        border-left-color: var(--TimelineColor, var(--ColorPrimary));
+        color: var(--ColorBlack);
+        font-size: 1.25rem;
+        font-weight: 600;
+    }
+
+    p.is-direction {
+        font-style: italic;
+    }
+
+    p.is-heading {
+        font-weight: 700;
+    }
+}
+
+.timeline-role-player_speaker {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--ColorGray);
+}
+
+// Vorschau auf den nächsten Abschnitt
+.timeline-role-player_passage--next {
+    max-height: 3.2em;
+    overflow: hidden;
+    opacity: 0.45;
+
+    p,
+    p.is-own {
+        font-size: 0.85rem;
+        font-weight: 400;
+    }
+}
+
+// ── Player für die ganze Show (TimelineShowPlayer.vue) ──────────────────
+.timeline-show-player_body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    text-align: left;
+}
+
+.timeline-show-player_controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    .timeline-volume {
+        margin-left: auto;
+    }
+}
+
+.timeline-show-player_runs {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.timeline-show-player_select {
+    max-width: 12rem;
+    padding: 0.25rem 0.4rem;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: var(--BorderRadiusSmall);
+    background-color: var(--ColorWhite);
+    color: var(--ColorBlack);
+    font: inherit;
+    font-size: 0.85rem;
+}
+
+// Das Skript der Reihe nach; der aktuelle Eintrag läuft in der Mitte mit
+.timeline-show-player_script {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    height: min(44dvh, 460px);
+    overflow-y: auto;
+    padding: 8px;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: var(--BorderRadiusMedium);
+}
+
+.timeline-show-player_empty {
+    margin: auto;
+    max-width: 28rem;
+    padding: 1rem;
+    text-align: center;
+    font-size: 0.9rem;
+    color: var(--ColorGray);
+}
+
+.timeline-show-player_entry {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+    padding: 6px 8px;
+    border: 0;
+    border-left: 4px solid var(--TimelineColor, var(--ColorDarkGray));
+    border-radius: var(--BorderRadiusSmall);
+    background: none;
+    color: var(--ColorBlack);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    opacity: 0.75;
+    transition: opacity 0.2s ease, background-color 0.2s ease;
+
+    &:hover {
+        background-color: var(--ColorVeryLightGray);
+    }
+
+    &.is-past {
+        opacity: 0.4;
+    }
+
+    // Gerade dran: volle Deckkraft auf der hellen Fläche der Rollenfarbe
+    &.is-active {
+        opacity: 1;
+        background-color: var(--TimelineSurface, var(--ColorVeryLightGray));
+    }
+
+    &.is-point {
+        border-left-style: dotted;
+        font-size: 0.85rem;
+    }
+}
+
+.timeline-show-player_entry-time {
+    flex: none;
+    width: 3.2rem;
+    padding-top: 1px;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ColorGray);
+}
+
+.timeline-show-player_entry-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.timeline-show-player_entry-head {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--ColorGray);
+}
+
+.timeline-show-player_entry-own {
+    font-size: 1.02rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: pre-line;
+}
+
+.timeline-show-player_entry-other {
+    font-size: 0.88rem;
+    line-height: 1.4;
+    color: var(--ColorGray);
+    white-space: pre-line;
+
+    em {
+        font-style: normal;
+        font-weight: 600;
+    }
+}
+
+// Verläufe aller Charaktere: je Zeile Name und Leiste, alle mit derselben Nadel
+.timeline-show-player_tracks {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-height: 26dvh;
+    overflow-y: auto;
+    padding: 6px 0;
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 2px;
+    }
+}
+
+.timeline-show-player_row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.timeline-show-player_row-name {
+    flex: none;
+    width: 8.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--TimelineColor, var(--ColorBlack));
+
+    @include media(max-medium) {
+        width: 5rem;
+    }
+}
+
+.timeline-show-player_row-bar {
+    position: relative;
+    flex: 1;
+    height: 26px;
+    border-radius: var(--BorderRadiusSmall);
+    background-color: var(--ColorVeryLightGray);
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+
+    .timeline-role-player_segment {
+        top: 3px;
+        bottom: 3px;
+        font-size: 0.68rem;
+    }
+
+    // Die Nadel reicht über die Lücke zur nächsten Zeile: wirkt wie eine durchgehende Linie
+    .timeline-role-player_needle {
+        top: -3px;
+        bottom: -3px;
+
+        &::before {
+            content: none;
+        }
     }
 }

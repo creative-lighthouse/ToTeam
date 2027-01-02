@@ -53,7 +53,7 @@
         class="timeline-track_name"
         :x="line.label.x + 18"
         :y="line.label.y"
-      >{{ line.character.title || 'Ohne Namen' }}</text>
+      >{{ line.name }}</text>
       <template v-if="editable">
         <g v-for="handle in line.handles" :key="handle.index">
           <!-- Auf einem Bereich: weißer Ring, sonst ginge der Punkt im Balken unter -->
@@ -70,9 +70,14 @@
             @pointerdown="$emit('handle-down', $event, line.track, handle.index)"
             @keydown="$emit('handle-keydown', $event, line.track, handle.index)"
           />
+          <!-- Beim Ziehen: die Zeit, an der der Punkt gerade liegt -->
+          <g v-if="handle.waypoint === draggedWaypoint" class="timeline-track_drag-time">
+            <rect :x="handle.x - 22" :y="handle.y - 31" width="44" height="18" rx="4" />
+            <text :x="handle.x" :y="handle.y - 22">{{ formatTimelineTime(handle.time) }}</text>
+          </g>
           <!-- Kleines X über dem gewählten Punkt: entfernen ohne Entf-Taste -->
           <g
-            v-if="isSelected(line, handle)"
+            v-else-if="isSelected(line, handle)"
             class="timeline-track_remove"
             role="button"
             tabindex="0"
@@ -121,6 +126,8 @@ const props = defineProps({
   // { trackId, index } des gewählten Wegpunkts
   selected: { type: Object, default: null },
   activeTrackId: { type: String, default: null },
+  // Der Wegpunkt, der gerade gezogen wird (bekommt seine Zeit eingeblendet)
+  draggedWaypoint: { type: Object, default: null },
 })
 defineEmits(['handle-down', 'handle-keydown', 'handle-remove', 'line-click', 'line-menu', 'play'])
 
@@ -189,7 +196,7 @@ const lines = computed(() => {
     if (!handles.length) continue
     // Liegt der Punkt auf einem Balken (beginnt oder endet dort ein Bereich)?
     handles.forEach((handle, position) => {
-      handle.onArea = !!(handle.waypoint.area || handles[position - 1]?.waypoint.area)
+      handle.onArea = !!(handle.waypoint.area || handles[position - 1]?.waypoint.area || (position === 0 && track.startArea))
     })
     // Vor dem ersten und nach dem letzten Stützpunkt waagerecht bis zum Rand
     const points = [[0, handles[0].y], ...handles.map(handle => [handle.x, handle.y]), [width.value, handles.at(-1).y]]
@@ -198,6 +205,12 @@ const lines = computed(() => {
     // Zusammenhängende Bereiche als ein Linienzug (Punktlisten)
     const runs = []
     let open = null
+    // Bereich vom Beginn des Ablaufs bis zum ersten Wegpunkt (immer waagerecht)
+    if (track.startArea && handles[0].x > 0) {
+      const label = track.startLabel
+      areas.push({ index: -1, x1: 0, y1: handles[0].y, x2: handles[0].x, y2: handles[0].y, label: label && handles[0].x >= label.length * AREA_CHAR + 10 ? label : '' })
+      runs.push(open = [[0, handles[0].y], [handles[0].x, handles[0].y]])
+    }
     handles.forEach((handle, position) => {
       if (!handle.waypoint.area) {
         open = null
@@ -217,14 +230,17 @@ const lines = computed(() => {
       areas.push(area)
     })
 
+    // Mehrere Verläufe eines Charakters sind nummeriert ("Zuschauer 2")
+    const number = character.tracks.indexOf(track) + 1
     list.push({
       id,
       character,
       track,
+      name: (character.title || 'Ohne Namen') + (character.tracks.length > 1 ? ` ${number}` : ''),
       path: points.map(([px, py]) => `${px},${py}`).join(' '),
       // Der Name ganz links, dort wo die Linie die Zeitmarke 0:00 trifft
       // (über einem Bereich, der gleich links beginnt, etwas höher)
-      label: { x: 4, y: points[0][1] - (areas.some(area => area.x1 < 110) ? 10 : 5) },
+      label: { x: 4, y: points[0][1] - (areas.some(area => area.x1 < 110) ? 12 : 5) },
       handles,
       areas,
       areaRuns: runs.map(run => run.map(([px, py]) => `${px},${py}`).join(' ')),

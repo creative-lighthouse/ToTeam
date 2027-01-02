@@ -1,6 +1,6 @@
 <template>
   <AppModal ref="modal" class="app-modal--wide timeline-role-player" :class="colorClass" :title="title" @close="close">
-    <div v-if="track" class="timeline-role-player_body">
+    <div v-if="track" class="timeline-role-player_body" :class="{ 'has-script': passages.length }">
       <!-- Was die Rolle gerade sieht: die Bilder der Ebene(n), beim Wechsel überblendet -->
       <div class="timeline-role-player_stage">
         <div
@@ -31,6 +31,37 @@
             <span v-if="cue.note">{{ cue.note }}</span>
           </div>
         </TransitionGroup>
+      </div>
+
+      <!-- Skript: der Abschnitt zwischen zwei Zeitmarken zum Mitsprechen, der eigene Text hervorgehoben -->
+      <div v-if="passages.length" class="timeline-role-player_script">
+        <div class="timeline-role-player_countdown">
+          <template v-if="passage">
+            <span>{{ nextPassage ? 'Nächster Abschnitt in' : 'Noch' }} <strong>{{ formatTimelineTime(Math.ceil(passage.end - time)) }}</strong></span>
+            <span class="timeline-role-player_countdown-bar"><span :style="{ width: `${passageProgress * 100}%` }" /></span>
+          </template>
+          <span v-else-if="nextPassage">Text beginnt in <strong>{{ formatTimelineTime(Math.ceil(nextPassage.time - time)) }}</strong></span>
+        </div>
+        <div v-if="passage" class="timeline-role-player_passage">
+          <p
+            v-for="(piece, index) in passage.pieces"
+            :key="index"
+            :class="{ 'is-own': isOwn(piece), 'is-direction': piece.direction, 'is-heading': piece.heading }"
+          >
+            <span v-if="roleNames(piece)" class="timeline-role-player_speaker">{{ roleNames(piece) }}</span>
+            {{ piece.text }}
+          </p>
+        </div>
+        <div v-if="nextPassage" class="timeline-role-player_passage timeline-role-player_passage--next" aria-hidden="true">
+          <p
+            v-for="(piece, index) in nextPassage.pieces.slice(0, 2)"
+            :key="index"
+            :class="{ 'is-own': isOwn(piece), 'is-direction': piece.direction }"
+          >
+            <span v-if="roleNames(piece)" class="timeline-role-player_speaker">{{ roleNames(piece) }}</span>
+            {{ piece.text }}
+          </p>
+        </div>
       </div>
 
       <!-- Wo der Verlauf gerade ist -->
@@ -114,6 +145,7 @@ import AppModal from '@components/ui/AppModal.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import { PlayIcon, PauseIcon, SkipBackIcon, Volume2Icon, VolumeXIcon, DoorOpenIcon, ArrowRightIcon, MusicIcon } from '@lucide/vue'
 import { formatTimelineTime, clockAt } from '@utils/timelineModel'
+import { scriptPassages, passageAt } from '@utils/scriptPassages'
 
 /**
  * Vorschau eines Verlaufs über die Zeit ("Rollen-Player"): was diese Rolle zu
@@ -124,6 +156,14 @@ import { formatTimelineTime, clockAt } from '@utils/timelineModel'
  * in die neue Ebene geblendet, Bild wie Ton. Vor dem ersten und nach dem
  * letzten Wegpunkt gilt die Ebene, in der die Linie waagerecht weiterläuft.
  *
+ * Hat das zugeordnete Skript Zeitmarken (`cues`), steht der Abschnitt zwischen
+ * der letzten und der nächsten Marke zum Mitsprechen da — der Text der eigenen
+ * Rolle hervorgehoben, der der anderen zum Mitlesen, mit der Zeit bis zum
+ * nächsten Abschnitt. Zeitmarken gelten je Rolle: es zählen nur die Marken in
+ * Absätzen dieser Rolle (utils/scriptPassages.js). Der Durchlauf einer Marke
+ * meint die ganze Show: bei mehreren Verläufen der Rolle gelten die Marken für
+ * alle und die für die Nummer dieses Verlaufs, bei nur einem Verlauf alle.
+ *
  * Eine eigene Uhr (`time`, aus performance.now()) wie beim Mix der Seite; jedes
  * gerade hörbare Musikstück hat ein Audio-Element, das an die Uhr angeglichen wird.
  */
@@ -133,6 +173,9 @@ const props = defineProps({
   images: { type: Object, default: () => ({}) },
   audio: { type: Object, default: () => ({}) },
   volume: { type: Number, default: 0.8 },
+  // Zeitmarken und Text des Skripts (TypeData.ScriptCues) und dessen Rollen (für die Namen)
+  cues: { type: Array, default: () => [] },
+  roles: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['update:volume', 'media-error'])
 
@@ -154,6 +197,30 @@ const title = computed(() => {
   const number = character.value.tracks.indexOf(track.value) + 1
   return character.value.tracks.length > 1 && number ? `${name} · Verlauf ${number}` : name
 })
+// Nummer des Verlaufs unter denen seiner Rolle = der "Durchlauf" der Zeitmarken
+const run = computed(() => (character.value ? character.value.tracks.indexOf(track.value) + 1 : 0))
+// Der Durchlauf einer Zeitmarke meint die ganze Show (z.B. die n-te Gästegruppe). Hat die
+// Rolle mehrere Verläufe, ist dieser der n-te Durchlauf; hat sie nur einen, erlebt er alle
+// Durchläufe — dann zählen ihre Marken für jeden.
+const passages = computed(() => {
+  if (!track.value || !character.value?.roleId) return []
+  const forRun = character.value.tracks.length > 1 ? run.value : null
+  return scriptPassages(props.cues, character.value.roleId, forRun, props.timeline.duration)
+})
+const passageIndex = computed(() => passageAt(passages.value, time.value))
+const passage = computed(() => passages.value[passageIndex.value] ?? null)
+const nextPassage = computed(() => passages.value[passageIndex.value + 1] ?? null)
+const passageProgress = computed(() => {
+  const current = passage.value
+  if (!current || current.end <= current.time) return 0
+  return Math.min(1, Math.max(0, (time.value - current.time) / (current.end - current.time)))
+})
+const isOwn = piece => !!character.value?.roleId && piece.roles.includes(character.value.roleId)
+const roleNames = piece => piece.roles
+  .map(id => props.roles.find(role => role.ID === id)?.Title)
+  .filter(Boolean)
+  .join(', ')
+
 const colorClass = computed(() => `timeline-color--${character.value?.color ?? 'default'}`)
 const clock = computed(() => clockAt(props.timeline.startTime, time.value))
 const layerTitle = id => props.timeline.layers.find(layer => layer.id === id)?.title || 'Ohne Namen'
@@ -166,7 +233,13 @@ function positionAt(at) {
   const waypoints = track.value?.waypoints ?? []
   if (!waypoints.length) return { weights: [], before: null }
   const index = waypoints.findLastIndex(waypoint => waypoint.time <= at)
-  if (index < 0) return { weights: [{ layerId: waypoints[0].layerId, weight: 1 }], before: null }
+  // Vor dem ersten Wegpunkt: der Bereich vom Beginn des Ablaufs hängt am Verlauf
+  if (index < 0) {
+    return {
+      weights: [{ layerId: waypoints[0].layerId, weight: 1 }],
+      before: track.value.startArea ? { area: true, label: track.value.startLabel } : null,
+    }
+  }
   const from = waypoints[index]
   const to = waypoints[index + 1]
   if (!to || to.layerId === from.layerId || to.time <= from.time) {
@@ -244,7 +317,7 @@ const segments = computed(() => {
       title: transition ? `${layerTitle(layerId)} → ${layerTitle(toLayer)}` : (area && label ? label : layerTitle(layerId)),
     })
   }
-  add(0, waypoints[0].time, waypoints[0].layerId, false, false)
+  add(0, waypoints[0].time, waypoints[0].layerId, false, !!track.value.startArea, null, track.value.startLabel)
   waypoints.forEach((waypoint, index) => {
     const next = waypoints[index + 1]
     if (!next) add(waypoint.time, props.timeline.duration, waypoint.layerId, false, waypoint.area, null, waypoint.label)

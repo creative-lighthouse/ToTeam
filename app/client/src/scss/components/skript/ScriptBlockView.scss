@@ -70,9 +70,9 @@
 .script-block_gutter {
     // Fixed width so every row's role dropdown occupies the same column,
     // regardless of how long its selected role name is — which in turn keeps
-    // the line numbers lined up in their own column right after it.
-    flex: 0 0 7rem;
-    width: 7rem;
+    // the line numbers lined up in their own column right before it.
+    flex: 0 0 8rem;
+    width: 8rem;
     display: flex;
     align-items: center;
     gap: 0.4rem;
@@ -83,6 +83,14 @@
         flex: 0 0 auto;
         width: auto;
     }
+}
+
+// Die Rollenwahl (Bearbeiten) füllt den Rest der Spalte und darf schrumpfen —
+// sonst schöbe sie mit "width: 100%" die Nummer aus der Spalte in den Text
+.script-block_gutter .script-role-dropdown {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
 }
 
 .script-block_line {

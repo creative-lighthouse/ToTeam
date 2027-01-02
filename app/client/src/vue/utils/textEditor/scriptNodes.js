@@ -1,5 +1,7 @@
 import { VueNodeViewRenderer } from '@tiptap/vue-3'
-import { ScriptParagraph, ScriptHeading, ScriptBulletList, ScriptOrderedList } from '@shared/textSchema'
+import { nodeInputRule } from '@tiptap/core'
+import { ScriptParagraph, ScriptHeading, ScriptBulletList, ScriptOrderedList, Timecode } from '@shared/textSchema'
+import { parseTimelineTime } from '@utils/timelineModel'
 import ScriptBlockView from '@components/skript/ScriptBlockView.vue'
 
 // Skript-Seiten: jeder Block der obersten Ebene (Absatz, Überschrift, Liste) ist
@@ -31,6 +33,23 @@ export const ScriptParagraphNode = withScriptView(ScriptParagraph)
 export const ScriptHeadingNode = withScriptView(ScriptHeading)
 export const ScriptBulletListNode = withScriptView(ScriptBulletList)
 export const ScriptOrderedListNode = withScriptView(ScriptOrderedList)
+
+/**
+ * Zeitmarke im Skript: `[1:30]` getippt wird beim Schließen der Klammer zur
+ * Marke. (Die Regel gibt es nur hier — in anderen Seitentypen bleibt so etwas Text.)
+ */
+export const ScriptTimecodeNode = Timecode.extend({
+  addInputRules() {
+    return [
+      nodeInputRule({
+        // Ohne Fanggruppe: nodeInputRule ersetzt sonst nur die Gruppe und ließe die Klammern stehen
+        find: /\[\d{1,3}:[0-5]\d(?::[0-5]\d)?\]$/,
+        type: this.type,
+        getAttributes: match => ({ time: parseTimelineTime(match[0].slice(1, -1)) ?? 0, run: 0 }),
+      }),
+    ]
+  },
+})
 
 /** Zählt der Block bei den Zeilennummern? (Regieanweisungen und Überschriften nicht) */
 export function countsTowardsNumbering(node) {

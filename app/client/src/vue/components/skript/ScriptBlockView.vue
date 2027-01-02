@@ -9,6 +9,8 @@
     :data-toc-index="isTopLevel && node.type.name === 'heading' ? topIndex : undefined"
   >
     <span v-if="isTopLevel && node.type.name !== 'heading'" class="script-block_gutter" contenteditable="false">
+      <!-- Zeilennummer ganz links, davor die Rolle -->
+      <span class="script-block_line">{{ lineNumber }}</span>
       <ScriptRoleDropdown
         v-if="editorCtx.editable"
         :roles="ctx.roles"
@@ -27,7 +29,6 @@
         >{{ roleTitles }}</button>
         <span v-else class="script-block_role-badge script-block_role-badge--empty" />
       </template>
-      <span class="script-block_line">{{ lineNumber }}</span>
     </span>
     <NodeViewContent
       :as="contentTag"

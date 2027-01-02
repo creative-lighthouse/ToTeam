@@ -15,15 +15,48 @@
     --TimelineColor: var(--ColorDarkGray);
 }
 
+// Satte Farben (nur im Zeitablauf, Schlüssel `vivid-<name>`): kräftig genug für
+// helle wie dunkle Flächen; die Fläche dazu ist der Ton, stark aufgehellt
+$timeline-vivid-colors: (
+    "gray": #6b7280,
+    "red": #e5322d,
+    "orange": #f57c00,
+    "yellow": #e3b200,
+    "green": #2e9e44,
+    "teal": #0a9b9b,
+    "blue": #1f6feb,
+    "purple": #8e44d6,
+    "pink": #e0409a,
+);
+
+@each $key, $tone in $timeline-vivid-colors {
+    .timeline-color--vivid-#{$key} {
+        --TimelineColor: #{$tone};
+        --TimelineSurface: color-mix(in srgb, #{$tone} 18%, var(--ColorWhite));
+    }
+}
+
+// "Schwarz" folgt dem Thema (im Dunkelmodus hell)
+.timeline-color--vivid-black {
+    --TimelineColor: var(--ColorBlack);
+    --TimelineSurface: color-mix(in srgb, var(--ColorBlack) 14%, var(--ColorWhite));
+}
+
 // ── Farbwahl (TimelineColorPicker) ──────────────────────────────────────
 
 .timeline-colors {
     display: flex;
+    flex-direction: column;
+    gap: 8px;
+    // Platz für den Ring um die gewählte Farbe
+    padding: 4px;
+}
+
+.timeline-colors_row {
+    display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 10px;
-    // Platz für den Ring um die gewählte Farbe
-    padding: 4px;
 }
 
 .timeline-colors_swatch {
@@ -64,6 +97,15 @@
     &:focus-visible {
         outline: 2px solid var(--ColorPrimary);
         outline-offset: 2px;
+    }
+
+    // Satte Farben: ganz gefüllt, der Haken hell
+    &.is-vivid {
+        background: var(--TimelineColor);
+
+        &.is-selected::after {
+            border-color: var(--ColorWhite);
+        }
     }
 }
 

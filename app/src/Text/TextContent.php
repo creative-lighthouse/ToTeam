@@ -50,6 +50,8 @@ class TextContent
         'callout'        => ['kind'],
         'decision'       => [],
         'pageLink'       => ['pageId'],
+        // Zeitmarke im Skript (Sekunden ab Beginn, optional nur für einen Durchlauf)
+        'timecode'       => ['time', 'run'],
         'text'           => [],
     ];
 
@@ -159,6 +161,9 @@ class TextContent
         if ($type === 'pageLink' && !isset($attrs['pageId'])) {
             return null;
         }
+        if ($type === 'timecode' && !isset($attrs['time'])) {
+            return null;
+        }
         if ($type === 'heading' && !isset($attrs['level'])) {
             $attrs['level'] = 2;
         }
@@ -245,6 +250,10 @@ class TextContent
                 $id = is_numeric($value) ? (int) $value : 0;
                 $allowed = $this->context['pageIds'] ?? null;
                 return $id > 0 && ($allowed === null || in_array($id, $allowed, true)) ? $id : null;
+            case 'time':
+                return is_numeric($value) ? max(0, min(TextTimeline::MAX_DURATION, (int) round((float) $value))) : null;
+            case 'run':
+                return is_numeric($value) && (int) $value > 0 ? min((int) $value, TextTimeline::MAX_TRACKS) : null;
             case 'roleIds':
                 $allowed = $this->context['roleIds'] ?? null;
                 if ($allowed === null || !is_array($value)) {
@@ -326,6 +335,81 @@ class TextContent
         } elseif ($type === 'tableRow') {
             $out .= "\n";
         }
+    }
+
+    /**
+     * Ein Skript als Folge von Zeitmarken und Textstücken, in Lesereihenfolge —
+     * für den Rollen-Player des Zeitablaufs (der daraus je Durchlauf die
+     * Abschnitte zwischen den Marken bildet, siehe utils/scriptPassages.js):
+     *
+     *   ['t' => 'mark', 'time' => 90, 'run' => 0, 'block' => 3, 'roles' => [7]]
+     *   ['t' => 'text', 'block' => 3, 'roles' => [7], 'direction' => false, 'heading' => false, 'text' => '…']
+     *
+     * Ein Textstück ist der Text eines Blocks der obersten Ebene bis zur
+     * nächsten Marke bzw. zum Blockende. Ohne jede Marke kommt nichts zurück.
+     */
+    public static function timecodeTokens(array $doc): array
+    {
+        $tokens = [];
+        $marks = 0;
+        foreach (array_values($doc['content'] ?? []) as $index => $block) {
+            if (!is_array($block)) {
+                continue;
+            }
+            $buffer = '';
+            $flush = function () use (&$buffer, &$tokens, $block, $index) {
+                $text = trim(preg_replace('/[ \t]+/', ' ', $buffer) ?? '');
+                $buffer = '';
+                if ($text === '') {
+                    return;
+                }
+                $tokens[] = [
+                    't'         => 'text',
+                    'block'     => $index,
+                    'roles'     => array_values(array_map('intval', (array) ($block['attrs']['roleIds'] ?? []))),
+                    'direction' => !empty($block['attrs']['isDirection']),
+                    'heading'   => ($block['type'] ?? '') === 'heading',
+                    'text'      => $text,
+                ];
+            };
+            $roles = array_values(array_map('intval', (array) ($block['attrs']['roleIds'] ?? [])));
+            $walk = function (array $node) use (&$walk, &$buffer, &$tokens, &$marks, $flush, $roles, $index) {
+                $type = $node['type'] ?? '';
+                if ($type === 'timecode') {
+                    $flush();
+                    $tokens[] = [
+                        't'     => 'mark',
+                        'time'  => (int) ($node['attrs']['time'] ?? 0),
+                        'run'   => (int) ($node['attrs']['run'] ?? 0),
+                        // Eine Marke gehört zu den Rollen ihres Blocks: nur in deren Player zählt sie
+                        'block' => $index,
+                        'roles' => $roles,
+                    ];
+                    $marks++;
+                    return;
+                }
+                if ($type === 'text') {
+                    $buffer .= $node['text'] ?? '';
+                    return;
+                }
+                if ($type === 'hardBreak') {
+                    $buffer .= "\n";
+                    return;
+                }
+                foreach ($node['content'] ?? [] as $child) {
+                    if (is_array($child)) {
+                        $walk($child);
+                    }
+                }
+                // Listenpunkte und Absätze innerhalb eines Blocks: neue Zeile
+                if (in_array($type, ['paragraph', 'listItem', 'heading'], true)) {
+                    $buffer = rtrim($buffer) . "\n";
+                }
+            };
+            $walk($block);
+            $flush();
+        }
+        return $marks ? $tokens : [];
     }
 
     /**

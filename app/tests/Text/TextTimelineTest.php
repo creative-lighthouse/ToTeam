@@ -267,7 +267,7 @@ class TextTimelineTest extends TextApiTestCase
                         ['time' => 60, 'layerId' => 'l1', 'area' => true, 'label' => '  Pause  '],
                         ['time' => 120, 'layerId' => 'l2', 'label' => 'ohne Bereich kein Text'],
                     ]],
-                    ['id' => 't1', 'waypoints' => [['time' => 30, 'layerId' => 'l2', 'area' => true]]], // doppelte ID
+                    ['id' => 't1', 'startArea' => true, 'startLabel' => 'Pause', 'waypoints' => [['time' => 30, 'layerId' => 'l2', 'area' => true]]], // doppelte ID
                     ['id' => 't3', 'waypoints' => [['time' => 30, 'layerId' => 'l9']]],                  // nur unbekannte Ebene: fällt weg
                     'kaputt',
                 ]],
@@ -288,6 +288,9 @@ class TextTimelineTest extends TextApiTestCase
             $tracks[0]['waypoints']
         );
         $this->assertSame([['time' => 30, 'layerId' => 'l2', 'area' => true, 'label' => '']], $tracks[1]['waypoints']);
+        // Bereich vom Beginn des Ablaufs bis zum ersten Wegpunkt hängt am Verlauf
+        $this->assertSame([false, ''], [$tracks[0]['startArea'], $tracks[0]['startLabel']]);
+        $this->assertSame([true, 'Pause'], [$tracks[1]['startArea'], $tracks[1]['startLabel']]);
         $this->assertSame($timeline, TextTimeline::sanitize($timeline));
 
         // Im CSV stehen die Verläufe nummeriert und der Bereich in der letzten Spalte
@@ -300,6 +303,59 @@ class TextTimelineTest extends TextApiTestCase
         $page = $this->createPage('Showablauf', 0, 'timeline');
         $saved = $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['Content' => $timeline])['data']['page']['Content'];
         $this->assertSame($timeline['characters'], $saved['characters']);
+    }
+
+    public function testScriptTimecodesReachThePlayerAndTracksAreNumberedFromTheTop(): void
+    {
+        $script = $this->createPage('Stück', 0, 'script');
+        $role = ScriptRole::create(['Title' => 'Benito', 'PageID' => $script['ID']]);
+        $role->write();
+        $mark = fn (mixed $time, mixed $run = null) => ['type' => 'timecode', 'attrs' => array_filter(['time' => $time, 'run' => $run], fn ($v) => $v !== null)];
+        $saved = $this->apiOk($this->editor, 'PUT', 'update/' . $script['ID'], ['Content' => ['type' => 'doc', 'content' => [
+            ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Vor jeder Marke']]],
+            ['type' => 'paragraph', 'attrs' => ['roleIds' => [$role->ID]], 'content' => [
+                $mark(30),
+                ['type' => 'text', 'text' => 'Willkommen! '],
+                $mark(45.4, 2),
+                ['type' => 'text', 'text' => 'Nur im zweiten Durchlauf.'],
+                $mark('quatsch'),                       // ohne gültige Zeit: fällt weg
+            ]],
+            ['type' => 'paragraph', 'attrs' => ['isDirection' => true], 'content' => [['type' => 'text', 'text' => 'Licht aus']]],
+        ]]])['data']['page']['Content'];
+        $marks = array_values(array_filter($saved['content'][1]['content'], fn ($node) => $node['type'] === 'timecode'));
+        $this->assertSame([['time' => 30], ['time' => 45, 'run' => 2]], array_column($marks, 'attrs'));
+        // Die Marken zählen nicht zum Text (Suche)
+        $this->assertStringContainsString('Willkommen! Nur im zweiten Durchlauf.', \App\Text\TextContent::plainText($saved));
+
+        $tokens = \App\Text\TextContent::timecodeTokens($saved);
+        $this->assertSame(['text', 'mark', 'text', 'mark', 'text', 'text'], array_column($tokens, 't'));
+        $this->assertSame(['t' => 'mark', 'time' => 45, 'run' => 2, 'block' => 1, 'roles' => [$role->ID]], $tokens[3]);
+        $this->assertSame([$role->ID], $tokens[2]['roles']);
+        $this->assertSame('Willkommen!', $tokens[2]['text']);
+        $this->assertTrue($tokens[5]['direction']);
+        // Ohne Marken braucht der Player nichts
+        $this->assertSame([], \App\Text\TextContent::timecodeTokens(['type' => 'doc', 'content' => [$saved['content'][0]]]));
+
+        // Der Zeitablauf bekommt sie mit; seine Verläufe sind nach dem Start von oben nach unten nummeriert
+        $page = $this->createPage('Showablauf', 0, 'timeline');
+        $timeline = $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['ScriptPageID' => $script['ID'], 'Content' => [
+            'type'     => 'timeline',
+            'duration' => 300,
+            'layers'   => [['id' => 'l1', 'title' => 'Eingang'], ['id' => 'l2', 'title' => 'Labor']],
+            'characters' => [['id' => 'c1', 'title' => 'Benito', 'tracks' => [
+                ['id' => 'unten', 'waypoints' => [['time' => 0, 'layerId' => 'l2']]],
+                ['id' => 'spaeter', 'waypoints' => [['time' => 50, 'layerId' => 'l1'], ['time' => 90, 'layerId' => 'l2']]],
+                ['id' => 'oben', 'waypoints' => [['time' => 10, 'layerId' => 'l1']]],
+            ]]],
+        ]])['data']['page'];
+        $this->assertSame(['oben', 'spaeter', 'unten'], array_column($timeline['Content']['characters'][0]['tracks'], 'id'));
+        $this->assertSame($tokens, $timeline['TypeData']['ScriptCues']);
+
+        // Das Skript kennt Dauer und Durchläufe seines Zeitablaufs (zum Takten)
+        $scriptPage = $this->apiOk($this->editor, 'GET', 'page/' . $script['ID'])['page'];
+        $this->assertSame(300, $scriptPage['TypeData']['Timelines'][0]['Duration']);
+        $this->assertSame(3, $scriptPage['TypeData']['Timelines'][0]['Runs']);
+        $this->assertSame([], $scriptPage['TypeData']['Timelines'][0]['Music']);
     }
 
     public function testWaypointsFollowDeletedLayers(): void
@@ -423,7 +479,7 @@ class TextTimelineTest extends TextApiTestCase
 
         // Das Skript kennt umgekehrt seinen Zeitablauf (Hinweis oben auf der Skript-Seite)
         $script = $this->apiOk($this->reader, 'GET', 'page/' . $scriptID)['page'];
-        $this->assertSame([['ID' => $page['ID'], 'Hash' => $page['Hash'], 'Title' => 'Showablauf']], $script['TypeData']['Timelines']);
+        $this->assertSame([['ID' => $page['ID'], 'Hash' => $page['Hash'], 'Title' => 'Showablauf', 'Duration' => 300, 'Runs' => 0, 'Music' => []]], $script['TypeData']['Timelines']);
         $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['ScriptPageID' => 0]);
         $this->assertSame([], $this->apiOk($this->reader, 'GET', 'page/' . $scriptID)['page']['TypeData']['Timelines']);
         $this->apiOk($this->editor, 'PUT', 'update/' . $page['ID'], ['ScriptPageID' => $scriptID]);

@@ -58,3 +58,154 @@
         text-decoration: underline;
     }
 }
+
+// ── Zeitmarken im Skript ────────────────────────────────────────────────
+// Klein und blass mitten im Text, damit sie den Lesefluss nicht stören
+.text-timecode {
+    display: inline-block;
+    margin: 0 0.25em;
+    padding: 0 0.3em;
+    border-radius: 3px;
+    background-color: var(--ColorVeryLightGray);
+    color: var(--ColorGray);
+    font-size: 0.62em;
+    font-weight: 400;
+    font-style: normal;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+    vertical-align: 0.25em;
+    white-space: nowrap;
+    opacity: 0.75;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.text-editor--editable .text-timecode {
+    cursor: pointer;
+
+    &:hover,
+    &.ProseMirror-selectednode {
+        opacity: 1;
+        box-shadow: 0 0 0 1px var(--ColorPrimary);
+    }
+}
+
+.text-script-page--no-timecodes .text-timecode {
+    display: none;
+}
+
+@media print {
+    .text-timecode {
+        display: none;
+    }
+}
+
+// Leiste über dem Skript: Zeitmarken ein-/ausblenden, einfügen, takten
+.script-timing {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+
+    .button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+    }
+}
+
+.script-timing_toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-right: auto;
+    padding: 0.25rem 0.5rem;
+    border: 0;
+    border-radius: var(--BorderRadiusSmall);
+    background: none;
+    color: var(--ColorGray);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+
+    &[aria-checked="true"] {
+        color: var(--ColorBlack);
+    }
+
+    &:hover {
+        background-color: var(--ColorVeryLightGray);
+    }
+}
+
+// Mitklopf-Modus: schwebt unten über dem Text (über dem Menüband)
+.script-timing-bar {
+    position: sticky;
+    bottom: 100px;
+    z-index: 5;
+    margin-top: 1rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: var(--BorderRadiusMedium);
+    background-color: var(--ColorWhite);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.16);
+}
+
+.script-timing-bar_row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+
+    .button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+    }
+}
+
+.script-timing-bar_time {
+    padding: 0 0.3rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.script-timing-bar_seek {
+    flex: 1;
+    min-width: 120px;
+    accent-color: var(--ColorPrimary);
+    cursor: pointer;
+}
+
+.script-timing-bar_select {
+    max-width: 11rem;
+    padding: 0.25rem 0.4rem;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: var(--BorderRadiusSmall);
+    background-color: var(--ColorWhite);
+    color: var(--ColorBlack);
+    font: inherit;
+    font-size: 0.85rem;
+}
+
+.script-timing-bar_hint {
+    margin: 0.35rem 0 0;
+    font-size: 0.78rem;
+    color: var(--ColorGray);
+
+    kbd {
+        padding: 0 0.3em;
+        border: 1px solid var(--ColorLightGray);
+        border-radius: 3px;
+        font: inherit;
+        font-size: 0.95em;
+    }
+}
+
+.script-timecode-modal_hint {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--ColorGray);
+}

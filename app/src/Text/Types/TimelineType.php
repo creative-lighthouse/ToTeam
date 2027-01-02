@@ -105,6 +105,8 @@ class TimelineType extends TextPageType
         }
 
         return [
+            // Zeitmarken und Text des Skripts für den Rollen-Player (leer ohne Marken)
+            'ScriptCues' => $canViewScript ? TextContent::timecodeTokens(TextContent::decode($script->Content)) : [],
             'Rooms'   => $rooms,
             // Sichtbares Skript verlinkt die Seite, ein unsichtbares nennt nur den Namen
             'Script'  => $script ? self::formatScript($script, (bool) $canViewScript) : null,

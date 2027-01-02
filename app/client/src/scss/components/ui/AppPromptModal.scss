@@ -10,6 +10,8 @@
 }
 
 .app-prompt-modal_text {
+    // .modalform ist ein Raster: der Hinweis geht über alle Spalten
+    grid-column: 1 / -1;
     margin: 0;
     font-size: 14px;
     line-height: 1.5;

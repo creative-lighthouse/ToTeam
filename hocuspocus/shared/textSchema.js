@@ -96,6 +96,50 @@ export const PageLink = Node.create({
   },
 })
 
+/** 90 → "1:30" (wie formatTimelineTime() im Frontend) */
+export function timecodeLabel(time, run = 0) {
+  const total = Math.max(0, Math.round(Number(time) || 0))
+  const minutes = Math.floor(total / 60)
+  const rest = String(total % 60).padStart(2, '0')
+  const clock = minutes < 60 ? `${minutes}:${rest}` : `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${rest}`
+  // Mit Durchlauf steht dessen Nummer vorn: "2· 1:30"
+  return run > 0 ? `${run}· ${clock}` : clock
+}
+
+/**
+ * Zeitmarke mitten im Text eines Skripts: ab hier gilt der Text zur Zeit `time`
+ * (Sekunden ab Beginn des Zeitablaufs). `run` > 0 beschränkt sie auf einen
+ * Durchlauf (den n-ten Verlauf der Rolle), 0 = für alle. Klein und blass
+ * dargestellt; zählt nicht zum Text (Suche, Kommentare, Versionsvergleich).
+ */
+export const Timecode = Node.create({
+  name: 'timecode',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return {
+      time: { default: 0, parseHTML: el => Math.max(0, Number(el.getAttribute('data-timecode')) || 0) },
+      run: { default: 0, parseHTML: el => Math.max(0, Number(el.getAttribute('data-run')) || 0) },
+    }
+  },
+  parseHTML() {
+    return [{ tag: 'span[data-timecode]' }]
+  },
+  renderHTML({ node }) {
+    return ['span', {
+      class: 'text-timecode',
+      'data-timecode': node.attrs.time,
+      'data-run': node.attrs.run || null,
+      contenteditable: 'false',
+    }, timecodeLabel(node.attrs.time, node.attrs.run)]
+  },
+  renderText() {
+    return ''
+  },
+})
+
 /** Hinweisbox (info/warning/success/danger) mit beliebigem Inhalt */
 export const Callout = Node.create({
   name: 'callout',
@@ -177,6 +221,7 @@ export function textSchemaExtensions({ overrides = {}, collaboration = false, li
     node('image', TextImage),
     node('pageLink', PageLink),
     node('callout', Callout),
+    node('timecode', Timecode),
     Decision,
   ]
 }

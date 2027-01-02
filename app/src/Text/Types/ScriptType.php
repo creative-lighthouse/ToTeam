@@ -4,7 +4,9 @@ namespace App\Text\Types;
 
 use App\Skript\ScriptRole;
 use App\Text\TextAccess;
+use App\Text\TextAudio;
 use App\Text\TextPage;
+use App\Text\TextTimeline;
 
 /**
  * Skript (Theaterstück, Moderation …): jeder Block kann Sprecher-Rollen
@@ -67,6 +69,7 @@ class ScriptType extends TextPageType
                         'ID'    => (int) $timeline->ID,
                         'Hash'  => $timeline->Hash,
                         'Title' => (string) $timeline->Title,
+                        ...self::timingData($timeline),
                     ];
                 }
             }
@@ -77,5 +80,34 @@ class ScriptType extends TextPageType
             'Timelines'      => $timelines,
             'CanManageRoles' => $access->canManageRoles && $access->canView($page),
         ];
+    }
+
+    /**
+     * Was das Skript vom Zeitablauf braucht, um Zeitmarken zu setzen
+     * (Mitklopf-Modus): Dauer, wie viele Durchläufe eine Rolle höchstens hat
+     * (Verläufe je Charakter) und die Musik mit ihren Zeiten.
+     */
+    private static function timingData(TextPage $timeline): array
+    {
+        $content = TextTimeline::decode($timeline->Content);
+        $runs = 0;
+        foreach ($content['characters'] as $character) {
+            $runs = max($runs, count($character['tracks']));
+        }
+        $files = TextAudio::urlsForPage($timeline);
+        $music = [];
+        foreach ($content['clips'] as $clip) {
+            $file = $clip['kind'] === 'audio' ? ($files[(string) $clip['fileId']] ?? null) : null;
+            if ($file && $file['url']) {
+                $music[] = [
+                    'id'     => $clip['id'],
+                    'start'  => $clip['start'],
+                    'length' => $clip['length'],
+                    'title'  => $clip['title'] !== '' ? $clip['title'] : $file['title'],
+                    'url'    => $file['url'],
+                ];
+            }
+        }
+        return ['Duration' => (int) $content['duration'], 'Runs' => $runs, 'Music' => $music];
     }
 }

@@ -119,7 +119,13 @@
         <div class="timeline-board" :style="boardStyle">
           <!-- Zeitachse -->
           <div class="timeline-axis">
-            <div class="timeline-axis_head" />
+            <div class="timeline-axis_head">
+              <!-- Die ganze Show: Skript aller Rollen nach der Zeit und alle Verläufe -->
+              <button type="button" class="timeline-show-button" title="Den ganzen Ablauf abspielen" @click="openShowPlayer">
+                <PlayIcon :size="16" aria-hidden="true" />
+                <span>Ablauf</span>
+              </button>
+            </div>
             <div class="timeline-axis_track" :class="{ 'is-seekable': !!mixRange }" @pointerdown="onSeekPointerDown">
               <span
                 v-for="tick in ticks"
@@ -283,6 +289,7 @@
                      dicht neben einem Punkt einen neuen anlegen kann; per Tastatur (Enter)
                      öffnet sie weiter den Dialog. -->
                 <span
+                  v-context-menu.pointer="editable ? (event => openPointMenu(event, entry.point)) : null"
                   class="timeline-point_grip"
                   :class="{ 'is-grabbable': editable }"
                   role="presentation"
@@ -359,6 +366,7 @@
             :editable="editable"
             :selected="selectedWaypoint"
             :active-track-id="activeTrackId"
+            :dragged-waypoint="drag?.moved ? drag.waypoint ?? null : null"
             @line-menu="openLineMenu"
             @play="openRolePlayer"
             @handle-down="onWaypointPointerDown"
@@ -427,6 +435,19 @@
       :timeline="timeline"
       :images="images"
       :audio="audioFiles"
+      :cues="page.TypeData?.ScriptCues ?? []"
+      :roles="page.TypeData?.Roles ?? []"
+      @media-error="refreshMedia"
+    />
+
+    <!-- Player für die ganze Show: Skript nach der Zeit und alle Verläufe -->
+    <TimelineShowPlayer
+      ref="showPlayer"
+      v-model:volume="volume"
+      :timeline="timeline"
+      :audio="audioFiles"
+      :cues="page.TypeData?.ScriptCues ?? []"
+      :roles="page.TypeData?.Roles ?? []"
       @media-error="refreshMedia"
     />
 
@@ -453,6 +474,7 @@ import TimelineSettingsModal from '@components/text/timeline/TimelineSettingsMod
 import TimelineScriptModal from '@components/text/timeline/TimelineScriptModal.vue'
 import TimelineRolesView from '@components/text/timeline/TimelineRolesView.vue'
 import TimelineRolePlayer from '@components/text/timeline/TimelineRolePlayer.vue'
+import TimelineShowPlayer from '@components/text/timeline/TimelineShowPlayer.vue'
 import { useTextStore } from '@stores/text'
 import AppModal from '@components/ui/AppModal.vue'
 import AppToggle from '@components/ui/AppToggle.vue'
@@ -475,6 +497,7 @@ import {
   timelineId,
   trackLayout,
   trackLines,
+  trackOrder,
   MAX_TRACKS,
   MAX_WAYPOINTS,
   MAX_AREA_LABEL,
@@ -845,6 +868,9 @@ function roomName(layer) {
 // ── Ändern ────────────────────────────────────────────────────────────
 function emitChange() {
   timeline.points.sort((a, b) => a.time - b.time)
+  // Verläufe in der Reihenfolge ihrer Nummer (Start von oben nach unten)
+  const order = trackOrder(timeline.layers.map(layer => layer.id))
+  for (const character of timeline.characters) character.tracks.sort(order)
   emit('change', JSON.parse(JSON.stringify({
     type: 'timeline',
     duration: timeline.duration,
@@ -863,6 +889,8 @@ function emitChange() {
       roleId,
       tracks: tracks.map(track => ({
         id: track.id,
+        startArea: !!track.startArea,
+        startLabel: track.startArea ? track.startLabel ?? '' : '',
         waypoints: track.waypoints.map(({ time, layerId, area, label }) => ({ time, layerId, area: !!area, label: area ? label ?? '' : '' })),
       })),
     })),
@@ -1003,7 +1031,8 @@ function tidyWaypoints() {
     for (const track of character.tracks) {
       track.waypoints = cleanWaypoints(track.waypoints, ids, timeline.duration)
     }
-    character.tracks = character.tracks.filter(track => track.waypoints.length)
+    // … und die übrigen stehen in der Reihenfolge ihrer Nummer (Start von oben nach unten)
+    character.tracks = character.tracks.filter(track => track.waypoints.length).sort(trackOrder([...ids]))
   }
 }
 
@@ -1504,7 +1533,7 @@ function saveWaypoint({ characterId, layerId, time }) {
     return
   }
   show.tracks = true
-  const track = { id: newTrackId(), waypoints: [{ time, layerId, area: false, label: '' }] }
+  const track = { id: newTrackId(), startArea: false, startLabel: '', waypoints: [{ time, layerId, area: false, label: '' }] }
   character.tracks.push(track)
   activeCharacterId.value = character.id
   activeTrackId.value = track.id
@@ -1526,6 +1555,7 @@ function duplicateTrack(character, track) {
   // Versatz: ein Zwanzigstel des Ablaufs, aber nie über das Ende hinaus
   const offset = Math.max(0, Math.min(Math.max(1, Math.round(timeline.duration / 20)), timeline.duration - last))
   const copy = {
+    ...track,
     id: newTrackId(),
     waypoints: track.waypoints.map(waypoint => ({ ...waypoint, time: waypoint.time + offset })),
   }
@@ -1559,11 +1589,21 @@ function openLineMenu(event, character, track, { time }) {
   const next = track.waypoints[index + 1]
   const level = waypoint && (!next || next.layerId === waypoint.layerId)
   const items = []
-  if (waypoint && !waypoint.area) {
+  if (!waypoint) {
+    // Vor dem ersten Wegpunkt: der Bereich vom Beginn des Ablaufs hängt am Verlauf selbst
+    const lead = {
+      get area() { return track.startArea },
+      set area(value) { track.startArea = value },
+      get label() { return track.startLabel },
+      set label(value) { track.startLabel = value },
+    }
+    items.push({ label: track.startArea ? 'Beschriftung ändern…' : 'Als Bereich beschriften…', icon: track.startArea ? PencilIcon : RectangleHorizontalIcon, onClick: () => labelArea(lead) })
+    if (track.startArea) items.push({ label: 'Bereich entfernen', icon: EraserIcon, onClick: () => setArea(lead, false, '') })
+  } else if (!waypoint.area) {
     items.push(level
       ? { label: 'Als Bereich beschriften…', icon: RectangleHorizontalIcon, onClick: () => labelArea(waypoint) }
       : { label: 'Als Bereich markieren', icon: RectangleHorizontalIcon, onClick: () => setArea(waypoint, true, '') })
-  } else if (waypoint) {
+  } else {
     if (level) items.push({ label: 'Beschriftung ändern…', icon: PencilIcon, onClick: () => labelArea(waypoint) })
     items.push({ label: 'Bereich entfernen', icon: EraserIcon, onClick: () => setArea(waypoint, false, '') })
   }
@@ -1584,6 +1624,13 @@ function openRolePlayer(character, track) {
   rolePlayer.value?.open(character, track)
 }
 
+/** Play-Knopf oben links: der Player für die ganze Show */
+const showPlayer = ref(null)
+function openShowPlayer() {
+  if (playing.value) pausePlayback()
+  showPlayer.value?.open()
+}
+
 function setArea(waypoint, area, label) {
   waypoint.area = area
   waypoint.label = area ? label : ''
@@ -1602,6 +1649,31 @@ async function labelArea(waypoint) {
   })
   if (label === null) return
   setArea(waypoint, true, label.trim())
+}
+
+/** Rechtsklick/langes Drücken auf den Strich eines Punkts: bearbeiten, duplizieren, löschen */
+function openPointMenu(event, point) {
+  // Langes Drücken hat schon ein Ziehen begonnen — das Loslassen soll nicht den Dialog öffnen
+  stopDrag()
+  hideTooltip(point)
+  layerMenu.value?.open(event, [
+    { label: 'Bearbeiten', icon: PencilIcon, onClick: () => onPointClick(point) },
+    { label: 'Duplizieren', icon: CopyIcon, onClick: () => duplicatePoint(point) },
+    { label: 'Löschen', icon: Trash2Icon, danger: true, onClick: () => removePoint(point) },
+  ])
+}
+
+/** Kopie in derselben Ebene, einen Rasterschritt später (am Ende: früher), damit sie nicht genau darüber liegt */
+function duplicatePoint(point) {
+  if (timeline.points.length >= MAX_POINTS) {
+    toast.info(`Mehr als ${MAX_POINTS} Punkte gehen nicht.`, { key: 'timeline-limit' })
+    return
+  }
+  const step = Math.max(1, snapStep(pxPerSecond.value) * 2)
+  const time = point.time + step <= timeline.duration ? point.time + step : Math.max(0, point.time - step)
+  timeline.points.push({ ...point, id: timelineId('p', timeline.points.map(entry => entry.id)), time })
+  show.points = true
+  emitChange()
 }
 
 function removePoint(point) {

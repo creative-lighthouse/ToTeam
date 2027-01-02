@@ -140,6 +140,37 @@ a.timeline-bar_script:hover {
     border-right: 1px solid var(--ColorLightGray);
 }
 
+// Play-Knopf für die ganze Show, in der freien Ecke über der Namensspalte
+.timeline-axis_head {
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+}
+
+.timeline-show-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px 5px 9px;
+    border: 1px solid var(--ColorPrimary);
+    border-radius: 999px;
+    background-color: var(--ColorPrimary);
+    color: var(--ColorWhite);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+        opacity: 0.88;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 2px;
+    }
+}
+
 .timeline-axis_track {
     position: relative;
     flex: none;
@@ -679,6 +710,24 @@ a.timeline-bar_script:hover {
     &:hover path,
     &:focus path {
         stroke: var(--ColorWhite);
+    }
+}
+
+// Zeit über dem Punkt, während er gezogen wird
+.timeline-track_drag-time {
+    pointer-events: none;
+
+    rect {
+        fill: var(--ColorBlack);
+    }
+
+    text {
+        fill: var(--ColorWhite);
+        font-size: 11px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        text-anchor: middle;
+        dominant-baseline: central;
     }
 }
 

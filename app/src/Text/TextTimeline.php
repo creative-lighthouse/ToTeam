@@ -27,7 +27,8 @@ namespace App\Text;
  *       {"id": "c1", "title": "Benito", "color": "blue", "lineWidth": "normal",
  *        "lineStyle": "solid", "roleId": 7,
  *        "tracks": [                          // ein Charakter kann mehrere Verläufe (Linien) haben
- *          {"id": "t1", "waypoints": [
+ *          {"id": "t1", "startArea": false, "startLabel": "",   // Bereich vom Beginn bis zum ersten Wegpunkt
+ *           "waypoints": [
  *            {"time": 0, "layerId": "l1", "area": false, "label": ""},
  *            {"time": 35, "layerId": "l2", "area": true, "label": "PAUSE"}]}
  *        ]}
@@ -37,7 +38,10 @@ namespace App\Text;
  * Ein Charakter hat beliebig viele Verläufe (`tracks`, z.B. Zuschauergruppen, die
  * versetzt durch die Räume gehen); Farbe und Strich gehören dem Charakter. Ein
  * älterer Inhalt mit `waypoints` direkt am Charakter wird zu einem Verlauf,
- * Verläufe ohne Wegpunkt fallen weg. `area` an einem Wegpunkt macht die Strecke
+ * Verläufe ohne Wegpunkt fallen weg. Die Verläufe eines Charakters stehen in der
+ * Reihenfolge ihrer Nummer ("Durchlauf 1, 2, …"): nach der Ebene ihres Starts
+ * von oben nach unten, in derselben Ebene der frühere zuerst — darauf beziehen
+ * sich die Zeitmarken im Skript (`run`, siehe TextContent). `area` an einem Wegpunkt macht die Strecke
  * bis zum nächsten (beim letzten: bis zum Ende) zu einem Bereich — ein breiter
  * Balken; `label` steht darin, solange er waagerecht liegt ("PAUSE").
  *
@@ -78,7 +82,12 @@ class TextTimeline
     public const MAX_NOTE = 500;
 
     /** Farbschlüssel wie beim Board ($board-colors in base/variables.scss) */
-    public const COLORS = ['default', 'gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];
+    public const COLORS = [
+        'default', 'gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink',
+        // Satte Farben, nur im Zeitablauf (VIVID_COLORS in utils/timelineModel.js, Töne in timeline.scss)
+        'vivid-black', 'vivid-gray', 'vivid-red', 'vivid-orange', 'vivid-yellow', 'vivid-green', 'vivid-teal',
+        'vivid-blue', 'vivid-purple', 'vivid-pink',
+    ];
 
     public const MAX_CLIPS = 300;
 
@@ -263,11 +272,20 @@ class TextTimeline
                 continue;
             }
             $tracks[] = [
-                'id'        => self::cleanId($track['id'] ?? null, 't' . (count($taken) + 1), $taken),
-                'waypoints' => $waypoints,
+                'id'         => self::cleanId($track['id'] ?? null, 't' . (count($taken) + 1), $taken),
+                // Bereich vom Beginn des Ablaufs bis zum ersten Wegpunkt
+                'startArea'  => !empty($track['startArea']),
+                'startLabel' => !empty($track['startArea']) ? self::cleanText($track['startLabel'] ?? '', self::MAX_AREA_LABEL) : '',
+                'waypoints'  => $waypoints,
             ];
         }
-        return $tracks;
+        // Nummeriert wird nach dem Start: von oben nach unten (Ebene des ersten
+        // Wegpunkts), in derselben Ebene der frühere zuerst — "Durchlauf 1, 2, …"
+        $order = array_flip($layerIds);
+        $keys = array_keys($tracks);
+        usort($keys, fn ($a, $b) => [$order[$tracks[$a]['waypoints'][0]['layerId']], $tracks[$a]['waypoints'][0]['time'], $a]
+            <=> [$order[$tracks[$b]['waypoints'][0]['layerId']], $tracks[$b]['waypoints'][0]['time'], $b]);
+        return array_map(fn ($key) => $tracks[$key], $keys);
     }
 
     /**

@@ -177,7 +177,7 @@ function close() {
 }
 
 function copyTracks(list) {
-  return (list ?? []).map(track => ({ id: track.id, waypoints: track.waypoints.map(waypoint => ({ ...waypoint })) }))
+  return (list ?? []).map(track => ({ ...track, waypoints: track.waypoints.map(waypoint => ({ ...waypoint })) }))
 }
 
 /** Der letzte Wegpunkt nimmt seinen Verlauf mit */
