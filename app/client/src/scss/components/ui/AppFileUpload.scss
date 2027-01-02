@@ -1,18 +1,47 @@
 // Datei-Upload für Modal-Formulare (siehe AppFileUpload.vue). Das Feld selbst
 // (Label-Stil, Abstände) kommt aus .modalform .field (base/forms.scss).
 .app-file-upload {
-    border-radius: var(--BorderRadiusSmall);
-    transition: background-color 0.15s ease, outline-color 0.15s ease;
-    outline: 2px dashed transparent;
-    outline-offset: 4px;
+    // Gestrichelte Ablagefläche mit Link — das Datei-Feld selbst ist unsichtbar
+    .app-file-upload_zone {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        margin: 0;
+        padding: 20px 12px;
+        border: 2px dashed var(--ColorLightGray);
+        border-radius: var(--BorderRadiusMedium);
+        color: var(--ColorGray);
+        font-size: 14px;
+        font-weight: 400;
+        text-align: center;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
 
-    &--dragging {
-        outline-color: var(--ColorPrimary);
+        &:hover {
+            border-color: var(--ColorGray);
+        }
+
+        &--compact {
+            padding: 10px 12px;
+            font-size: 13px;
+        }
+    }
+
+    .app-file-upload_link {
+        color: var(--ColorPrimary);
+        font-weight: 600;
+        text-decoration: underline;
+    }
+
+    &--dragging .app-file-upload_zone {
+        border-color: var(--ColorPrimary);
         background-color: var(--ColorVeryLightGray);
     }
 
-    // Das Datei-Feld ist unsichtbar — der Tastatur-Fokus zeigt sich am Button davor
-    &:has(.app-file-upload_input:focus-visible) .app-file-upload_button {
+    // Tastatur-Fokus zeigt sich an der Fläche
+    &:has(.app-file-upload_input:focus-visible) .app-file-upload_zone {
         outline: 2px solid var(--ColorPrimary);
         outline-offset: 2px;
     }
@@ -23,13 +52,6 @@
         width: 0;
         height: 0;
         overflow: hidden;
-    }
-
-    .app-file-upload_button {
-        display: inline-block;
-        text-align: center;
-        cursor: pointer;
-        margin: 0;
     }
 
     .app-file-upload_list {
@@ -57,6 +79,14 @@
         object-fit: cover;
         border-radius: var(--BorderRadiusSmall);
         flex-shrink: 0;
+    }
+
+    .app-file-upload_preview--icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: var(--ColorVeryLightGray);
+        color: var(--ColorGray);
     }
 
     .app-file-upload_file {

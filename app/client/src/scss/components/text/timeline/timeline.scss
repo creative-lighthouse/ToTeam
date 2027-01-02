@@ -121,3 +121,106 @@
 .modalform .timeline-point-modal_kind {
     align-items: center;
 }
+
+// Bild eines Clips groß ansehen
+.timeline-image-modal_image {
+    display: block;
+    max-width: 100%;
+    max-height: 70dvh;
+    margin: 0 auto;
+    border-radius: var(--BorderRadiusSmall);
+}
+
+// ── Hochladen im Dialog: Balken und Statustext ──────────────────────────
+.modalform .timeline-upload {
+    gap: 6px;
+}
+
+.timeline-upload_bar {
+    position: relative;
+    height: 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background-color: var(--ColorLightGray);
+}
+
+.timeline-upload_fill {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background-color: var(--ColorPrimary);
+    transition: width 0.2s ease;
+}
+
+// Dauer offen (Auswerten, Ablegen bei Bunny): ein Stück läuft hin und her
+.timeline-upload_bar.is-indeterminate .timeline-upload_fill {
+    width: 35%;
+    animation: timeline-upload-slide 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes timeline-upload-slide {
+    from {
+        transform: translateX(-20%);
+    }
+
+    to {
+        transform: translateX(205%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .timeline-upload_bar.is-indeterminate .timeline-upload_fill {
+        width: 100%;
+        animation: none;
+        opacity: 0.5;
+    }
+}
+
+.timeline-upload_text {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--ColorGray);
+    text-align: center;
+}
+
+// ── Charakter-Dialog: Wegpunkte je Verlauf ──────────────────────────────
+.timeline-character-modal_empty {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--ColorGray);
+}
+
+.timeline-character-modal_track {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--ColorGray);
+}
+
+.timeline-character-modal_list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    select {
+        flex: 1;
+        min-width: 0;
+    }
+}
+
+.modalform .field input.timeline-character-modal_time {
+    width: 5.5rem;
+    flex: none;
+}

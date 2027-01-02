@@ -34,7 +34,7 @@ Räumen wechseln, PAUSE-Balken und ganz unten eine Sound-Spur.
   "points": [ { "id": "p1", "layerId": "l1", "time": 150, "title": "Wand umstellen",
                 "note": "", "color": "default" } ],
   "characters": [ { "id": "c1", "title": "Benito", "color": "blue", "roleId": 7,
-                    "waypoints": [ {"time": 0, "layerId": "l1"} ] } ]
+                    "tracks": [ {"id": "t1", "waypoints": [ {"time": 0, "layerId": "l1", "area": false, "label": ""} ] } ] } ]
 }
 ```
 
@@ -54,7 +54,7 @@ Dauer/Startzeit/START- und ENDE-Hinweis in den Einstellungen.
 
 ```json
 "characters": [ { "id": "c1", "title": "Benito", "color": "blue",
-                  "waypoints": [ {"time": 0, "layerId": "l1"}, {"time": 35, "layerId": "l2"} ] } ]
+                  "tracks": [ {"id": "t1", "waypoints": [ {"time": 0, "layerId": "l1"}, {"time": 35, "layerId": "l2", "area": true, "label": "PAUSE"} ] } ] } ]
 ```
 
 Die Wegpunkte sind die **Stützpunkte der Linie**: dazwischen läuft sie geradlinig von Zeile zu
@@ -119,8 +119,8 @@ Liste, gekennzeichnet als „Eigener Charakter".
 
 ## Später
 
-- **Balken** (`spans`): Zeitraum statt Zeitpunkt, auf der Charakterlinie („PAUSE") oder je Ebene
-  („Einlass", „Gehzeit", Sound-Themen).
+- **Balken je Ebene** („Einlass", „Gehzeit", Sound-Themen). Auf der Charakterlinie gibt es sie
+  inzwischen als Bereiche (`area`/`label` am Wegpunkt), ebenso mehrere Verläufe je Charakter (`tracks`).
 - **Unschärfe**: Bereiche wie „Unterschiedlich lange Gehzeit" (Parallelogramm im Vorbild).
 - **Sound-Spur** unter den Ebenen (im Vorbild „Wichtige Sounds / Gespieltes Theme").
 - Verknüpfung mit Terminen/Events.

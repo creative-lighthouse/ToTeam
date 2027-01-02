@@ -160,17 +160,19 @@ function castLabel(role) {
 
 function summary(entry) {
   if (entry.role) return castLabel(entry.role)
-  const count = entry.character.waypoints?.length || 0
-  return count ? `${count} ${count === 1 ? 'Wegpunkt' : 'Wegpunkte'}` : 'Kein Verlauf'
+  const count = entry.character.tracks?.length || 0
+  return count ? (count === 1 ? '1 Verlauf' : `${count} Verläufe`) : 'Kein Verlauf'
 }
 
-/** Der Weg eines Charakters als Text: "0:00 Eingang · 1:30 Labor" */
+/** Die Wege eines Charakters als Text, je Verlauf eine Zeile: "0:00 Eingang · 1:30 Labor" */
 function wayText(character) {
-  if (!character.waypoints?.length) return 'Noch kein Verlauf eingetragen.'
+  if (!character.tracks?.length) return 'Noch kein Verlauf eingetragen.'
   const layers = Object.fromEntries(props.layers.map(layer => [layer.id, layer.title]))
-  return character.waypoints
-    .map(waypoint => `${formatTimelineTime(waypoint.time)} ${layers[waypoint.layerId] || 'Ohne Namen'}`)
-    .join(' · ')
+  return character.tracks
+    .map(track => track.waypoints
+      .map(waypoint => `${formatTimelineTime(waypoint.time)} ${layers[waypoint.layerId] || 'Ohne Namen'}${waypoint.area && waypoint.label ? ` (${waypoint.label})` : ''}`)
+      .join(' · '))
+    .join('\n')
 }
 
 /** „+ Neu“: mit Skript eine Rolle des Skripts, sonst ein eigener Charakter (Dialog der Seite) */

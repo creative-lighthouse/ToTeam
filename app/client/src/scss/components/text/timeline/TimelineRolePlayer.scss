@@ -1,0 +1,230 @@
+// Rollen-Player: Vorschau eines Verlaufs über die Zeit (TimelineRolePlayer.vue)
+
+.timeline-role-player_body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+// Große Fläche: die Bilder der Ebene(n), beim Wechsel übereinander geblendet
+.timeline-role-player_stage {
+    position: relative;
+    height: min(52dvh, 520px);
+    overflow: hidden;
+    border-radius: var(--BorderRadiusMedium);
+    background-color: var(--ColorVeryLightGray);
+}
+
+.timeline-role-player_scene {
+    position: absolute;
+    inset: 0;
+}
+
+// Mehrere Bilder gleichzeitig: nebeneinander, die letzte Reihe mittig
+.timeline-role-player_images {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: center;
+    height: 100%;
+
+    img {
+        width: calc(100% / var(--Columns, 1));
+        height: calc(100% / var(--Rows, 1));
+        padding: 4px;
+        box-sizing: border-box;
+        object-fit: contain;
+    }
+}
+
+.timeline-role-player_empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 100%;
+    color: var(--ColorGray);
+    font-size: 1.3rem;
+    font-weight: 600;
+}
+
+// Eingeblendete Punkte (Effekte) unten links über den Bildern
+.timeline-role-player_cues {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    pointer-events: none;
+}
+
+.timeline-role-player_cue {
+    display: flex;
+    flex-direction: column;
+    max-width: 100%;
+    padding: 8px 12px;
+    border-left: 4px solid var(--TimelineColor, var(--ColorDarkGray));
+    border-radius: var(--BorderRadiusSmall);
+    background-color: var(--ColorWhite);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+    color: var(--ColorBlack);
+    font-size: 0.95rem;
+
+    span {
+        font-size: 0.8rem;
+        color: var(--ColorGray);
+    }
+}
+
+.timeline-role-player-cue-enter-active,
+.timeline-role-player-cue-leave-active {
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.timeline-role-player-cue-enter-from,
+.timeline-role-player-cue-leave-to {
+    opacity: 0;
+    transform: translateY(6px);
+}
+
+// Wo der Verlauf gerade ist
+.timeline-role-player_where {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+}
+
+.timeline-role-player_layer {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--ColorBlack);
+}
+
+.timeline-role-player_area {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background-color: var(--TimelineColor, var(--ColorDarkGray));
+    color: var(--ColorWhite);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.timeline-role-player_music {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
+    min-width: 0;
+    font-size: 0.85rem;
+    color: var(--ColorGray);
+}
+
+.timeline-role-player_controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    .timeline-volume {
+        margin-left: auto;
+    }
+}
+
+.timeline-role-player_time {
+    padding: 0 6px;
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ColorBlack);
+}
+
+// Zeitleiste des Verlaufs: Stationen als Abschnitte, Übergänge schraffiert
+.timeline-role-player_bar {
+    position: relative;
+    height: 40px;
+    border-radius: var(--BorderRadiusSmall);
+    background-color: var(--ColorVeryLightGray);
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 2px;
+    }
+}
+
+.timeline-role-player_segment {
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    box-sizing: border-box;
+    padding: 0 6px;
+    border-left: 2px solid var(--ColorVeryLightGray);
+    background-color: var(--TimelineSurface, var(--ColorLightGray));
+    box-shadow: inset 0 -3px 0 var(--TimelineColor, var(--ColorDarkGray));
+    color: var(--ColorBlack);
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+
+    span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    &.is-transition {
+        background-image: repeating-linear-gradient(-45deg, transparent 0 5px, var(--TimelineColor, var(--ColorDarkGray)) 5px 7px);
+        opacity: 0.6;
+    }
+
+    // Bereich ("Pause"): voll in der Farbe des Charakters
+    &.is-area {
+        background-color: var(--TimelineColor, var(--ColorDarkGray));
+        color: var(--ColorWhite);
+        opacity: 1;
+    }
+}
+
+.timeline-role-player_mark {
+    position: absolute;
+    top: 0;
+    width: 2px;
+    height: 8px;
+    margin-left: -1px;
+    background-color: var(--ColorBlack);
+    pointer-events: none;
+}
+
+.timeline-role-player_needle {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    width: 2px;
+    margin-left: -1px;
+    background-color: var(--ColorPrimary);
+    pointer-events: none;
+
+    &::before {
+        content: '';
+        position: absolute;
+        top: -4px;
+        left: -5px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background-color: var(--ColorPrimary);
+    }
+}

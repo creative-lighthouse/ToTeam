@@ -397,6 +397,10 @@ class TextPage extends DataObject
         if ($this->MapID && $this->isChanged('Title')) {
             TextPlanPages::syncTitleToMap($this);
         }
+        // Zeitablauf: Dateien, die nicht mehr vorkommen, ziehen ins Archiv um
+        if ($this->Type === 'timeline' && $this->isChanged('Content')) {
+            TextFileArchive::schedule($this);
+        }
     }
 
     /**
@@ -564,6 +568,9 @@ class TextPage extends DataObject
         }
         foreach (TextImage::get()->filter('PageID', $this->ID) as $image) {
             $image->delete();
+        }
+        foreach (TextAudio::get()->filter('PageID', $this->ID) as $audio) {
+            $audio->delete();
         }
         foreach ($this->ScriptRoles() as $role) {
             $role->delete();

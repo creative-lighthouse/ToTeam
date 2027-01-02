@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { apiGet, apiPost, apiPut, apiDelete, apiPostForm } from '@utils/api'
+import { apiGet, apiPost, apiPut, apiDelete, apiPostForm, apiUploadForm } from '@utils/api'
 import { toast } from '@utils/toast'
 
 /**
@@ -262,10 +262,12 @@ export const useTextStore = defineStore('text', () => {
   }
 
   /** Bild hochladen; 409 mit `needsStorage`, wenn die Organisation keinen Bunny-Speicher hat */
-  async function uploadImage(pageId, file) {
+  async function uploadImage(pageId, file, onProgress = null) {
     const form = new FormData()
     form.append('file', file)
-    const response = await apiPostForm(`/notes/image/${pageId}`, form)
+    const response = onProgress
+      ? await apiUploadForm(`/notes/image/${pageId}`, form, onProgress)
+      : await apiPostForm(`/notes/image/${pageId}`, form)
     if (response.success && response.data?.image && currentPage.value?.ID === pageId) {
       const image = response.data.image
       currentPage.value.Images = { ...currentPage.value.Images, [image.id]: image }
@@ -273,10 +275,30 @@ export const useTextStore = defineStore('text', () => {
     return response
   }
 
+  /** Frisch signierte URLs der Bilder und Audiodateien einer Seite (sie laufen ab) */
   async function refreshImages(pageId) {
     const response = await apiGet(`/notes/images/${pageId}`, false)
     if (response?.images && currentPage.value?.ID === pageId) {
       currentPage.value.Images = response.images
+      if (response.audio) currentPage.value.Audio = response.audio
+    }
+    return response
+  }
+
+  /**
+   * Audiodatei (Musik im Zeitablauf) hochladen; Länge (`duration`, Sekunden) und
+   * Lautstärkekurve (`peaks`) ermittelt der Browser vorher (utils/timelineMedia.js)
+   */
+  async function uploadAudio(pageId, file, { duration, title = '', peaks = null, onProgress = null }) {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('duration', String(duration))
+    form.append('title', title)
+    if (peaks) form.append('peaks', JSON.stringify(peaks))
+    const response = await apiUploadForm(`/notes/audio/${pageId}`, form, onProgress)
+    if (response.success && response.data?.audio && currentPage.value?.ID === pageId) {
+      const audio = response.data.audio
+      currentPage.value.Audio = { ...currentPage.value.Audio, [audio.id]: audio }
     }
     return response
   }
@@ -477,6 +499,7 @@ export const useTextStore = defineStore('text', () => {
     restoreVersion,
     search,
     uploadImage,
+    uploadAudio,
     importFile,
     refreshImages,
   }

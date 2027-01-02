@@ -78,6 +78,31 @@ class BunnyStorage
         }
     }
 
+    /**
+     * Verschiebt eine Datei innerhalb des Speichers. Bunny kennt kein Verschieben,
+     * also: über eine temporäre Datei herunterladen, am Ziel hochladen, Quelle löschen.
+     * Scheitert ein Schritt, bleibt die Quelle liegen (\RuntimeException).
+     */
+    public function move(string $from, string $to, string $contentType): void
+    {
+        $temp = tempnam(sys_get_temp_dir(), 'bunny');
+        try {
+            try {
+                $this->http()->get($this->storageURL($from), [
+                    'headers' => ['AccessKey' => $this->config->AccessKey],
+                    'sink'    => $temp,
+                    'timeout' => 300,
+                ]);
+            } catch (GuzzleException $e) {
+                throw new \RuntimeException($this->describe($e));
+            }
+            $this->upload($temp, $to, $contentType);
+        } finally {
+            @unlink($temp);
+        }
+        $this->delete($from);
+    }
+
     /** Löscht eine Datei; fehlt sie schon, ist das kein Fehler */
     public function delete(string $path): void
     {

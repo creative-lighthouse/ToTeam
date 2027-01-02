@@ -18,14 +18,30 @@ namespace App\Text;
  *       {"id": "p1", "layerId": "l1", "time": 150, "title": "Wand umstellen",
  *        "note": "", "color": "default"}
  *     ],
+ *     "clips": [                              // Musik (`audio`, so lang wie die Datei) und Bilder
+ *       {"id": "m1", "layerId": "l1", "kind": "audio",  // (`image`, über `length` Sekunden) in einer Ebene;
+ *        "fileId": 5, "start": 30, "length": 184.5,     // `fileId` = TextAudio bzw. TextImage der Seite
+ *        "title": "Theme"}
+ *     ],
  *     "characters": [                         // Verläufe über die Ebenen hinweg
  *       {"id": "c1", "title": "Benito", "color": "blue", "lineWidth": "normal",
  *        "lineStyle": "solid", "roleId": 7,
- *        "waypoints": [{"time": 0, "layerId": "l1"}, {"time": 35, "layerId": "l2"}]}
+ *        "tracks": [                          // ein Charakter kann mehrere Verläufe (Linien) haben
+ *          {"id": "t1", "waypoints": [
+ *            {"time": 0, "layerId": "l1", "area": false, "label": ""},
+ *            {"time": 35, "layerId": "l2", "area": true, "label": "PAUSE"}]}
+ *        ]}
  *     ]
  *   }
  *
- * Die Wegpunkte eines Charakters sind die Stützpunkte seiner Linie: dazwischen
+ * Ein Charakter hat beliebig viele Verläufe (`tracks`, z.B. Zuschauergruppen, die
+ * versetzt durch die Räume gehen); Farbe und Strich gehören dem Charakter. Ein
+ * älterer Inhalt mit `waypoints` direkt am Charakter wird zu einem Verlauf,
+ * Verläufe ohne Wegpunkt fallen weg. `area` an einem Wegpunkt macht die Strecke
+ * bis zum nächsten (beim letzten: bis zum Ende) zu einem Bereich — ein breiter
+ * Balken; `label` steht darin, solange er waagerecht liegt ("PAUSE").
+ *
+ * Die Wegpunkte eines Verlaufs sind die Stützpunkte seiner Linie: dazwischen
  * läuft sie geradlinig von Ebene zu Ebene (die Strecke dazwischen ist also der
  * Übergang und so lang wie der Abstand der beiden Zeiten), vor dem ersten und
  * nach dem letzten waagerecht bis zum Rand. Zwei Wegpunkte in derselben Ebene
@@ -44,8 +60,8 @@ namespace App\Text;
  * und {@see self::withRoles()} hält beide Seiten gleich (siehe TimelineType).
  * Ohne Skript ist `roleId` überall 0.
  *
- * Geplant, aber noch nicht umgesetzt: Balken über einen Zeitraum (PAUSE,
- * Gehzeiten) und Sound-Spuren (siehe docs/plan-zeitablauf.md).
+ * Geplant, aber noch nicht umgesetzt: Flächen zwischen zwei Verläufen
+ * (Gehzeiten, siehe docs/plan-zeitablauf.md).
  */
 class TextTimeline
 {
@@ -56,11 +72,22 @@ class TextTimeline
     public const MAX_POINTS = 1000;
     public const MAX_CHARACTERS = 40;
     public const MAX_WAYPOINTS = 200;
+    public const MAX_TRACKS = 20;
+    public const MAX_AREA_LABEL = 40;
     public const MAX_TITLE = 120;
     public const MAX_NOTE = 500;
 
     /** Farbschlüssel wie beim Board ($board-colors in base/variables.scss) */
     public const COLORS = ['default', 'gray', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink'];
+
+    public const MAX_CLIPS = 300;
+
+    /**
+     * Arten von Clips: `audio` (Musik — eine Audiodatei ab einem Zeitpunkt, so
+     * lang wie die Datei) und `image` (ein Bild über eine Zeitspanne). Sie
+     * liegen wie Punkte in einer beliebigen Ebene.
+     */
+    public const CLIP_KINDS = ['audio', 'image'];
 
     /** Strichstärke und Strichart eines Verlaufs (wie LINE_WIDTHS/LINE_STYLES in utils/timelineModel.js) */
     public const LINE_WIDTHS = ['thin', 'normal', 'thick'];
@@ -79,6 +106,7 @@ class TextTimeline
             'endNote'   => '',
             'layers'     => [['id' => 'l1', 'title' => 'Ebene 1', 'roomId' => 0]],
             'points'     => [],
+            'clips'      => [],
             'characters' => [],
         ];
     }
@@ -94,7 +122,12 @@ class TextTimeline
      * wird zum leeren. Punkte ohne gültige Ebene fallen weg (wie Verbindungen
      * ohne Endpunkt am Board), statt das ganze Speichern abzulehnen.
      */
-    public static function sanitize(array|string|null $data): array
+    /**
+     * @param array{image: int[], audio: int[]}|null $files IDs der Dateien der Seite
+     *   ({@see TextImage}, {@see TextAudio}), auf die Clips zeigen dürfen; null =
+     *   nicht prüfen (gespeicherten Inhalt lesen)
+     */
+    public static function sanitize(array|string|null $data, ?array $files = null): array
     {
         if (is_string($data)) {
             $data = strlen($data) <= TextContent::MAX_BYTES ? json_decode($data, true) : null;
@@ -123,6 +156,39 @@ class TextTimeline
         }
         $layerIds = array_column($layers, 'id');
 
+        $clips = [];
+        $clipIds = [];
+        foreach ((array) ($data['clips'] ?? []) as $index => $raw) {
+            if (count($clips) >= self::MAX_CLIPS || !is_array($raw)) {
+                continue;
+            }
+            $layerId = (string) ($raw['layerId'] ?? '');
+            $kind = $raw['kind'] ?? null;
+            $fileId = (int) ($raw['fileId'] ?? 0);
+            if (!in_array($layerId, $layerIds, true) || !in_array($kind, self::CLIP_KINDS, true) || $fileId <= 0) {
+                continue;
+            }
+            if ($files !== null && !in_array($fileId, $files[$kind] ?? [], true)) {
+                continue;
+            }
+            $start = max(0, min($duration, (int) round((float) ($raw['start'] ?? 0))));
+            $length = round(max(1, min(self::MAX_DURATION, (float) ($raw['length'] ?? 1))), 1);
+            // Ein Bild endet spätestens mit dem Ablauf; Musik ist so lang wie ihre Datei
+            if ($kind === 'image') {
+                $length = max(1, min($length, $duration - $start));
+            }
+            $clips[] = [
+                'id'      => self::cleanId($raw['id'] ?? null, 'm' . ($index + 1), $clipIds),
+                'layerId' => $layerId,
+                'kind'    => $kind,
+                'fileId'  => $fileId,
+                'start'   => $start,
+                'length'  => $length,
+                'title'   => self::cleanText($raw['title'] ?? '', self::MAX_TITLE),
+            ];
+        }
+        usort($clips, fn ($a, $b) => $a['start'] <=> $b['start']);
+
         $points = [];
         $pointIds = [];
         foreach ((array) ($data['points'] ?? []) as $index => $raw) {
@@ -146,6 +212,7 @@ class TextTimeline
 
         $characters = [];
         $characterIds = [];
+        $trackIds = [];
         foreach ((array) ($data['characters'] ?? []) as $index => $raw) {
             if (count($characters) >= self::MAX_CHARACTERS || !is_array($raw)) {
                 continue;
@@ -158,7 +225,7 @@ class TextTimeline
                 'lineStyle' => in_array($raw['lineStyle'] ?? null, self::LINE_STYLES, true) ? $raw['lineStyle'] : 'solid',
                 // Rolle des verknüpften Skripts (0 = eigener Charakter), siehe withRoles()
                 'roleId'    => max(0, (int) ($raw['roleId'] ?? 0)),
-                'waypoints' => self::cleanWaypoints($raw['waypoints'] ?? [], $layerIds, $duration),
+                'tracks'    => self::cleanTracks($raw, $layerIds, $duration, $trackIds),
             ];
         }
 
@@ -170,12 +237,41 @@ class TextTimeline
             'endNote'    => self::cleanText($data['endNote'] ?? '', self::MAX_TITLE),
             'layers'     => $layers,
             'points'     => $points,
+            'clips'      => $clips,
             'characters' => $characters,
         ];
     }
 
     /**
-     * Wegpunkte eines Charakters: nur bekannte Ebenen, Zeiten im Ablauf, nach
+     * Verläufe eines Charakters (IDs über den ganzen Ablauf eindeutig); ein
+     * älterer Inhalt mit `waypoints` am Charakter wird zu einem Verlauf.
+     *
+     * @param string[] $layerIds
+     */
+    private static function cleanTracks(array $character, array $layerIds, int $duration, array &$taken): array
+    {
+        $raw = is_array($character['tracks'] ?? null)
+            ? $character['tracks']
+            : (is_array($character['waypoints'] ?? null) ? [['waypoints' => $character['waypoints']]] : []);
+        $tracks = [];
+        foreach ($raw as $track) {
+            if (count($tracks) >= self::MAX_TRACKS || !is_array($track)) {
+                continue;
+            }
+            $waypoints = self::cleanWaypoints($track['waypoints'] ?? [], $layerIds, $duration);
+            if (!$waypoints) {
+                continue;
+            }
+            $tracks[] = [
+                'id'        => self::cleanId($track['id'] ?? null, 't' . (count($taken) + 1), $taken),
+                'waypoints' => $waypoints,
+            ];
+        }
+        return $tracks;
+    }
+
+    /**
+     * Wegpunkte eines Verlaufs: nur bekannte Ebenen, Zeiten im Ablauf, nach
      * Zeit sortiert. Zwei zur selben Zeit sagen dasselbe — der spätere bleibt.
      * Gleiche Ebenen hintereinander bleiben erhalten: sie halten den Charakter
      * dort, bis der Übergang zur nächsten Ebene beginnt.
@@ -196,6 +292,8 @@ class TextTimeline
             $points[] = [
                 'time'    => max(0, min($duration, (int) round((float) ($entry['time'] ?? 0)))),
                 'layerId' => $layerId,
+                'area'    => !empty($entry['area']),
+                'label'   => !empty($entry['area']) ? self::cleanText($entry['label'] ?? '', self::MAX_AREA_LABEL) : '',
             ];
         }
         usort($points, fn ($a, $b) => $a['time'] <=> $b['time']);
@@ -267,7 +365,7 @@ class TextTimeline
                 'lineWidth' => 'normal',
                 'lineStyle' => 'solid',
                 'roleId'    => $roleId,
-                'waypoints' => [],
+                'tracks'    => [],
             ];
             $taken[$roleId] = count($characters) - 1;
         }
@@ -372,7 +470,7 @@ class TextTimeline
 
     /**
      * Zeilen für CSV und Export: erst die Punkte (Zeit, Ebene, Titel, Notiz),
-     * nach einer Leerzeile die Wege der Charaktere (Zeit, Ebene, Charakter).
+     * nach einer Leerzeile die Wege der Charaktere (Zeit, Ebene, Charakter, Bereich).
      */
     public static function toRows(array $timeline): array
     {
@@ -388,19 +486,24 @@ class TextTimeline
 
         $waypoints = [];
         foreach ($timeline['characters'] ?? [] as $character) {
-            foreach ($character['waypoints'] as $waypoint) {
-                $waypoints[] = [
-                    self::formatTime((int) $waypoint['time']),
-                    (string) (self::layerOf($timeline, $waypoint['layerId'])['title'] ?? ''),
-                    (string) $character['title'],
-                ];
+            $tracks = $character['tracks'] ?? [];
+            foreach ($tracks as $number => $track) {
+                foreach ($track['waypoints'] as $waypoint) {
+                    $waypoints[] = [
+                        self::formatTime((int) $waypoint['time']),
+                        (string) (self::layerOf($timeline, $waypoint['layerId'])['title'] ?? ''),
+                        // Mehrere Verläufe eines Charakters auseinanderhalten
+                        $character['title'] . (count($tracks) > 1 ? ' (' . ($number + 1) . ')' : ''),
+                        $waypoint['area'] ? ($waypoint['label'] !== '' ? $waypoint['label'] : 'Bereich') : '',
+                    ];
+                }
             }
         }
         if ($waypoints) {
             $rows[] = ['', '', '', ''];
-            $rows[] = ['Zeit', 'Ebene', 'Charakter', ''];
+            $rows[] = ['Zeit', 'Ebene', 'Charakter', 'Bereich'];
             foreach ($waypoints as $row) {
-                $rows[] = [...$row, ''];
+                $rows[] = $row;
             }
         }
         return $rows;
@@ -415,6 +518,11 @@ class TextTimeline
             implode(', ', array_filter(array_column($timeline['layers'] ?? [], 'title'))),
             implode(', ', array_filter(array_column($timeline['characters'] ?? [], 'title'))),
         ]);
+        foreach ($timeline['clips'] ?? [] as $clip) {
+            if ($clip['title'] !== '') {
+                $parts[] = trim(self::formatTime((int) $clip['start']) . ' ' . $clip['title']);
+            }
+        }
         foreach ($timeline['points'] ?? [] as $point) {
             $layer = self::layerOf($timeline, $point['layerId']);
             $parts[] = trim(sprintf(

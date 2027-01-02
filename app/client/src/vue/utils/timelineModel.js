@@ -18,6 +18,10 @@ export const MAX_LAYERS = 60
 export const MAX_POINTS = 1000
 export const MAX_CHARACTERS = 40
 export const MAX_WAYPOINTS = 200
+/** Verläufe je Charakter (z.B. Zuschauergruppen, die versetzt durch die Räume gehen) */
+export const MAX_TRACKS = 20
+/** Längste Beschriftung eines Bereichs ("PAUSE") */
+export const MAX_AREA_LABEL = 40
 
 const COLOR_KEYS = TIMELINE_COLORS.map(color => color.key)
 /** Strichstärke eines Verlaufs (Schlüssel wie TextTimeline::LINE_WIDTHS, Breite in px) */
@@ -60,6 +64,7 @@ export function emptyTimeline() {
     endNote: '',
     layers: [{ id: 'l1', title: 'Ebene 1', roomId: 0 }],
     points: [],
+    clips: [],
     characters: [],
   }
 }
@@ -97,7 +102,29 @@ export function normalizeTimeline(data) {
     }))
     .sort((a, b) => a.time - b.time)
 
+  // Musik und Bilder: Dateien der Seite (page.Audio / page.Images) in einer Ebene
+  const clipIds = new Set()
+  const clips = (Array.isArray(data.clips) ? data.clips : [])
+    .slice(0, MAX_CLIPS)
+    .filter(clip => clip && typeof clip === 'object' && layerIds.has(clip.layerId) && CLIP_KINDS.includes(clip.kind) && Number(clip.fileId) > 0)
+    .map((clip, index) => {
+      const start = clamp(Math.round(Number(clip.start) || 0), 0, duration)
+      const length = Math.max(1, Math.round((Number(clip.length) || 1) * 10) / 10)
+      return {
+        id: uniqueId(clip.id, `m${index + 1}`, clipIds),
+        layerId: clip.layerId,
+        kind: clip.kind,
+        fileId: Number(clip.fileId),
+        start,
+        // Ein Bild endet spätestens mit dem Ablauf; Musik ist so lang wie ihre Datei
+        length: clip.kind === 'image' ? Math.max(1, Math.min(length, duration - start)) : length,
+        title: text(clip.title),
+      }
+    })
+    .sort((a, b) => a.start - b.start)
+
   const characterIds = new Set()
+  const trackIds = new Set()
   const characters = (Array.isArray(data.characters) ? data.characters : [])
     .slice(0, MAX_CHARACTERS)
     .filter(character => character && typeof character === 'object')
@@ -109,7 +136,7 @@ export function normalizeTimeline(data) {
       lineStyle: LINE_STYLES.some(entry => entry.key === character.lineStyle) ? character.lineStyle : 'solid',
       // Rolle des zugeordneten Skripts (0 = eigener Charakter), siehe TextTimeline::withRoles()
       roleId: Math.max(0, parseInt(character.roleId, 10) || 0),
-      waypoints: cleanWaypoints(character.waypoints, layerIds, duration),
+      tracks: cleanTracks(character, layerIds, duration, trackIds),
     }))
 
   return {
@@ -120,16 +147,41 @@ export function normalizeTimeline(data) {
     endNote: text(data.endNote),
     layers,
     points,
+    clips,
     characters,
   }
 }
 
 /**
- * Wegpunkte eines Charakters = die Stützpunkte seiner Linie: nur bekannte
+ * Verläufe eines Charakters: jeder ist eine eigene Linie mit eigenen Wegpunkten
+ * (IDs über den ganzen Ablauf eindeutig). Ein älterer Inhalt mit `waypoints`
+ * direkt am Charakter wird zu einem Verlauf; Verläufe ohne Wegpunkt fallen weg.
+ */
+export function cleanTracks(character, layerIds, duration, taken = new Set()) {
+  const raw = Array.isArray(character.tracks)
+    ? character.tracks
+    : (Array.isArray(character.waypoints) ? [{ waypoints: character.waypoints }] : [])
+  return raw
+    .filter(track => track && typeof track === 'object')
+    .slice(0, MAX_TRACKS)
+    .map(track => ({ id: track.id, waypoints: cleanWaypoints(track.waypoints, layerIds, duration) }))
+    .filter(track => track.waypoints.length)
+    .map(track => ({ ...track, id: uniqueId(track.id, `t${taken.size + 1}`, taken) }))
+}
+
+/** Alle Linien eines Ablaufs: je Verlauf `{ id, character, track }` */
+export function trackLines(characters) {
+  return characters.flatMap(character => character.tracks.map(track => ({ id: track.id, character, track })))
+}
+
+/**
+ * Wegpunkte eines Verlaufs = die Stützpunkte seiner Linie: nur bekannte
  * Ebenen, Zeiten im Ablauf, nach Zeit sortiert. Zwei zur selben Zeit sagen
  * dasselbe, der spätere gewinnt — wie TextTimeline::cleanWaypoints(). Gleiche
  * Ebenen hintereinander bleiben: sie halten den Charakter dort, bis der
- * Übergang beginnt.
+ * Übergang beginnt. `area` macht die Strecke bis zum nächsten Wegpunkt (beim
+ * letzten: bis zum Ende) zu einem Bereich — ein breiter Balken, `label` steht
+ * darin, solange er waagerecht liegt ("PAUSE").
  */
 export function cleanWaypoints(raw, layerIds, duration) {
   const sorted = (Array.isArray(raw) ? raw : [])
@@ -138,6 +190,8 @@ export function cleanWaypoints(raw, layerIds, duration) {
     .map(point => ({
       time: clamp(Math.round(Number(point.time) || 0), 0, duration),
       layerId: point.layerId,
+      area: !!point.area,
+      label: point.area ? text(point.label).trim().slice(0, MAX_AREA_LABEL) : '',
     }))
     .sort((a, b) => a.time - b.time)
 
@@ -147,6 +201,33 @@ export function cleanWaypoints(raw, layerIds, duration) {
     else byTime.push(point)
   }
   return byTime
+}
+
+/** Arten von Clips (wie TextTimeline::CLIP_KINDS): Musik und Bilder in einer Ebene */
+export const CLIP_KINDS = ['audio', 'image']
+export const MAX_CLIPS = 300
+/** Höhe eines Clips samt Abstand: das Band oben in der Zeile ist je Spur so hoch (px) */
+export const CLIP_LANE = 32
+
+/**
+ * Clips je Ebene auf Spuren verteilen, damit sich gleichzeitige nicht verdecken
+ * (früheste zuerst, oberste freie Spur).
+ * @returns {Object<string, { entries: { clip: object, lane: number }[], lanes: number }>}
+ */
+export function clipLanes(layers, clips) {
+  const groups = Object.fromEntries(layers.map(layer => [layer.id, { entries: [], lanes: 0 }]))
+  const ends = {}
+  for (const clip of [...clips].sort((a, b) => a.start - b.start)) {
+    const group = groups[clip.layerId]
+    if (!group) continue
+    const lanes = (ends[clip.layerId] ??= [])
+    let lane = lanes.findIndex(end => end <= clip.start)
+    if (lane < 0) lane = lanes.length
+    lanes[lane] = clip.start + clip.length
+    group.entries.push({ clip, lane })
+    group.lanes = lanes.length
+  }
+  return groups
 }
 
 /** Senkrechter Abstand zweier Verläufe in derselben Ebene (px) */
@@ -160,17 +241,18 @@ export const TRACK_GAP = 20
  * die sich zeitlich überschneiden (mit etwas Luft für die Übergänge), bekommen
  * verschiedene Spuren; nacheinander dürfen sie dieselbe nutzen.
  *
+ * @param lines Linien aus trackLines() — jeder Verlauf eines Charakters zählt für sich
  * @returns {{ counts: Object<string, number>, slots: Object<string, number[]> }}
- *   `counts`: Spuren je Ebene, `slots`: je Charakter die Spur jedes Wegpunkts
+ *   `counts`: Spuren je Ebene, `slots`: je Verlauf (ID) die Spur jedes Wegpunkts
  */
-export function trackLayout(layers, characters, duration) {
+export function trackLayout(layers, lines, duration) {
   const known = new Set(layers.map(layer => layer.id))
   const stays = []
   const slots = {}
-  characters.forEach((character, order) => {
-    slots[character.id] = []
+  lines.forEach((line, order) => {
+    slots[line.id] = []
     let stay = null
-    character.waypoints.forEach((waypoint, index) => {
+    line.track.waypoints.forEach((waypoint, index) => {
       if (!known.has(waypoint.layerId)) {
         stay = null
         return
@@ -180,7 +262,7 @@ export function trackLayout(layers, characters, duration) {
         stay.indices.push(index)
         return
       }
-      stay = { layerId: waypoint.layerId, start: stays.some(entry => entry.order === order) ? waypoint.time : 0, end: waypoint.time, order, characterId: character.id, indices: [index] }
+      stay = { layerId: waypoint.layerId, start: stays.some(entry => entry.order === order) ? waypoint.time : 0, end: waypoint.time, order, lineId: line.id, indices: [index] }
       stays.push(stay)
     })
     if (stay) stay.end = duration
@@ -196,7 +278,7 @@ export function trackLayout(layers, characters, duration) {
     if (slot < 0) slot = lanes.length
     lanes[slot] = stay.end
     counts[stay.layerId] = lanes.length
-    for (const index of stay.indices) slots[stay.characterId][index] = slot
+    for (const index of stay.indices) slots[stay.lineId][index] = slot
   }
   return { counts, slots }
 }

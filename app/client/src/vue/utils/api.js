@@ -262,6 +262,41 @@ export async function apiPostForm(endpoint, formData) {
 }
 
 /**
+ * Wie apiPostForm, aber mit Fortschritt: `onProgress(anteil)` bekommt 0…1, während
+ * die Datei zum Server geht (fetch kann das nicht, deshalb XMLHttpRequest). Bei 1
+ * ist sie dort angekommen — die Antwort kann noch dauern (Server reicht sie weiter).
+ */
+export async function apiUploadForm(endpoint, formData, onProgress) {
+  const send = () => new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    request.open('POST', `${API_BASE}${endpoint}`)
+    for (const [name, value] of Object.entries(authHeaders())) request.setRequestHeader(name, value)
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(event.loaded / event.total)
+    }
+    request.upload.onload = () => onProgress?.(1)
+    request.onload = () => resolve(request)
+    request.onerror = () => reject(new Error('Die Verbindung wurde unterbrochen.'))
+    request.send(formData)
+  })
+
+  let request = await send()
+  if (request.status === 401 && await refreshAccessToken()) request = await send()
+
+  let data = null
+  try {
+    data = JSON.parse(request.responseText)
+  } catch {
+    // keine JSON-Antwort
+  }
+  if (request.status < 200 || request.status >= 300) {
+    if (data) return data
+    throw new Error(request.status === 413 ? 'Die Datei ist für den Server zu groß.' : `API Error: ${request.status} ${request.statusText}`)
+  }
+  return data
+}
+
+/**
  * Lädt eine Datei vom Server (mit Anmeldung) und lässt den Browser sie speichern.
  * Ein einfacher Link reicht dafür nicht, weil der Zugang per Authorization-Header läuft.
  * Wirft bei Fehlern mit der Meldung des Servers.

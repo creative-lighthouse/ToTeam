@@ -38,6 +38,61 @@
           <AppIconButton variant="ghost" aria-label="An die Breite anpassen" :disabled="fit" @click="fitToWidth">
             <MaximizeIcon :size="18" />
           </AppIconButton>
+          <!-- Was auf der Zeitachse zu sehen ist: je Art ein Schalter -->
+          <span ref="showMenu" class="timeline-show">
+            <AppIconButton
+              variant="ghost"
+              aria-label="Anzeige: was im Zeitablauf zu sehen ist"
+              title="Anzeige"
+              aria-haspopup="dialog"
+              :aria-expanded="showMenuOpen"
+              :class="{ 'timeline-show_button--filtered': hiddenKinds > 0 }"
+              @click="showMenuOpen = !showMenuOpen"
+            >
+              <ListFilterIcon :size="18" />
+            </AppIconButton>
+            <div v-if="showMenuOpen" class="timeline-show_panel modalform" role="dialog" aria-label="Anzeige" @keydown.esc.stop="showMenuOpen = false">
+              <AppToggle
+                v-for="option in SHOW_OPTIONS"
+                :key="option.key"
+                v-model="show[option.key]"
+                :label="option.label"
+              />
+            </div>
+          </span>
+          <!-- Player der geladenen Musik -->
+          <span v-if="mixClips.length" class="timeline-player" role="group" aria-label="Musik">
+            <AppIconButton variant="ghost" aria-label="Zum Anfang der Musik" title="Zum Anfang" @click="resetPlayback">
+              <SkipBackIcon :size="18" />
+            </AppIconButton>
+            <AppIconButton
+              variant="primary"
+              :aria-label="playing ? 'Pausieren' : 'Abspielen'"
+              :title="playing ? 'Pausieren' : 'Abspielen'"
+              @click="togglePlayback"
+            >
+              <PauseIcon v-if="playing" :size="18" />
+              <PlayIcon v-else :size="18" />
+            </AppIconButton>
+            <span class="timeline-player_info">
+              <span class="timeline-player_title">{{ playerTitle }}</span>
+              <span class="timeline-player_time">{{ playerTime }}</span>
+            </span>
+            <AppIconButton variant="ghost" aria-label="Musik schließen" title="Schließen" @click="stopPlayback">
+              <XIcon :size="18" />
+            </AppIconButton>
+          </span>
+          <label v-if="hasAudio" class="timeline-volume" title="Lautstärke der Musik">
+            <component :is="volume > 0 ? Volume2Icon : VolumeXIcon" :size="16" aria-hidden="true" />
+            <input
+              v-model.number="volume"
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              aria-label="Lautstärke der Musik"
+            />
+          </label>
           <template v-if="editable">
             <AppButton size="small" variant="secondary" @click="openSettings">Einstellungen</AppButton>
             <ContextMenu ref="layerMenu" />
@@ -46,10 +101,11 @@
       </div>
 
       <p v-if="editable" class="timeline-help">
-        Klicke in eine Zeile, um dort einen Punkt oder einen Wegpunkt eines Verlaufs anzulegen. Ziehen mit
-        gedrückter Alt-Taste geht ohne Raster. Strg und Mausrad zoomen.
+        Klicke in eine Zeile, um dort einen Punkt, einen neuen Verlauf, Musik oder ein Bild anzulegen. Ein Klick auf eine
+        Linie wählt sie, ein weiterer setzt dort einen Punkt; Rechtsklick oder langes Drücken macht die Strecke zum Bereich
+        (z.B. „Pause“) oder dupliziert den Verlauf. Alt beim Ziehen: ohne Raster. Strg und Mausrad zoomen.
       </p>
-      <p v-else-if="!timeline.points.length && !timeline.characters.length" class="timeline-help">
+      <p v-else-if="!timeline.points.length && !timeline.characters.length && !timeline.clips.length" class="timeline-help">
         Noch nichts eingetragen. Im Modus „Bearbeiten“ lassen sich Ebenen, Punkte und Charaktere anlegen.
       </p>
 
@@ -64,7 +120,7 @@
           <!-- Zeitachse -->
           <div class="timeline-axis">
             <div class="timeline-axis_head" />
-            <div class="timeline-axis_track">
+            <div class="timeline-axis_track" :class="{ 'is-seekable': !!mixRange }" @pointerdown="onSeekPointerDown">
               <span
                 v-for="tick in ticks"
                 :key="tick.time"
@@ -145,6 +201,73 @@
               :data-layer-id="layer.id"
               @click="onTrackClick($event, layer)"
             >
+              <!-- Musik und Bilder: Balken oben in der Zeile, so lang wie ihre Zeitspanne -->
+              <div
+                v-for="entry in clipsByLayer[layer.id].entries"
+                :key="entry.clip.id"
+                v-context-menu.pointer="editable ? (event => openClipMenu(event, entry.clip)) : null"
+                class="timeline-clip"
+                :class="[`timeline-clip--${entry.clip.kind}`, {
+                  'has-wave': !!wavePaths[entry.clip.fileId] && entry.clip.kind === 'audio',
+                  'is-editable': editable,
+                  'is-dragging': drag?.clip === entry.clip,
+                  'is-playing': playing && inMix(entry.clip),
+                  'is-loaded': inMix(entry.clip),
+                }]"
+                :style="clipStyle(entry)"
+                :title="clipHint(entry.clip)"
+                @click.stop="onClipClick(entry.clip)"
+                @pointerdown="onClipPointerDown($event, entry.clip, 'move')"
+              >
+                <img
+                  v-if="entry.clip.kind === 'image' && images[entry.clip.fileId]?.url"
+                  class="timeline-clip_image"
+                  :src="images[entry.clip.fileId].url"
+                  alt=""
+                  draggable="false"
+                  @error="onClipImageError"
+                  @load="$event.target.style.visibility = ''"
+                />
+                <!-- Lautstärkekurve der Datei (beim Hochladen ermittelt); ohne sie bleiben die Streifen -->
+                <svg
+                  v-if="entry.clip.kind === 'audio' && wavePaths[entry.clip.fileId]"
+                  class="timeline-clip_wave"
+                  :viewBox="`0 0 ${audioFiles[entry.clip.fileId].peaks.length} 100`"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <path :d="wavePaths[entry.clip.fileId]" />
+                </svg>
+                <button
+                  v-if="entry.clip.kind === 'audio'"
+                  type="button"
+                  class="timeline-clip_play"
+                  :aria-label="inMix(entry.clip) ? `${clipTitle(entry.clip)} aus der Wiedergabe nehmen` : `${clipTitle(entry.clip)} ${mixIds.length ? 'dazuschalten' : 'abspielen'}`"
+                  :title="inMix(entry.clip) ? 'Aus der Wiedergabe nehmen' : (mixIds.length ? 'Dazuschalten' : 'Abspielen')"
+                  @pointerdown.stop
+                  @click.stop="togglePlay(entry.clip)"
+                >
+                  <Volume2Icon v-if="inMix(entry.clip)" :size="13" />
+                  <PlayIcon v-else :size="13" />
+                </button>
+                <span class="timeline-clip_title">{{ clipTitle(entry.clip) }}</span>
+                <button
+                  v-if="editable"
+                  type="button"
+                  class="timeline-clip_remove"
+                  :aria-label="`${clipTitle(entry.clip)} entfernen`"
+                  title="Entfernen"
+                  @pointerdown.stop
+                  @click.stop="removeClip(entry.clip)"
+                >
+                  <XIcon :size="13" />
+                </button>
+                <template v-if="editable && entry.clip.kind === 'image'">
+                  <span class="timeline-clip_edge timeline-clip_edge--start" @pointerdown.stop="onClipPointerDown($event, entry.clip, 'start')" />
+                  <span class="timeline-clip_edge timeline-clip_edge--end" @pointerdown.stop="onClipPointerDown($event, entry.clip, 'end')" />
+                </template>
+              </div>
+
               <div
                 v-for="entry in pointsByLayer[layer.id].entries"
                 :key="entry.point.id"
@@ -194,14 +317,39 @@
             </div>
           </div>
 
+          <!-- Nadel der geladenen Musik: über die ganze Höhe, wandert mit der Wiedergabe.
+               Gezogen wird am Griff oben (oder in der Zeitachse) — die Linie selbst lässt
+               Klicks durch, damit man genau an ihr Punkte setzen kann. -->
+          <div
+            v-if="playhead !== null"
+            class="timeline-playhead"
+            :class="{ 'is-paused': !playing }"
+            :style="{ transform: `translateX(${playhead * pxPerSecond}px)` }"
+          >
+            <span
+              class="timeline-playhead_grip"
+              role="slider"
+              tabindex="0"
+              aria-label="Stelle in der Musik"
+              :aria-valuemin="Math.round(mixRange.start)"
+              :aria-valuemax="Math.round(mixRange.end)"
+              :aria-valuenow="Math.round(playhead)"
+              :aria-valuetext="formatTimelineTime(Math.floor(playhead))"
+              @pointerdown="onSeekPointerDown"
+              @keydown="onNeedleKeydown"
+              @click.stop
+            />
+            <span class="timeline-playhead_time" aria-hidden="true">{{ formatTimelineTime(Math.floor(playhead)) }}</span>
+          </div>
+
           <!-- Die senkrechten Zeitlinien: über alle Zeilen bis zum unteren Rand -->
           <div class="timeline-rows_grid" aria-hidden="true" />
 
           <TimelineTracks
-            v-if="timeline.characters.length"
+            v-if="shownCharacters.length"
             class="timeline-rows_tracks"
             :class="{ 'is-dragging': !!drag }"
-            :characters="timeline.characters"
+            :characters="shownCharacters"
             :layer-index="layerIndex"
             :duration="timeline.duration"
             :px-per-second="pxPerSecond"
@@ -210,6 +358,9 @@
             :track-slots="trackSlots"
             :editable="editable"
             :selected="selectedWaypoint"
+            :active-track-id="activeTrackId"
+            @line-menu="openLineMenu"
+            @play="openRolePlayer"
             @handle-down="onWaypointPointerDown"
             @handle-keydown="onWaypointKeydown"
             @handle-remove="removeWaypoint"
@@ -241,6 +392,9 @@
       :duration="timeline.duration"
       :start-time="timeline.startTime"
       :characters="timeline.characters"
+      :storage-ready="storageInfo.configured"
+      :add-clip="addClip"
+      @needs-storage="storageModal?.openDirect()"
       @save-waypoint="saveWaypoint"
       @save="savePoint"
       @remove="removePoint"
@@ -256,12 +410,38 @@
     />
     <TimelineScriptModal ref="scriptModal" :page="page" />
     <TimelineSettingsModal ref="settingsModal" @save="saveSettings" />
+
+    <!-- Ohne Bunny-Speicher: einrichten (wer darf) bzw. Hinweis, an wen man sich wendet -->
+    <BoardImageStorageModal
+      ref="storageModal"
+      :storage="storageInfo"
+      title="Musik und Bilder im Zeitablauf"
+      subject="Musik und Bilder in Zeitabläufen"
+      @configured="textStore.fetchIndex(textStore.organizationId)"
+    />
+
+    <!-- Rollen-Player: Vorschau eines Verlaufs über die Zeit -->
+    <TimelineRolePlayer
+      ref="rolePlayer"
+      v-model:volume="volume"
+      :timeline="timeline"
+      :images="images"
+      :audio="audioFiles"
+      @media-error="refreshMedia"
+    />
+
+    <AppModal ref="imageModal" class="app-modal--wide timeline-image-modal" :title="preview?.title || 'Bild'" @close="imageModal?.close()">
+      <img v-if="preview?.url" class="timeline-image-modal_image" :src="preview.url" :alt="preview.title" @error="refreshMedia" />
+      <template #actions>
+        <AppButton variant="primary" @click="imageModal?.close()">Fertig</AppButton>
+      </template>
+    </AppModal>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import { ClockIcon, ZoomInIcon, ZoomOutIcon, MaximizeIcon, GripVerticalIcon, PencilIcon, PlusIcon, Trash2Icon, DoorOpenIcon, DramaIcon } from '@lucide/vue'
+import { ClockIcon, ZoomInIcon, ZoomOutIcon, MaximizeIcon, GripVerticalIcon, PencilIcon, PlusIcon, Trash2Icon, DoorOpenIcon, DramaIcon, PlayIcon, PauseIcon, EyeIcon, XIcon, Volume2Icon, VolumeXIcon, SkipBackIcon, ListFilterIcon, CopyIcon, EraserIcon, RectangleHorizontalIcon, PaletteIcon } from '@lucide/vue'
 import AppButton from '@components/ui/AppButton.vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
 import ContextMenu from '@components/ui/ContextMenu.vue'
@@ -272,7 +452,14 @@ import TimelineTracks from '@components/text/timeline/TimelineTracks.vue'
 import TimelineSettingsModal from '@components/text/timeline/TimelineSettingsModal.vue'
 import TimelineScriptModal from '@components/text/timeline/TimelineScriptModal.vue'
 import TimelineRolesView from '@components/text/timeline/TimelineRolesView.vue'
+import TimelineRolePlayer from '@components/text/timeline/TimelineRolePlayer.vue'
 import { useTextStore } from '@stores/text'
+import AppModal from '@components/ui/AppModal.vue'
+import AppToggle from '@components/ui/AppToggle.vue'
+import BoardImageStorageModal from '@components/board/BoardImageStorageModal.vue'
+import { analyzeAudio, waveformPath } from '@utils/timelineMedia'
+import { formatFileSize } from '@utils/format'
+import { promptDialog } from '@utils/prompt'
 import { usePointerDrag } from '@utils/pointerDrag'
 import { vContextMenu } from '@utils/contextMenu'
 import { confirmDialog } from '@utils/confirm'
@@ -287,7 +474,14 @@ import {
   snapStep,
   timelineId,
   trackLayout,
+  trackLines,
+  MAX_TRACKS,
+  MAX_WAYPOINTS,
+  MAX_AREA_LABEL,
   TRACK_GAP,
+  clipLanes,
+  CLIP_LANE,
+  MAX_CLIPS,
   nextLayerColor,
   MAX_LAYERS,
   MAX_POINTS,
@@ -315,6 +509,8 @@ const HEAD_WIDTH = 250
 
 const timeline = reactive(normalizeTimeline(props.page.Content))
 const activeCharacterId = ref(null)
+// Der gewählte Verlauf: weitere Klicks auf seine Linie setzen dort Punkte
+const activeTrackId = ref(null)
 const selectedWaypoint = ref(null)
 const rooms = computed(() => props.page.TypeData?.Rooms ?? [])
 // Zugeordnetes Skript: seine Rollen sind die Charaktere (TimelineType)
@@ -444,6 +640,9 @@ watch(() => [timeline.layers.length, editable.value], updateRowHeight)
 onBeforeUnmount(() => {
   observer?.disconnect()
   stopDrag()
+  endSeek()
+  document.removeEventListener('pointerdown', onShowMenuOutside, true)
+  stopPlayback()
 })
 
 watch(() => timeline.duration, () => {
@@ -490,7 +689,7 @@ const pointsByLayer = computed(() => {
   const groups = {}
   for (const layer of timeline.layers) groups[layer.id] = { entries: [], lanes: 1 }
   const byLayer = {}
-  for (const point of timeline.points) (byLayer[point.layerId] ??= []).push(point)
+  for (const point of shownPoints.value) (byLayer[point.layerId] ??= []).push(point)
 
   for (const layer of timeline.layers) {
     const sorted = [...(byLayer[layer.id] ?? [])].sort((a, b) => a.time - b.time)
@@ -522,9 +721,47 @@ const pointsByLayer = computed(() => {
 let frozenTrackSlots = null
 const trackSlots = computed(() => {
   if (drag.value?.waypoint && frozenTrackSlots) return frozenTrackSlots
-  frozenTrackSlots = trackLayout(timeline.layers, timeline.characters, timeline.duration)
+  frozenTrackSlots = trackLayout(timeline.layers, trackLines(shownCharacters.value), timeline.duration)
   return frozenTrackSlots
 })
+
+// ── Anzeige: welche Arten von Einträgen zu sehen sind (je Gerät gemerkt) ──
+const SHOW_OPTIONS = [
+  { key: 'points', label: 'Punkte' },
+  { key: 'tracks', label: 'Verläufe' },
+  { key: 'audio', label: 'Musik' },
+  { key: 'image', label: 'Bilder' },
+]
+const SHOW_KEY = 'toteam_timeline_show'
+function storedShow() {
+  try {
+    return JSON.parse(localStorage.getItem(SHOW_KEY) || '{}') || {}
+  } catch {
+    return {}
+  }
+}
+// Alles an, solange nichts ausgeschaltet wurde — neue Arten erscheinen so von selbst
+const show = reactive(Object.fromEntries(SHOW_OPTIONS.map(option => [option.key, storedShow()[option.key] !== false])))
+watch(show, value => localStorage.setItem(SHOW_KEY, JSON.stringify(value)), { deep: true })
+const hiddenKinds = computed(() => SHOW_OPTIONS.filter(option => !show[option.key]).length)
+
+const shownPoints = computed(() => (show.points ? timeline.points : []))
+const shownCharacters = computed(() => (show.tracks ? timeline.characters : []))
+const shownClips = computed(() => timeline.clips.filter(clip => show[clip.kind]))
+
+// Das kleine Fenster schließt bei einem Klick daneben
+const showMenu = ref(null)
+const showMenuOpen = ref(false)
+function onShowMenuOutside(event) {
+  if (!showMenu.value?.contains(event.target)) showMenuOpen.value = false
+}
+watch(showMenuOpen, (open) => {
+  if (open) document.addEventListener('pointerdown', onShowMenuOutside, true)
+  else document.removeEventListener('pointerdown', onShowMenuOutside, true)
+})
+
+/** Musik und Bilder je Ebene, gleichzeitige untereinander */
+const clipsByLayer = computed(() => clipLanes(timeline.layers, shownClips.value))
 
 /**
  * Höhe und Lage jeder Zeile: `LANES_PER_ROW` Spuren passen in die normale
@@ -536,9 +773,14 @@ const rowLayout = computed(() => {
   const lanes = timeline.layers.map(layer => pointsByLayer.value[layer.id]?.lanes ?? 1)
   // Platz für die Punkte — darunter kommt je weiterem Verlauf in der Ebene eine Spur dazu
   const pointHeights = lanes.map(count => (count > LANES_PER_ROW ? Math.round(count * laneHeight) : rowHeight.value))
+  // Band für Musik und Bilder oben in der Zeile (je Spur CLIP_LANE hoch)
+  const clipBands = timeline.layers.map((layer) => {
+    const count = clipsByLayer.value[layer.id]?.lanes ?? 0
+    return count ? count * CLIP_LANE + 4 : 0
+  })
   const heights = pointHeights.map((height, index) => {
     const tracks = trackSlots.value.counts[timeline.layers[index].id] ?? 0
-    return height + Math.max(0, tracks - 1) * TRACK_GAP
+    return clipBands[index] + height + Math.max(0, tracks - 1) * TRACK_GAP
   })
   const tops = []
   let total = 0
@@ -546,15 +788,25 @@ const rowLayout = computed(() => {
     tops.push(total)
     total += height
   }
-  return { lanes, pointHeights, heights, tops, total }
+  return { lanes, pointHeights, clipBands, heights, tops, total }
 })
+
+/** Lage eines Clips: von seinem Beginn an so breit wie seine Dauer, im Band oben in der Zeile */
+function clipStyle(entry) {
+  return {
+    left: px(entry.clip.start),
+    width: `${Math.max(26, Math.round(entry.clip.length * pxPerSecond.value))}px`,
+    top: `${3 + entry.lane * CLIP_LANE}px`,
+    height: `${CLIP_LANE - 4}px`,
+  }
+}
 
 /** Lage eines Punkts: waagerecht die Zeit, senkrecht seine Spur */
 function pointStyle(entry, rowIndex) {
   const height = rowLayout.value.pointHeights[rowIndex] / rowLayout.value.lanes[rowIndex]
   return {
     left: px(entry.point.time),
-    top: `${Math.round(entry.lane * height)}px`,
+    top: `${Math.round(rowLayout.value.clipBands[rowIndex] + entry.lane * height)}px`,
     height: `${Math.round(height)}px`,
     '--TimelineLabelWidth': `${entry.space}px`,
   }
@@ -601,14 +853,18 @@ function emitChange() {
     endNote: timeline.endNote,
     layers: timeline.layers.map(({ id, title, roomId }) => ({ id, title, roomId })),
     points: timeline.points.map(({ id, layerId, time, title, note, color }) => ({ id, layerId, time, title, note, color })),
-    characters: timeline.characters.map(({ id, title, color, lineWidth, lineStyle, roleId, waypoints }) => ({
+    clips: timeline.clips.map(({ id, layerId, kind, fileId, start, length, title }) => ({ id, layerId, kind, fileId, start, length, title })),
+    characters: timeline.characters.map(({ id, title, color, lineWidth, lineStyle, roleId, tracks }) => ({
       id,
       title,
       color,
       lineWidth,
       lineStyle,
       roleId,
-      waypoints: waypoints.map(({ time, layerId }) => ({ time, layerId })),
+      tracks: tracks.map(track => ({
+        id: track.id,
+        waypoints: track.waypoints.map(({ time, layerId, area, label }) => ({ time, layerId, area: !!area, label: area ? label ?? '' : '' })),
+      })),
     })),
   })))
 }
@@ -700,14 +956,19 @@ function openLayerMenu(event, layer) {
  */
 async function removeLayer(layer) {
   const points = timeline.points.filter(point => point.layerId === layer.id).length
-  const affected = timeline.characters.filter(character => character.waypoints.some(point => point.layerId === layer.id))
-  const lost = affected.filter(character => character.waypoints.every(point => point.layerId === layer.id))
+  // Je Verlauf: führt er auch durch andere Ebenen, bleibt er; lag er nur hier, verschwindet er
+  const touches = track => track.waypoints.some(point => point.layerId === layer.id)
+  const onlyHere = track => track.waypoints.every(point => point.layerId === layer.id)
+  const affected = timeline.characters.filter(character => character.tracks.some(touches))
+  const lost = affected.filter(character => character.tracks.some(onlyHere))
+  const kept = affected.filter(character => character.tracks.some(track => touches(track) && !onlyHere(track)))
   const names = list => list.map(character => `„${character.title || 'Ohne Namen'}“`).join(', ')
 
   const lines = []
   if (points) lines.push(`${points} ${points === 1 ? 'Punkt wird' : 'Punkte werden'} mit gelöscht.`)
-  if (affected.length > lost.length) {
-    const kept = affected.filter(character => !lost.includes(character))
+  const clips = timeline.clips.filter(clip => clip.layerId === layer.id).length
+  if (clips) lines.push(`${clips} ${clips === 1 ? 'Musik- oder Bild-Eintrag wird' : 'Musik- und Bild-Einträge werden'} mit gelöscht.`)
+  if (kept.length) {
     lines.push(`${kept.length === 1 ? 'Der Verlauf von' : 'Die Verläufe von'} ${names(kept)} ${kept.length === 1 ? 'verliert' : 'verlieren'} die Wegpunkte in dieser Ebene und ${kept.length === 1 ? 'bleibt' : 'bleiben'} sonst bestehen.`)
   }
   if (lost.length) {
@@ -723,21 +984,36 @@ async function removeLayer(layer) {
   if (!ok) return
   if (editingLayerId.value === layer.id) editingLayerId.value = null
   timeline.points = timeline.points.filter(point => point.layerId !== layer.id)
+  stopIfPlaying(timeline.clips.filter(clip => clip.layerId === layer.id))
+  timeline.clips = timeline.clips.filter(clip => clip.layerId !== layer.id)
   timeline.layers = timeline.layers.filter(entry => entry.id !== layer.id)
   if (!timeline.layers.length) {
     timeline.layers.push({ id: timelineId('l'), title: 'Ebene 1', roomId: 0 })
   }
   if (selectedWaypoint.value) selectedWaypoint.value = null
+  activeTrackId.value = null
   tidyWaypoints()
   emitChange()
 }
 
-/** Wege auf die vorhandenen Ebenen eindampfen (nach dem Löschen einer Ebene) */
+/** Wege auf die vorhandenen Ebenen eindampfen (nach dem Löschen einer Ebene); leere Verläufe fallen weg */
 function tidyWaypoints() {
   const ids = new Set(timeline.layers.map(layer => layer.id))
   for (const character of timeline.characters) {
-    character.waypoints = cleanWaypoints(character.waypoints, ids, timeline.duration)
+    for (const track of character.tracks) {
+      track.waypoints = cleanWaypoints(track.waypoints, ids, timeline.duration)
+    }
+    character.tracks = character.tracks.filter(track => track.waypoints.length)
   }
+}
+
+/** Verlauf samt Charakter zu einer ID */
+function findTrack(trackId) {
+  for (const character of timeline.characters) {
+    const track = character.tracks.find(entry => entry.id === trackId)
+    if (track) return { character, track }
+  }
+  return null
 }
 
 function moveLayer(index, direction) {
@@ -757,9 +1033,405 @@ function savePoint(values) {
       toast.info(`Mehr als ${MAX_POINTS} Punkte gehen nicht.`, { key: 'timeline-limit' })
       return
     }
+    // Was man gerade anlegt, soll man auch sehen
+    show.points = true
     timeline.points.push({ ...values, id: timelineId('p', timeline.points.map(point => point.id)) })
   }
   emitChange()
+}
+
+// ── Musik und Bilder (Clips) ──────────────────────────────────────────
+const storageModal = ref(null)
+const imageModal = ref(null)
+const preview = ref(null)
+const images = computed(() => props.page.Images || {})
+const audioFiles = computed(() => props.page.Audio || {})
+
+// Bunny-Speicher der Organisation (wie im Text-Editor): ohne ihn keine Dateien
+const storageInfo = computed(() => {
+  const org = textStore.organizations.find(entry => entry.ID === props.page.Organization?.ID)
+  return {
+    configured: !!org?.HasStorage,
+    canManage: !!org?.CanManageStorage,
+    organizationId: props.page.Organization?.ID,
+    organizationTitle: props.page.Organization?.Title,
+  }
+})
+
+// Lautstärkekurven der Audiodateien als SVG-Pfad (je Datei einmal gerechnet)
+const wavePaths = computed(() => Object.fromEntries(
+  Object.entries(audioFiles.value)
+    .filter(([, file]) => file.peaks?.length)
+    .map(([id, file]) => [id, waveformPath(file.peaks)])
+))
+
+function clipTitle(clip) {
+  return clip.title || (clip.kind === 'audio' ? audioFiles.value[clip.fileId]?.title || 'Musik' : 'Bild')
+}
+
+function clipHint(clip) {
+  return `${clipTitle(clip)} · ${formatTimelineTime(clip.start)}–${formatTimelineTime(Math.round(clip.start + clip.length))}`
+}
+
+/**
+ * Aus dem Dialog: Datei hochladen und als Clip in die Ebene legen.
+ * @returns {Promise<string|null>} Fehlermeldung oder null
+ */
+async function addClip({ kind, file, layerId, start, length, onStatus = () => {} }) {
+  if (timeline.clips.length >= MAX_CLIPS) return `Mehr als ${MAX_CLIPS} Musik- und Bild-Einträge gehen nicht.`
+  const name = file.name.replace(/\.[^.]+$/, '')
+  try {
+    let response
+    let span = length
+    const megabytes = formatFileSize(file.size)
+    // Ist die Datei beim Server, reicht der sie noch an Bunny weiter — das dauert bei Musik spürbar
+    const onProgress = share => (share < 1
+      ? onStatus(`Wird hochgeladen … ${Math.round(share * 100)} % von ${megabytes}`, share)
+      : onStatus('Wird im Speicher eurer Organisation abgelegt …', null))
+    if (kind === 'audio') {
+      onStatus('Musik wird ausgewertet (Länge und Lautstärke) …', null)
+      const analysis = await analyzeAudio(file)
+      span = analysis.duration
+      onStatus(`Wird hochgeladen … 0 % von ${megabytes}`, 0)
+      response = await textStore.uploadAudio(props.page.ID, file, { duration: span, title: name, peaks: analysis.peaks, onProgress })
+    } else {
+      onStatus(`Wird hochgeladen … 0 % von ${megabytes}`, 0)
+      response = await textStore.uploadImage(props.page.ID, file, onProgress)
+    }
+    if (response?.needsStorage) {
+      pointModal.value?.close()
+      storageModal.value?.openDirect()
+      return null
+    }
+    if (!response?.success) return response?.error || 'Die Datei konnte nicht hochgeladen werden.'
+    const fileId = kind === 'audio' ? response.data.audio.id : response.data.image.id
+    timeline.clips.push({
+      id: timelineId('m', timeline.clips.map(clip => clip.id)),
+      layerId,
+      kind,
+      fileId,
+      start,
+      length: kind === 'image' ? Math.max(1, Math.min(span, timeline.duration - start)) : Math.round(span * 10) / 10,
+      title: kind === 'audio' ? name.slice(0, 120) : '',
+    })
+    show[kind] = true
+    emitChange()
+    return null
+  } catch (error) {
+    return error.message || 'Die Datei konnte nicht hochgeladen werden.'
+  }
+}
+
+// Signierte URLs laufen ab — höchstens einmal pro Minute neu holen
+let lastMediaRefresh = 0
+function refreshMedia() {
+  if (Date.now() - lastMediaRefresh < 60000) return
+  lastMediaRefresh = Date.now()
+  textStore.refreshImages(props.page.ID)
+}
+
+/** Bild lädt nicht (URL abgelaufen): ausblenden statt Platzhalter-Symbol, URLs neu holen */
+function onClipImageError(event) {
+  event.target.style.visibility = 'hidden'
+  refreshMedia()
+}
+
+// ── Wiedergabe: ein kleiner Player für die Musik des Ablaufs ───────────
+// Mehrere Musikstücke lassen sich zusammenschalten ("Mix"): alle hängen an
+// einer gemeinsamen Uhr, der Stelle im Ablauf (`playhead`, die Nadel). Jedes
+// Stück spielt genau dann, wenn die Nadel in seinem Balken steht — überlagern
+// sich zwei, hört man beide. Pausieren behält die Stelle, "Zum Anfang" spult
+// an den Beginn des ersten Stücks, Schließen legt alles weg.
+const players = new Map() // Clip-ID → Audio-Element (bewusst nicht reaktiv)
+let playheadFrame = 0
+let clockBase = 0 // Stelle im Ablauf, als die Uhr zuletzt gestellt wurde …
+let clockStart = 0 // … und wann das war (performance.now())
+const mixIds = ref([])
+const playing = ref(false)
+// Stelle im Ablauf (Sekunden ab Beginn) — dort steht die Nadel; null = nichts geladen
+const playhead = ref(null)
+const hasAudio = computed(() => timeline.clips.some(clip => clip.kind === 'audio'))
+const mixClips = computed(() => mixIds.value.map(id => timeline.clips.find(clip => clip.id === id)).filter(Boolean))
+// Von wo bis wo die zugeschaltete Musik reicht — so weit lässt sich die Nadel bewegen
+const mixRange = computed(() => (mixClips.value.length
+  ? {
+      start: Math.min(...mixClips.value.map(clip => clip.start)),
+      end: Math.max(...mixClips.value.map(clip => clip.start + clip.length)),
+    }
+  : null))
+const inMix = clip => mixIds.value.includes(clip.id)
+
+const playerTitle = computed(() => (mixClips.value.length === 1 ? clipTitle(mixClips.value[0]) : `${mixClips.value.length} Musikstücke`))
+// Ein Stück: Stelle in der Datei; mehrere: Stelle im Ablauf bis zum Ende des letzten
+const playerTime = computed(() => {
+  if (playhead.value === null || !mixRange.value) return ''
+  if (mixClips.value.length === 1) {
+    const clip = mixClips.value[0]
+    const offset = Math.max(0, Math.min(clip.length, playhead.value - clip.start))
+    return `${formatTimelineTime(Math.floor(offset))} / ${formatTimelineTime(Math.round(clip.length))}`
+  }
+  return `${formatTimelineTime(Math.floor(playhead.value))} / ${formatTimelineTime(Math.round(mixRange.value.end))}`
+})
+
+// Lautstärke für alle Musik, je Gerät gemerkt
+const VOLUME_KEY = 'toteam_timeline_volume'
+const storedVolume = parseFloat(localStorage.getItem(VOLUME_KEY) ?? '')
+const volume = ref(Number.isFinite(storedVolume) ? Math.min(1, Math.max(0, storedVolume)) : 0.8)
+watch(volume, (value) => {
+  for (const audio of players.values()) audio.volume = value
+  localStorage.setItem(VOLUME_KEY, String(value))
+})
+
+/**
+ * Jedes Stück auf die Uhr bringen: spielt, solange die Nadel in seinem Balken
+ * steht, sonst schweigt es. `force` setzt die Stelle auch ohne erkennbare
+ * Abweichung (nach einem Sprung).
+ */
+function syncPlayers(force = false) {
+  for (const clip of mixClips.value) {
+    const audio = players.get(clip.id)
+    if (!audio) continue
+    const offset = playhead.value - clip.start
+    const length = Number.isFinite(audio.duration) ? audio.duration : clip.length
+    const audible = playing.value && offset >= 0 && offset < length - 0.05
+    if (!audible) {
+      if (!audio.paused) audio.pause()
+      continue
+    }
+    if (audio.paused) {
+      audio.currentTime = offset
+      audio.play().catch(() => players.get(clip.id) === audio && playbackFailed(clip))
+    } else if (force || (Math.abs(audio.currentTime - offset) > 0.35 && audio.readyState >= 3 && !audio.seeking)) {
+      // Auseinandergelaufen (gesprungen, Balken verschoben, nachgeladen): wieder angleichen
+      audio.currentTime = offset
+    }
+  }
+}
+
+/** Uhr je Bild weiterstellen, Stücke angleichen, Nadel im sichtbaren Bereich halten */
+function followPlayback() {
+  if (!playing.value || !mixRange.value) return
+  playhead.value = clockBase + (performance.now() - clockStart) / 1000
+  if (playhead.value >= mixRange.value.end) {
+    // Am Ende: zurück an den Anfang und dort anhalten — zugeschaltet bleibt alles
+    pausePlayback()
+    playhead.value = mixRange.value.start
+    return
+  }
+  syncPlayers()
+  const element = scroller.value
+  if (element && !seeking) {
+    const x = headWidth() + playhead.value * pxPerSecond.value
+    if (x > element.scrollLeft + element.clientWidth - 40) element.scrollLeft = x - headWidth() - 40
+  }
+  playheadFrame = requestAnimationFrame(followPlayback)
+}
+
+function resumePlayback() {
+  if (!mixRange.value) return
+  if (playhead.value === null || playhead.value >= mixRange.value.end) playhead.value = mixRange.value.start
+  clockBase = playhead.value
+  clockStart = performance.now()
+  playing.value = true
+  syncPlayers()
+  cancelAnimationFrame(playheadFrame)
+  playheadFrame = requestAnimationFrame(followPlayback)
+}
+
+function pausePlayback() {
+  cancelAnimationFrame(playheadFrame)
+  playing.value = false
+  for (const audio of players.values()) audio.pause()
+}
+
+function togglePlayback() {
+  if (playing.value) pausePlayback()
+  else resumePlayback()
+}
+
+/** Zurück an den Anfang der zugeschalteten Musik — spielt weiter, wenn sie gerade spielt */
+function resetPlayback() {
+  if (mixRange.value) seekTo(mixRange.value.start)
+}
+
+/** An eine Stelle des Ablaufs springen (Sekunden ab Beginn), begrenzt auf die zugeschaltete Musik */
+function seekTo(seconds) {
+  if (!mixRange.value) return
+  playhead.value = Math.max(mixRange.value.start, Math.min(mixRange.value.end - 0.05, seconds))
+  clockBase = playhead.value
+  clockStart = performance.now()
+  syncPlayers(true)
+}
+
+/** Alle Musik weglegen (Nadel verschwindet) */
+function stopPlayback() {
+  pausePlayback()
+  players.clear()
+  mixIds.value = []
+  playhead.value = null
+}
+
+function removeFromMix(clipId) {
+  players.get(clipId)?.pause()
+  players.delete(clipId)
+  mixIds.value = mixIds.value.filter(id => id !== clipId)
+  if (!mixIds.value.length) stopPlayback()
+  // Die Nadel bleibt im Bereich dessen, was noch zugeschaltet ist
+  else if (playhead.value !== null) seekTo(playhead.value)
+}
+
+function stopIfPlaying(clips) {
+  for (const clip of clips) {
+    if (inMix(clip)) removeFromMix(clip.id)
+  }
+}
+
+function playbackFailed(clip) {
+  removeFromMix(clip.id)
+  refreshMedia()
+  toast.error(`„${clipTitle(clip)}“ ließ sich nicht abspielen.`, { text: 'Versuch es gleich noch einmal.', key: 'timeline-audio' })
+}
+
+/**
+ * Knopf am Balken: die erste Musik startet an ihrem Anfang; jede weitere wird
+ * dazugeschaltet, ohne die Stelle zu ändern. Ein zweiter Klick nimmt sie wieder heraus.
+ */
+function togglePlay(clip) {
+  if (inMix(clip)) {
+    removeFromMix(clip.id)
+    return
+  }
+  const url = audioFiles.value[clip.fileId]?.url
+  if (!url) {
+    toast.error('Die Musik lässt sich gerade nicht abspielen.', { key: 'timeline-audio' })
+    return
+  }
+  const audio = new Audio(url)
+  audio.volume = volume.value
+  audio.onerror = () => players.get(clip.id) === audio && playbackFailed(clip)
+  const first = !mixIds.value.length
+  players.set(clip.id, audio)
+  mixIds.value = [...mixIds.value, clip.id]
+  if (first) {
+    playhead.value = clip.start
+    resumePlayback()
+  } else {
+    syncPlayers()
+  }
+}
+
+// Nadel ziehen (am Griff oben) oder in die Zeitachse klicken/ziehen: springen
+let seeking = false
+function onSeekPointerDown(event) {
+  if (!mixRange.value || (event.button !== undefined && event.button !== 0)) return
+  event.preventDefault()
+  event.stopPropagation()
+  seeking = true
+  seekFromPointer(event)
+  window.addEventListener('pointermove', seekFromPointer)
+  window.addEventListener('pointerup', endSeek)
+  window.addEventListener('pointercancel', endSeek)
+}
+
+function seekFromPointer(event) {
+  const origin = scroller.value?.querySelector('.timeline-rows_grid')?.getBoundingClientRect()
+  if (origin) seekTo((event.clientX - origin.left) / pxPerSecond.value)
+}
+
+function endSeek() {
+  seeking = false
+  window.removeEventListener('pointermove', seekFromPointer)
+  window.removeEventListener('pointerup', endSeek)
+  window.removeEventListener('pointercancel', endSeek)
+}
+
+function onNeedleKeydown(event) {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+  event.preventDefault()
+  seekTo(playhead.value + (event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 10 : 1))
+}
+
+function openPreview(clip) {
+  const url = images.value[clip.fileId]?.url
+  if (!url) return
+  preview.value = { url, title: clipTitle(clip) }
+  imageModal.value?.open()
+}
+
+let clipDragged = false
+function onClipClick(clip) {
+  if (clipDragged) return
+  if (clip.kind === 'image') openPreview(clip)
+}
+
+async function renameClip(clip) {
+  const title = await promptDialog({ title: 'Eintrag umbenennen', label: 'Name', value: clipTitle(clip), maxlength: 120, confirmLabel: 'Speichern' })
+  if (title === null || title.trim() === clip.title) return
+  clip.title = title.trim()
+  emitChange()
+}
+
+async function removeClip(clip) {
+  const ok = await confirmDialog({
+    title: `„${clipTitle(clip)}“ aus dem Zeitablauf entfernen?`,
+    confirmLabel: 'Entfernen',
+    danger: true,
+  })
+  if (!ok) return
+  stopIfPlaying([clip])
+  timeline.clips = timeline.clips.filter(entry => entry.id !== clip.id)
+  emitChange()
+}
+
+function openClipMenu(event, clip) {
+  layerMenu.value?.open(event, [
+    clip.kind === 'audio'
+      ? { label: inMix(clip) ? 'Aus der Wiedergabe nehmen' : (mixIds.value.length ? 'Dazuschalten' : 'Abspielen'), icon: inMix(clip) ? VolumeXIcon : PlayIcon, onClick: () => togglePlay(clip) }
+      : { label: 'Ansehen', icon: EyeIcon, onClick: () => openPreview(clip) },
+    { label: 'Umbenennen', icon: PencilIcon, onClick: () => renameClip(clip) },
+    { label: 'Entfernen', icon: Trash2Icon, danger: true, onClick: () => removeClip(clip) },
+  ])
+}
+
+/** Clip verschieben (`move`) oder — nur Bilder — Anfang/Ende ziehen (`start`/`end`) */
+function onClipPointerDown(event, clip, mode) {
+  if (!editable.value || (event.button !== undefined && event.button !== 0)) return
+  event.stopPropagation()
+  event.preventDefault()
+  drag.value = {
+    clip,
+    mode,
+    startX: event.clientX,
+    startY: event.clientY,
+    startTime: clip.start,
+    startLength: clip.length,
+    startLayer: clip.layerId,
+    moved: false,
+  }
+  window.addEventListener('pointermove', onPointerMove)
+  window.addEventListener('pointerup', onPointerUp)
+  window.addEventListener('pointercancel', cancelDrag)
+}
+
+function moveClip(state, event) {
+  const clip = state.clip
+  const delta = (event.clientX - state.startX) / pxPerSecond.value
+  const snap = seconds => snapTime(seconds, pxPerSecond.value, event.altKey)
+  const end = state.startTime + state.startLength
+  if (state.mode === 'end') {
+    clip.length = Math.max(1, Math.min(timeline.duration, snap(end + delta)) - clip.start)
+    return
+  }
+  if (state.mode === 'start') {
+    clip.start = Math.max(0, Math.min(end - 1, snap(state.startTime + delta)))
+    clip.length = end - clip.start
+    return
+  }
+  // Ein Bild bleibt ganz im Ablauf, Musik darf über das Ende hinauslaufen
+  const latest = clip.kind === 'image' ? timeline.duration - clip.length : timeline.duration - 1
+  clip.start = Math.max(0, Math.min(latest, snap(state.startTime + delta)))
+  const row = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-layer-id]')
+  if (row?.dataset.layerId) clip.layerId = row.dataset.layerId
 }
 
 // ── Charaktere ────────────────────────────────────────────────────────
@@ -768,7 +1440,7 @@ function addCharacter() {
     toast.info(`Mehr als ${MAX_CHARACTERS} Charaktere gehen nicht.`, { key: 'timeline-limit' })
     return
   }
-  characterModal.value?.open({ title: '', color: nextLayerColor(timeline.characters), lineWidth: 'normal', lineStyle: 'solid', waypoints: [] })
+  characterModal.value?.open({ title: '', color: nextLayerColor(timeline.characters), lineWidth: 'normal', lineStyle: 'solid', tracks: [] })
 }
 
 function saveCharacter(values) {
@@ -789,44 +1461,147 @@ function removeCharacter(character) {
   timeline.characters = timeline.characters.filter(entry => entry.id !== character.id)
   if (activeCharacterId.value === character.id) activeCharacterId.value = null
   selectedWaypoint.value = null
+  activeTrackId.value = null
   emitChange()
 }
 
 /**
- * Klick im Werkzeug „Verläufe": ein neuer Stützpunkt der Linie des gewählten
- * Charakters, in der angeklickten Ebene. Der erste legt die Linie dorthin —
- * sie läuft dann von ganz links bis ganz rechts. Ein Klick auf die Linie
- * selbst setzt einen Punkt, der sie bis dahin dort hält (gleiche Ebene
- * hintereinander bleibt stehen); zwischen zwei Punkten verschiedener Ebenen
- * läuft sie schräg, und diese Strecke ist der Übergang.
+ * Ein neuer Stützpunkt auf einem vorhandenen Verlauf (Klick auf seine Linie),
+ * in der Ebene unter dem Zeiger. Gleiche Ebene wie davor hält die Linie bis
+ * dahin dort; zwischen zwei Punkten verschiedener Ebenen läuft sie schräg, und
+ * diese Strecke ist der Übergang.
  */
-function setWaypoint(layerId, time, characterId = activeCharacterId.value) {
-  const character = timeline.characters.find(entry => entry.id === characterId)
-  if (!character) {
-    toast.info(
-      timeline.characters.length
-        ? 'Wähle zuerst einen Charakter — klicke seine Linie an.'
-        : 'Lege zuerst einen Charakter an.',
-      { key: 'timeline-character' }
-    )
+function setWaypoint(track, layerId, time) {
+  if (track.waypoints.length >= MAX_WAYPOINTS) {
+    toast.info(`Mehr als ${MAX_WAYPOINTS} Punkte in einem Verlauf gehen nicht.`, { key: 'timeline-limit' })
     return
   }
-
-  character.waypoints = cleanWaypoints(
-    [...character.waypoints, { time, layerId }],
+  // Der neue Punkt liegt in einem Bereich? Dann gehört auch die Strecke danach dazu
+  const before = [...track.waypoints].reverse().find(point => point.time <= time)
+  const inArea = !!before?.area
+  track.waypoints = cleanWaypoints(
+    [...track.waypoints, { time, layerId, area: inArea, label: '' }],
     new Set(timeline.layers.map(layer => layer.id)),
     timeline.duration
   )
   // Der neue Punkt wird meist gleich verschoben — also schon auswählen
-  const index = character.waypoints.findIndex(point => point.time === time && point.layerId === layerId)
-  if (index >= 0) selectedWaypoint.value = { characterId: character.id, index }
+  const index = track.waypoints.findIndex(point => point.time === time && point.layerId === layerId)
+  if (index >= 0) selectedWaypoint.value = { trackId: track.id, index }
   emitChange()
 }
 
-/** Aus dem Dialog: Wegpunkt für den gewählten Charakter (der damit auch gewählt ist) */
+/**
+ * Aus dem Dialog (Klick in eine freie Fläche): immer ein neuer Verlauf des
+ * Charakters, auch wenn er schon einen hat — Punkte auf einem vorhandenen
+ * Verlauf setzt man auf dessen Linie. Die neue Linie läuft erst einmal
+ * waagerecht durch die ganze Ebene.
+ */
 function saveWaypoint({ characterId, layerId, time }) {
-  activeCharacterId.value = characterId
-  setWaypoint(layerId, time, characterId)
+  const character = timeline.characters.find(entry => entry.id === characterId)
+  if (!character) return
+  if (character.tracks.length >= MAX_TRACKS) {
+    toast.info(`Mehr als ${MAX_TRACKS} Verläufe je Charakter gehen nicht.`, { key: 'timeline-limit' })
+    return
+  }
+  show.tracks = true
+  const track = { id: newTrackId(), waypoints: [{ time, layerId, area: false, label: '' }] }
+  character.tracks.push(track)
+  activeCharacterId.value = character.id
+  activeTrackId.value = track.id
+  selectedWaypoint.value = { trackId: track.id, index: 0 }
+  emitChange()
+}
+
+function newTrackId() {
+  return timelineId('t', timeline.characters.flatMap(character => character.tracks.map(track => track.id)))
+}
+
+/** Verlauf kopieren: dieselben Stationen, etwas später — z.B. die nächste Zuschauergruppe */
+function duplicateTrack(character, track) {
+  if (character.tracks.length >= MAX_TRACKS) {
+    toast.info(`Mehr als ${MAX_TRACKS} Verläufe je Charakter gehen nicht.`, { key: 'timeline-limit' })
+    return
+  }
+  const last = track.waypoints.at(-1)?.time ?? 0
+  // Versatz: ein Zwanzigstel des Ablaufs, aber nie über das Ende hinaus
+  const offset = Math.max(0, Math.min(Math.max(1, Math.round(timeline.duration / 20)), timeline.duration - last))
+  const copy = {
+    id: newTrackId(),
+    waypoints: track.waypoints.map(waypoint => ({ ...waypoint, time: waypoint.time + offset })),
+  }
+  character.tracks.push(copy)
+  activeCharacterId.value = character.id
+  activeTrackId.value = copy.id
+  selectedWaypoint.value = null
+  emitChange()
+  toast.success('Verlauf dupliziert', { text: 'Zieh die Punkte der Kopie an ihre Stellen.', key: 'timeline-track' })
+}
+
+function removeTrack(character, track) {
+  character.tracks = character.tracks.filter(entry => entry.id !== track.id)
+  if (activeTrackId.value === track.id) activeTrackId.value = null
+  selectedWaypoint.value = null
+  emitChange()
+}
+
+/**
+ * Rechtsklick/langes Drücken auf eine Linie: die Strecke unter dem Zeiger
+ * (vom Wegpunkt davor bis zum nächsten) zum Bereich machen, den Verlauf
+ * duplizieren oder löschen. Beschriften lässt sich ein Bereich nur, solange er
+ * waagerecht liegt; schräg (Raumwechsel währenddessen) ist er nur der Balken.
+ */
+function openLineMenu(event, character, track, { time }) {
+  if (!editable.value) return
+  activeCharacterId.value = character.id
+  activeTrackId.value = track.id
+  const index = track.waypoints.findLastIndex(waypoint => waypoint.time <= time)
+  const waypoint = track.waypoints[index]
+  const next = track.waypoints[index + 1]
+  const level = waypoint && (!next || next.layerId === waypoint.layerId)
+  const items = []
+  if (waypoint && !waypoint.area) {
+    items.push(level
+      ? { label: 'Als Bereich beschriften…', icon: RectangleHorizontalIcon, onClick: () => labelArea(waypoint) }
+      : { label: 'Als Bereich markieren', icon: RectangleHorizontalIcon, onClick: () => setArea(waypoint, true, '') })
+  } else if (waypoint) {
+    if (level) items.push({ label: 'Beschriftung ändern…', icon: PencilIcon, onClick: () => labelArea(waypoint) })
+    items.push({ label: 'Bereich entfernen', icon: EraserIcon, onClick: () => setArea(waypoint, false, '') })
+  }
+  items.push(
+    // Farbe, Strichstärke und Strichart gehören der Rolle — gilt für alle ihre Verläufe
+    { label: 'Abspielen', icon: PlayIcon, onClick: () => openRolePlayer(character, track) },
+    { label: 'Stil…', icon: PaletteIcon, onClick: () => characterModal.value?.open(character) },
+    { label: 'Verlauf duplizieren', icon: CopyIcon, onClick: () => duplicateTrack(character, track) },
+    { label: 'Verlauf löschen', icon: Trash2Icon, danger: true, onClick: () => removeTrack(character, track) },
+  )
+  layerMenu.value?.open(event, items)
+}
+
+/** Play-Knopf am Namen einer Linie: der Rollen-Player für diesen Verlauf (der Mix der Seite pausiert) */
+const rolePlayer = ref(null)
+function openRolePlayer(character, track) {
+  if (playing.value) pausePlayback()
+  rolePlayer.value?.open(character, track)
+}
+
+function setArea(waypoint, area, label) {
+  waypoint.area = area
+  waypoint.label = area ? label : ''
+  emitChange()
+}
+
+async function labelArea(waypoint) {
+  const label = await promptDialog({
+    title: waypoint.area ? 'Beschriftung ändern' : 'Bereich beschriften',
+    label: 'Beschriftung',
+    value: waypoint.label ?? '',
+    text: 'Zum Beispiel „Pause“. Ohne Text bleibt es ein Balken ohne Beschriftung.',
+    placeholder: 'Pause',
+    maxlength: MAX_AREA_LABEL,
+    confirmLabel: 'Speichern',
+  })
+  if (label === null) return
+  setArea(waypoint, true, label.trim())
 }
 
 function removePoint(point) {
@@ -844,10 +1619,14 @@ function timeAt(event, element) {
 function onTrackClick(event, layer) {
   // Nach dem Ziehen landet der Klick auf der Spur — der zählt nicht
   if (justDragged || !editable.value) return
-  const time = snapTime(timeAt(event, event.currentTarget), pxPerSecond.value, event.altKey)
+  let time = snapTime(timeAt(event, event.currentTarget), pxPerSecond.value, event.altKey)
+  // Beim Anhören: ein Klick dicht an der Nadel meint genau ihre Stelle
+  if (playhead.value !== null && Math.abs(timeAt(event, event.currentTarget) - playhead.value) * pxPerSecond.value <= 8) {
+    time = Math.min(timeline.duration, Math.round(playhead.value))
+  }
 
-  // Ein Dialog für beides: Punkt oder Wegpunkt eines Verlaufs. Ist ein Charakter
-  // gewählt (Linie oder Chip angeklickt), ist der Wegpunkt für ihn vorgeschlagen.
+  // Ein Dialog für alles: Punkt, neuer Verlauf, Musik, Bild. Ist ein Charakter
+  // gewählt (Linie angeklickt), ist ein weiterer Verlauf für ihn vorgeschlagen.
   pointModal.value?.open(
     { layerId: layer.id, time, title: '', note: '', color: 'default' },
     { characterId: activeCharacterId.value }
@@ -862,6 +1641,7 @@ function onBoardClick(event) {
 
 function clearSelection() {
   selectedWaypoint.value = null
+  activeTrackId.value = null
   activeCharacterId.value = null
 }
 
@@ -897,6 +1677,10 @@ function onPointerMove(event) {
   if (!state.moved && Math.abs(event.clientX - state.startX) < 4 && Math.abs(event.clientY - state.startY) < 4) return
   state.moved = true
   event.preventDefault()
+  if (state.clip) {
+    moveClip(state, event)
+    return
+  }
   const target = state.point ?? state.waypoint
   const seconds = state.startTime + (event.clientX - state.startX) / pxPerSecond.value
   target.time = Math.min(timeline.duration, Math.max(0, snapTime(seconds, pxPerSecond.value, event.altKey)))
@@ -918,6 +1702,13 @@ function onPointerUp() {
     if (state.point) onPointClick(state.point)
     return
   }
+  if (state.clip) {
+    // Der Klick nach dem Loslassen soll das Bild nicht öffnen
+    clipDragged = true
+    setTimeout(() => (clipDragged = false))
+    emitChange()
+    return
+  }
   const target = state.point ?? state.waypoint
   if (target.time === state.startTime && target.layerId === state.startLayer) return
   if (state.waypoint) tidyWaypoints()
@@ -928,6 +1719,10 @@ function cancelDrag() {
   const state = drag.value
   stopDrag()
   if (!state?.moved) return
+  if (state.clip) {
+    Object.assign(state.clip, { start: state.startTime, length: state.startLength, layerId: state.startLayer })
+    return
+  }
   const target = state.point ?? state.waypoint
   target.time = state.startTime
   target.layerId = state.startLayer
@@ -941,17 +1736,17 @@ function stopDrag() {
 }
 
 // ── Wegpunkte ziehen ──────────────────────────────────────────────────
-function onWaypointPointerDown(event, character, index) {
+function onWaypointPointerDown(event, track, index) {
   if (!editable.value || (event.button !== undefined && event.button !== 0)) return
   event.stopPropagation()
   event.preventDefault()
   event.currentTarget.focus?.()
-  selectedWaypoint.value = { characterId: character.id, index }
-  activeCharacterId.value = character.id
-  const waypoint = character.waypoints[index]
+  selectedWaypoint.value = { trackId: track.id, index }
+  activeTrackId.value = track.id
+  activeCharacterId.value = findTrack(track.id)?.character.id ?? null
+  const waypoint = track.waypoints[index]
   drag.value = {
     waypoint,
-    character,
     startX: event.clientX,
     startY: event.clientY,
     startTime: waypoint.time,
@@ -964,39 +1759,45 @@ function onWaypointPointerDown(event, character, index) {
 }
 
 /**
- * Klick auf eine Linie: gehört sie einem anderen Charakter, wird der gewählt
- * (ohne oben am Chip anzufangen); gehört sie dem gewählten, kommt dort ein
- * neuer Punkt dazu.
+ * Klick auf eine Linie: ist es ein anderer Verlauf, wird er gewählt; auf dem
+ * gewählten kommt dort ein neuer Punkt dazu (in der Ebene unter dem Zeiger).
  */
-function onTrackLineClick(character, time, layerId) {
+function onTrackLineClick(character, track, { time, layerId }) {
   if (!editable.value) return
-  if (activeCharacterId.value !== character.id) {
+  if (activeTrackId.value !== track.id) {
+    activeTrackId.value = track.id
     activeCharacterId.value = character.id
     selectedWaypoint.value = null
     return
   }
   if (!layerId) return
-  setWaypoint(layerId, snapTime(time, pxPerSecond.value))
+  setWaypoint(track, layerId, snapTime(time, pxPerSecond.value))
 }
 
-function removeWaypoint(character, index) {
+/** Der letzte Punkt nimmt seinen Verlauf mit (der Charakter bleibt) */
+function removeWaypoint(track, index) {
   if (!editable.value) return
-  character.waypoints.splice(index, 1)
+  track.waypoints.splice(index, 1)
   selectedWaypoint.value = null
+  if (!track.waypoints.length) {
+    const owner = findTrack(track.id)?.character
+    if (owner) owner.tracks = owner.tracks.filter(entry => entry.id !== track.id)
+    if (activeTrackId.value === track.id) activeTrackId.value = null
+  }
   emitChange()
 }
 
-function onWaypointKeydown(event, character, index) {
+function onWaypointKeydown(event, track, index) {
   if (!editable.value) return
   if (event.key === 'Delete' || event.key === 'Backspace') {
     event.preventDefault()
-    removeWaypoint(character, index)
+    removeWaypoint(track, index)
     return
   }
   const step = snapStep(pxPerSecond.value)
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     event.preventDefault()
-    const waypoint = character.waypoints[index]
+    const waypoint = track.waypoints[index]
     waypoint.time = Math.min(timeline.duration, Math.max(0, waypoint.time + (event.key === 'ArrowLeft' ? -step : step)))
     tidyWaypoints()
     emitChange()

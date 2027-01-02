@@ -71,28 +71,36 @@
       </fieldset>
 
       <div v-if="!isNew" class="field timeline-character-modal_way">
-        <label>Verlauf</label>
-        <p v-if="!waypoints.length" class="timeline-character-modal_empty">
-          Noch kein Verlauf. Klicke im Zeitablauf in eine Zeile und wähle „Verlauf“, um seine Linie anzulegen.
+        <label>{{ tracks.length > 1 ? 'Verläufe' : 'Verlauf' }}</label>
+        <p v-if="!tracks.length" class="timeline-character-modal_empty">
+          Noch kein Verlauf. Klicke im Zeitablauf in eine Zeile und wähle „Verlauf“, um eine Linie anzulegen.
         </p>
-        <ul v-else class="timeline-character-modal_list">
-          <li v-for="(waypoint, index) in waypoints" :key="index">
-            <input
-              :value="formatTimelineTime(waypoint.time)"
-              type="text"
-              inputmode="numeric"
-              class="timeline-character-modal_time"
-              :aria-label="`Zeit des ${index + 1}. Wegpunkts`"
-              @change="setTime(index, $event.target.value)"
-            />
-            <select v-model="waypoint.layerId" :aria-label="`Ebene des ${index + 1}. Wegpunkts`">
-              <option v-for="layer in layers" :key="layer.id" :value="layer.id">{{ layer.title || 'Ohne Namen' }}</option>
-            </select>
-            <AppIconButton variant="danger" aria-label="Wegpunkt entfernen" @click="waypoints.splice(index, 1)">
+        <template v-for="(track, number) in tracks" :key="track.id">
+          <div v-if="tracks.length > 1" class="timeline-character-modal_track">
+            <span>Verlauf {{ number + 1 }}</span>
+            <AppIconButton variant="danger" :aria-label="`Verlauf ${number + 1} löschen`" title="Verlauf löschen" @click="tracks.splice(number, 1)">
               <Trash2Icon :size="16" />
             </AppIconButton>
-          </li>
-        </ul>
+          </div>
+          <ul class="timeline-character-modal_list">
+            <li v-for="(waypoint, index) in track.waypoints" :key="index">
+              <input
+                :value="formatTimelineTime(waypoint.time)"
+                type="text"
+                inputmode="numeric"
+                class="timeline-character-modal_time"
+                :aria-label="`Zeit des ${index + 1}. Wegpunkts`"
+                @change="setTime(waypoint, $event.target.value)"
+              />
+              <select v-model="waypoint.layerId" :aria-label="`Ebene des ${index + 1}. Wegpunkts`">
+                <option v-for="layer in layers" :key="layer.id" :value="layer.id">{{ layer.title || 'Ohne Namen' }}</option>
+              </select>
+              <AppIconButton variant="danger" aria-label="Wegpunkt entfernen" @click="removeWaypoint(number, index)">
+                <Trash2Icon :size="16" />
+              </AppIconButton>
+            </li>
+          </ul>
+        </template>
       </div>
 
       <p v-if="error" class="app-modal_error">{{ error }}</p>
@@ -147,7 +155,7 @@ const title = ref('')
 const color = ref('default')
 const lineWidth = ref('normal')
 const lineStyle = ref('solid')
-const waypoints = ref([])
+const tracks = ref([])
 const error = ref(null)
 
 function open(character) {
@@ -158,7 +166,7 @@ function open(character) {
   color.value = character.color ?? 'default'
   lineWidth.value = character.lineWidth ?? 'normal'
   lineStyle.value = character.lineStyle ?? 'solid'
-  waypoints.value = (character.waypoints ?? []).map(waypoint => ({ ...waypoint }))
+  tracks.value = copyTracks(character.tracks)
   error.value = null
   modal.value?.open()
   if (!linked.value) nextTick(() => titleInput.value?.focus())
@@ -168,14 +176,24 @@ function close() {
   modal.value?.close()
 }
 
-function setTime(index, value) {
+function copyTracks(list) {
+  return (list ?? []).map(track => ({ id: track.id, waypoints: track.waypoints.map(waypoint => ({ ...waypoint })) }))
+}
+
+/** Der letzte Wegpunkt nimmt seinen Verlauf mit */
+function removeWaypoint(number, index) {
+  tracks.value[number].waypoints.splice(index, 1)
+  if (!tracks.value[number].waypoints.length) tracks.value.splice(number, 1)
+}
+
+function setTime(waypoint, value) {
   const seconds = parseTimelineTime(value)
   if (seconds === null) {
     error.value = 'Bitte eine Zeit wie „2:30“ angeben.'
     return
   }
   error.value = null
-  waypoints.value[index].time = Math.min(props.duration, Math.max(0, seconds))
+  waypoint.time = Math.min(props.duration, Math.max(0, seconds))
 }
 
 function save() {
@@ -185,7 +203,7 @@ function save() {
     color: color.value,
     lineWidth: lineWidth.value,
     lineStyle: lineStyle.value,
-    waypoints: waypoints.value.map(waypoint => ({ ...waypoint })),
+    tracks: copyTracks(tracks.value),
   })
   close()
 }

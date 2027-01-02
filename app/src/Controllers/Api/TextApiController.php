@@ -8,6 +8,7 @@ use App\Teams\Organization;
 use App\Teams\OrgPermissions;
 use App\Teams\OrgRole;
 use App\Text\TextAccess;
+use App\Text\TextAudio;
 use App\Text\TextContent;
 use App\Text\TextImage;
 use App\Text\TextPage;
@@ -86,6 +87,7 @@ class TextApiController extends ApiController
         'search',
         'image',
         'images',
+        'audio',
         'protocolAppointments',
         'protocol',
         'protocolSync',
@@ -301,6 +303,7 @@ class TextApiController extends ApiController
             'Children'             => $children,
             'Links'                => (object) $links,
             'Images'               => (object) TextImage::urlsForPage($page),
+            'Audio'                => (object) TextAudio::urlsForPage($page),
             'VisibleForRoleIDs'    => array_map('intval', $page->VisibleForRoles()->column('ID')),
             'RestrictedByAncestor' => $page->ParentID ? $access->isRestrictedInPath((int) $page->ParentID) : false,
             'Trashed'              => $page->isTrashed(),
@@ -1596,7 +1599,114 @@ class TextApiController extends ApiController
         if ($error) {
             return $error;
         }
-        return $this->jsonResponse(['images' => (object) TextImage::urlsForPage($page)]);
+        return $this->jsonResponse([
+            'images' => (object) TextImage::urlsForPage($page),
+            'audio'  => (object) TextAudio::urlsForPage($page),
+        ]);
+    }
+
+    /**
+     * POST /api/v1/notes/audio/$ID (multipart `file`, `duration` in Sekunden,
+     * `title`, optional `peaks` = JSON-Liste der Lautstärkekurve) — Audiodatei für die Musik-Ebene eines Zeitablaufs in den
+     * Bunny-Speicher der Organisation. Ohne Speicher 409 `needsStorage`.
+     */
+    public function audio(HTTPRequest $request): HTTPResponse
+    {
+        $member = $this->requireAuth();
+        if (!$member) {
+            return $this->errorResponse('Unauthorized', 401);
+        }
+        if ($request->httpMethod() !== 'POST') {
+            return $this->errorResponse('Method not allowed', 405);
+        }
+        [$page, $access, $error] = $this->loadPage($request, $member);
+        if ($error) {
+            return $error;
+        }
+        if (!$access->canEditPage($page)) {
+            return $this->editDenied($page, $access);
+        }
+        $config = PhotoStorageConfig::forOrganization((int) $page->OrganizationID);
+        if (!$config || !$config->isComplete()) {
+            return $this->jsonResponse([
+                'success'      => false,
+                'needsStorage' => true,
+                'error'        => 'Für diese Organisation ist noch kein Bunny-Speicher eingerichtet.',
+            ], 409);
+        }
+
+        $file = $_FILES['file'] ?? null;
+        if (!$file || $file['error'] !== UPLOAD_ERR_OK) {
+            return $this->errorResponse('Datei fehlt oder ist zu groß', 400);
+        }
+        try {
+            $audio = self::storeAudio(
+                $page,
+                $file['tmp_name'],
+                (int) $file['size'],
+                (float) $request->postVar('duration'),
+                (string) ($request->postVar('title') ?: pathinfo((string) $file['name'], PATHINFO_FILENAME)),
+                $member,
+                TextAudio::cleanPeaks($request->postVar('peaks'))
+            );
+        } catch (\InvalidArgumentException $e) {
+            return $this->errorResponse($e->getMessage(), 400);
+        } catch (\RuntimeException $e) {
+            return $this->errorResponse($e->getMessage(), 502);
+        }
+
+        return $this->successResponse(['audio' => $audio->toApi($config->client())]);
+    }
+
+    /**
+     * Audiodatei aus einer lokalen (temporären) Datei zu Bunny hochladen und als
+     * TextAudio der Seite anlegen — dieselbe Datei zweimal wird nur einmal gespeichert.
+     *
+     * @throws \InvalidArgumentException bei ungültiger Datei
+     * @throws \RuntimeException wenn Bunny fehlt oder der Upload scheitert
+     */
+    public static function storeAudio(TextPage $page, string $path, int $size, float $duration, string $title, ?Member $by, ?string $peaks = null): TextAudio
+    {
+        if ($size > TextAudio::MAX_SIZE) {
+            throw new \InvalidArgumentException('Die Audiodatei darf höchstens 50 MB groß sein');
+        }
+        $extension = TextAudio::TYPES[mime_content_type($path) ?: ''] ?? null;
+        if (!$extension) {
+            throw new \InvalidArgumentException('Nur MP3, M4A/AAC, OGG, WAV und FLAC werden angenommen');
+        }
+        if ($duration <= 0 || $duration > TextAudio::MAX_DURATION) {
+            throw new \InvalidArgumentException('Die Länge der Audiodatei ließ sich nicht bestimmen');
+        }
+        $config = PhotoStorageConfig::forOrganization((int) $page->OrganizationID);
+        if (!$config || !$config->isComplete()) {
+            throw new \RuntimeException('Für diese Organisation ist noch kein Bunny-Speicher eingerichtet.');
+        }
+
+        $hash = sha1_file($path);
+        $audio = TextAudio::get()->filter(['PageID' => $page->ID, 'Hash' => $hash])->first();
+        if ($audio) {
+            // Dieselbe Datei noch einmal: so bekommt eine ältere nachträglich ihre Kurve
+            if ($peaks && !$audio->Peaks) {
+                $audio->Peaks = $peaks;
+                $audio->write();
+            }
+            return $audio;
+        }
+        $mime = TextAudio::CONTENT_TYPES[$extension];
+        $audio = TextAudio::create([
+            'PageID'       => $page->ID,
+            'UploadedByID' => $by?->ID ?? 0,
+            'Title'        => mb_substr(trim($title), 0, 255),
+            'StoragePath'  => sprintf('text/%d/%d/%s.%s', $page->OrganizationID, $page->ID, bin2hex(random_bytes(16)), $extension),
+            'Hash'         => $hash,
+            'MimeType'     => $mime,
+            'Duration'     => $duration,
+            'Peaks'        => $peaks,
+            'FileSize'     => $size,
+        ]);
+        $config->client()->upload($path, $audio->StoragePath, $mime);
+        $audio->write();
+        return $audio;
     }
 
     // ── Protokolle ──────────────────────────────────────────────────────

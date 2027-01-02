@@ -5,7 +5,9 @@ namespace App\Text\Types;
 use App\Rooms\Room;
 use App\Skript\ScriptRole;
 use App\Text\TextAccess;
+use App\Text\TextAudio;
 use App\Text\TextContent;
+use App\Text\TextImage;
 use App\Text\TextPage;
 use App\Text\TextPageActivity;
 use App\Text\TextTimeline;
@@ -57,7 +59,12 @@ class TimelineType extends TextPageType
 
     public function sanitizeContent(TextPage $page, array|string|null $raw): array
     {
-        return self::synced($page, TextTimeline::sanitize($raw));
+        // Clips dürfen nur auf Dateien dieser Seite zeigen
+        $ids = fn (string $class) => $page->ID ? array_map('intval', $class::get()->filter('PageID', $page->ID)->column('ID')) : [];
+        return self::synced($page, TextTimeline::sanitize($raw, [
+            'image' => $ids(TextImage::class),
+            'audio' => $ids(TextAudio::class),
+        ]));
     }
 
     public function plainText(TextPage $page, array $content): string

@@ -69,6 +69,12 @@ function close() {
   modal.value?.close()
 }
 
+/** Ohne Umweg: wer einrichten darf, bekommt gleich das Formular, alle anderen den Hinweis */
+function openDirect() {
+  if (props.storage?.canManage) settingsModal.value?.open(props.storage.organizationId)
+  else open()
+}
+
 function setUp() {
   close()
   settingsModal.value?.open(props.storage.organizationId)
@@ -78,5 +84,5 @@ function onSaved({ configured }) {
   if (configured) emit('configured')
 }
 
-defineExpose({ open, close })
+defineExpose({ open, openDirect, close })
 </script>

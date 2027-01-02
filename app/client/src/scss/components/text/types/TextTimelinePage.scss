@@ -125,7 +125,7 @@ a.timeline-bar_script:hover {
     display: flex;
     position: sticky;
     top: 0;
-    z-index: 3;
+    z-index: 5;
     background-color: var(--ColorWhite);
     border-bottom: 1px solid var(--ColorLightGray);
 }
@@ -217,7 +217,7 @@ a.timeline-bar_script:hover {
         right: 0;
         height: 2px;
         background-color: var(--ColorPrimary);
-        z-index: 4;
+        z-index: 6;
     }
 
     &.is-drop-above::before {
@@ -232,7 +232,8 @@ a.timeline-bar_script:hover {
 .timeline-row_head {
     position: sticky;
     left: 0;
-    z-index: 2;
+    // Über Clips (2) und der Fortschrittsnadel, die beim Scrollen darunter durchlaufen
+    z-index: 5;
     flex: none;
     display: flex;
     align-items: center;
@@ -344,7 +345,7 @@ a.timeline-bar_script:hover {
 .timeline-point {
     position: absolute;
     top: 0;
-    z-index: 1;
+    z-index: 3;
     width: min(var(--TimelineLabelWidth, 120px), 190px);
     overflow: hidden;
 
@@ -354,7 +355,7 @@ a.timeline-bar_script:hover {
     }
 
     &.is-hovered {
-        z-index: 2;
+        z-index: 4;
     }
 }
 
@@ -497,7 +498,7 @@ a.timeline-bar_script:hover {
 .timeline-rows_foot-head {
     position: sticky;
     left: 0;
-    z-index: 2;
+    z-index: 5;
     flex: none;
     box-sizing: border-box;
     width: var(--TimelineHeadWidth);
@@ -551,11 +552,13 @@ a.timeline-bar_script:hover {
     pointer-events: none;
 }
 
+// Reihenfolge in der Fläche: Raster (0) < Musik und Bilder (1) < Verläufe (2) < Punkte (3, überfahren 4)
+// < Nadel (4) < Achse und Namensspalte (5)
 .timeline-rows_tracks {
     position: absolute;
     top: 0;
     left: var(--TimelineHeadWidth);
-    z-index: 0;
+    z-index: 2;
     pointer-events: none;
 }
 
@@ -567,10 +570,69 @@ a.timeline-bar_script:hover {
     stroke-linecap: round;
 }
 
+// Der gewählte Verlauf (weitere Klicks auf ihn setzen Punkte)
+.timeline-track_glow {
+    fill: none;
+    stroke: var(--TimelineColor, var(--ColorDarkGray));
+    stroke-width: 10;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    opacity: 0.22;
+    pointer-events: none;
+}
+
+// Bereich über einer Strecke ("PAUSE"): breiter Balken in der Farbe des Charakters
+.timeline-track_area {
+    stroke: var(--TimelineColor, var(--ColorDarkGray));
+    stroke-width: 14;
+    stroke-linecap: butt;
+    // Spitze Ecken an den Knicken; bei sehr spitzen Winkeln schneidet der Browser sie ab
+    stroke-linejoin: miter;
+    stroke-miterlimit: 3;
+    fill: none;
+    pointer-events: none;
+}
+
+.timeline-track_area-label {
+    fill: var(--ColorWhite);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+}
+
 .timeline-track_name {
     fill: var(--TimelineColor, var(--ColorDarkGray));
     font-size: 11px;
     font-weight: 600;
+}
+
+// Play-Knopf vor dem Namen (Rollen-Player), auch in der Ansicht anklickbar
+.timeline-track_play {
+    pointer-events: auto;
+    cursor: pointer;
+
+    circle {
+        fill: var(--TimelineColor, var(--ColorDarkGray));
+    }
+
+    path {
+        fill: var(--ColorWhite);
+    }
+
+    &:hover circle,
+    &:focus-visible circle {
+        stroke: var(--TimelineColor, var(--ColorDarkGray));
+        stroke-width: 3;
+        stroke-opacity: 0.35;
+    }
+
+    &:focus {
+        outline: none;
+    }
 }
 
 // Während eines Zugs liegt nichts im Weg: der Zeiger muss die Zeile unter sich
@@ -618,6 +680,11 @@ a.timeline-bar_script:hover {
     &:focus path {
         stroke: var(--ColorWhite);
     }
+}
+
+.timeline-track_handle-ring {
+    fill: var(--ColorWhite);
+    pointer-events: none;
 }
 
 .timeline-track_handle {
@@ -695,4 +762,354 @@ a.timeline-bar_script:hover {
     .timeline-bar_actions .app-button {
         white-space: nowrap;
     }
+}
+
+// ── Musik und Bilder (Clips) ────────────────────────────────────────────
+// Balken im Band oben in der Zeile; Lage, Breite und Höhe kommen aus der
+// Komponente (clipStyle). Liegen über den Punkten der Zeile.
+.timeline-clip {
+    position: absolute;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    box-sizing: border-box;
+    padding: 0 0.4rem;
+    overflow: hidden;
+    border: 1px solid var(--ColorPrimary);
+    border-radius: var(--BorderRadiusSmall);
+    background-color: var(--ColorVeryLightGray);
+    color: var(--ColorBlack);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: default;
+
+    &.is-editable {
+        cursor: grab;
+        touch-action: none;
+    }
+
+    &.is-dragging {
+        // Der Zeiger muss die Zeile darunter finden (Ziehen in eine andere Ebene)
+        pointer-events: none;
+        opacity: 0.85;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorPrimary);
+        outline-offset: 1px;
+    }
+}
+
+// Musik: angedeutete Wellenform hinter dem Titel
+.timeline-clip--audio {
+    background-image: repeating-linear-gradient(
+        to right,
+        color-mix(in srgb, var(--ColorPrimary) 22%, transparent) 0 2px,
+        transparent 2px 5px
+    );
+
+    &.is-playing {
+        background-color: color-mix(in srgb, var(--ColorPrimary) 18%, var(--ColorWhite));
+    }
+}
+
+// Bild: die Vorschau füllt den Balken, der Titel liegt lesbar darüber
+.timeline-clip--image {
+    cursor: pointer;
+
+    &.is-editable {
+        cursor: grab;
+    }
+
+    .timeline-clip_title {
+        position: relative;
+        padding: 0 0.3rem;
+        border-radius: var(--BorderRadiusSmall);
+        background-color: color-mix(in srgb, var(--ColorWhite) 80%, transparent);
+    }
+}
+
+.timeline-clip_image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+}
+
+.timeline-clip_play {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background-color: var(--ColorPrimary);
+    color: var(--ColorWhite);
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 2px solid var(--ColorBlack);
+        outline-offset: 1px;
+    }
+}
+
+.timeline-clip_title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+// Anfang und Ende eines Bilds ziehen
+.timeline-clip_edge {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    cursor: ew-resize;
+    touch-action: none;
+
+    &--start {
+        left: 0;
+    }
+
+    &--end {
+        right: 0;
+    }
+
+    &:hover {
+        background-color: color-mix(in srgb, var(--ColorPrimary) 45%, transparent);
+    }
+}
+
+// Entfernen direkt am Balken (nur im Bearbeiten-Modus): beim Überfahren, auf
+// Touch-Geräten immer sichtbar. Rechtsklick/langes Drücken bietet dasselbe.
+.timeline-clip_remove {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background-color: var(--ColorWhite);
+    color: var(--ColorStatusBad);
+    box-shadow: 0 0 0 1px var(--ColorStatusBad);
+    cursor: pointer;
+    opacity: 0;
+
+    .timeline-clip:hover &,
+    &:focus-visible {
+        opacity: 1;
+    }
+
+    @media (hover: none) {
+        opacity: 1;
+    }
+
+    &:hover,
+    &:focus-visible {
+        background-color: var(--ColorStatusBad);
+        color: var(--ColorWhite);
+        outline: none;
+    }
+}
+
+// Bei Bildern sitzt rechts die Ziehkante: der Knopf rückt davor
+.timeline-clip--image .timeline-clip_remove {
+    margin-right: 6px;
+}
+
+// ── Wiedergabe: Lautstärke und Fortschrittsnadel ────────────────────────
+.timeline-volume {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--ColorGray);
+
+    input[type="range"] {
+        width: 84px;
+        accent-color: var(--ColorPrimary);
+        cursor: pointer;
+    }
+}
+
+// Senkrechte Linie über alle Zeilen; die Lage (translateX) setzt die Komponente
+// aus der Abspielzeit. Liegt über Punkten und Clips, unter der Namensspalte.
+// Die Linie lässt Klicks durch (Punkte genau an der Nadel setzen) — gezogen
+// wird am Griff oben oder in der Zeitachse.
+.timeline-playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--TimelineHeadWidth);
+    z-index: 4;
+    width: 2px;
+    margin-left: -1px;
+    background-color: var(--ColorStatusBad);
+    pointer-events: none;
+    will-change: transform;
+
+    &.is-paused {
+        opacity: 0.75;
+    }
+}
+
+.timeline-playhead_grip {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 16px;
+    height: 18px;
+    margin-left: -8px;
+    // Fähnchen mit Spitze nach unten
+    clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);
+    background-color: var(--ColorStatusBad);
+    pointer-events: auto;
+    cursor: ew-resize;
+    touch-action: none;
+
+    &:focus-visible {
+        outline: none;
+        background-color: var(--ColorBlack);
+    }
+}
+
+.timeline-playhead_time {
+    position: absolute;
+    // Unten, damit die Zeit nicht auf den Balken oben in den Zeilen liegt
+    bottom: 4px;
+    left: 5px;
+    padding: 1px 5px;
+    border-radius: var(--BorderRadiusSmall);
+    background-color: var(--ColorStatusBad);
+    color: var(--ColorWhite);
+    font-size: 0.7rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+// Mit geladener Musik springt ein Klick in die Zeitachse an diese Stelle
+.timeline-axis_track.is-seekable {
+    cursor: pointer;
+    touch-action: none;
+}
+
+// Player in der Leiste: Zum Anfang, Abspielen/Pausieren, Titel mit Zeit, Schließen
+.timeline-player {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 2px 4px;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: var(--BorderRadiusMedium);
+    background-color: var(--ColorWhite);
+}
+
+.timeline-player_info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    max-width: 11rem;
+    padding: 0 0.3rem;
+    line-height: 1.2;
+}
+
+.timeline-player_title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ColorBlack);
+}
+
+.timeline-player_time {
+    font-size: 0.72rem;
+    color: var(--ColorGray);
+    font-variant-numeric: tabular-nums;
+}
+
+// Die geladene Musik ist am Balken zu erkennen, auch wenn sie pausiert
+.timeline-clip--audio.is-loaded {
+    box-shadow: 0 0 0 1px var(--ColorPrimary);
+}
+
+// ── Anzeige: kleines Fenster mit Schaltern je Art von Eintrag ───────────
+.timeline-show {
+    position: relative;
+    display: inline-flex;
+}
+
+// Punkt am Knopf, solange etwas ausgeblendet ist
+.timeline-show_button--filtered {
+    position: relative;
+
+    &::after {
+        content: "";
+        position: absolute;
+        top: 3px;
+        right: 3px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background-color: var(--ColorPrimary);
+        box-shadow: 0 0 0 2px var(--ColorWhite);
+    }
+}
+
+.timeline-show_panel.modalform {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    // .modalform richtet sonst oben links aus: die Schalter sollen rechtsbündig untereinander stehen
+    align-items: stretch;
+    gap: 12px;
+    width: 210px;
+    padding: 14px 16px;
+    border: 1px solid var(--ColorLightGray);
+    border-radius: var(--BorderRadiusMedium);
+    background-color: var(--ColorWhite);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+// Lautstärkekurve einer Musik: füllt den Balken hinter Knopf und Titel und wird
+// mit ihm gestreckt (preserveAspectRatio="none"). Ersetzt die Streifen.
+.timeline-clip--audio.has-wave {
+    background-image: none;
+}
+
+.timeline-clip_wave {
+    position: absolute;
+    inset: 2px 0;
+    width: 100%;
+    height: calc(100% - 4px);
+    pointer-events: none;
+
+    path {
+        fill: color-mix(in srgb, var(--ColorPrimary) 38%, transparent);
+    }
+}
+
+// Über der Kurve lesbar bleiben
+.timeline-clip--audio.has-wave .timeline-clip_title {
+    position: relative;
+    padding: 0 0.3rem;
+    border-radius: var(--BorderRadiusSmall);
+    background-color: color-mix(in srgb, var(--ColorVeryLightGray) 78%, transparent);
 }

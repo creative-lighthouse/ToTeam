@@ -1,7 +1,8 @@
 <!--
   Datei-Upload für Modal-Formulare (.modalform) — Label, Auswahl-Button mit
-  verstecktem <input type="file">, Drag & Drop, Vorschau (Bild-Thumbnail bzw.
-  Dateiname + Größe), Entfernen und Validierung von Typ/Größe direkt im Feld.
+  verstecktem <input type="file">, gestrichelte Ablagefläche für Drag & Drop mit Link, Vorschau (Bild-Thumbnail, bei
+  Audiodateien ein Symbol und die Länge, sonst Dateiname + Größe), Entfernen und
+  Validierung von Typ/Größe direkt im Feld. `disabled` sperrt es (z.B. beim Hochladen).
   Rendert sich selbst als kompletter .field-Block.
 
   Einzelne Datei — v-model ist ein File oder null:
@@ -21,7 +22,7 @@
 <template>
   <div
     class="field app-file-upload"
-    :class="{ 'app-file-upload--dragging': dragging }"
+    :class="{ 'app-file-upload--dragging': dragging && !disabled, 'app-file-upload--disabled': disabled }"
     @dragover.prevent="dragging = true"
     @dragleave.prevent="dragging = false"
     @drop.prevent="onDrop"
@@ -31,16 +32,28 @@
     <ul v-if="files.length" class="app-file-upload_list">
       <li v-for="(file, index) in files" :key="fileKey(file, index)" class="app-file-upload_selected">
         <img v-if="previewUrls.get(file)" :src="previewUrls.get(file)" alt="Vorschau" class="app-file-upload_preview" />
+        <span v-else-if="isAudio(file)" class="app-file-upload_preview app-file-upload_preview--icon" aria-hidden="true">
+          <MusicIcon :size="24" />
+        </span>
         <div class="app-file-upload_file">
           <span class="app-file-upload_name">{{ file.name }}</span>
-          <span class="app-file-upload_size">{{ formatFileSize(file.size) }}</span>
+          <span class="app-file-upload_size">
+            <template v-if="durations.get(file)">{{ durations.get(file) }} min · </template>{{ formatFileSize(file.size) }}
+          </span>
         </div>
-        <AppIconButton variant="ghost" aria-label="Datei entfernen" title="Datei entfernen" @click="remove(index)">✕</AppIconButton>
+        <AppIconButton v-if="!disabled" variant="ghost" aria-label="Datei entfernen" title="Datei entfernen" @click="remove(index)">✕</AppIconButton>
       </li>
     </ul>
 
-    <label v-if="canAddMore" :for="inputId" class="button button--secondary app-file-upload_button">
-      {{ currentButtonLabel }}
+    <!-- Ablagefläche: hineinziehen oder über den Link den Datei-Dialog öffnen -->
+    <label
+      v-if="canAddMore && !disabled"
+      :for="inputId"
+      class="app-file-upload_zone"
+      :class="{ 'app-file-upload_zone--compact': files.length }"
+    >
+      <UploadIcon v-if="!files.length" class="app-file-upload_zone-icon" :size="22" aria-hidden="true" />
+      <span>{{ multiple ? 'Dateien' : 'Datei' }} hierher ziehen oder <span class="app-file-upload_link">{{ currentButtonLabel }}</span></span>
     </label>
     <input
       :id="inputId"
@@ -50,6 +63,7 @@
       :aria-label="label"
       :accept="accept"
       :multiple="multiple"
+      :disabled="disabled"
       @change="onChange"
     />
 
@@ -62,6 +76,7 @@
 <script setup>
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import AppIconButton from '@components/ui/AppIconButton.vue'
+import { MusicIcon, UploadIcon } from '@lucide/vue'
 import { formatFileSize } from '@utils/format'
 
 const props = defineProps({
@@ -77,9 +92,11 @@ const props = defineProps({
   accept: { type: String, default: '' },
   // Maximale Größe pro Datei in Bytes (0 = unbegrenzt)
   maxSize: { type: Number, default: 0 },
+  // Text des Links in der Ablagefläche ("Datei hierher ziehen oder <Link>")
   buttonLabel: { type: String, default: '' },
-  changeLabel: { type: String, default: 'Andere Datei wählen' },
-  addLabel: { type: String, default: 'Weitere Datei hinzufügen' },
+  changeLabel: { type: String, default: 'andere wählen' },
+  addLabel: { type: String, default: 'weitere auswählen' },
+  disabled: { type: Boolean, default: false },
   // Allgemeiner Hinweis unter dem Button, z. B. erlaubte Formate
   hint: { type: String, default: '' },
   // Hinweis, dass bereits eine Datei existiert (z. B. beim Bearbeiten)
@@ -107,7 +124,7 @@ const canAddMore = computed(() => {
 const currentButtonLabel = computed(() => {
   if (props.multiple && files.value.length) return props.addLabel
   if (!props.multiple && (files.value.length || props.existingHint)) return props.changeLabel
-  return props.buttonLabel || (props.multiple ? 'Dateien auswählen' : 'Datei auswählen')
+  return props.buttonLabel || 'auswählen'
 })
 
 // Vorschau-URLs für Bilder, freigegeben sobald die Datei nicht mehr ausgewählt ist
@@ -125,6 +142,39 @@ watch(files, (current) => {
   previewUrls.value = next
   // Input leeren, damit dieselbe Datei nach dem Entfernen erneut gewählt werden kann
   if (!current.length && inputEl.value) inputEl.value.value = ''
+}, { immediate: true })
+
+// Länge von Audiodateien ("3:04"), sobald der Browser sie gelesen hat
+const durations = ref(new Map())
+
+function isAudio(file) {
+  return file instanceof File && (file.type.startsWith('audio/') || /\.(mp3|m4a|aac|ogg|oga|wav|flac)$/i.test(file.name))
+}
+
+function readDuration(file) {
+  const url = URL.createObjectURL(file)
+  const audio = new Audio()
+  const done = () => URL.revokeObjectURL(url)
+  audio.preload = 'metadata'
+  audio.onloadedmetadata = () => {
+    done()
+    if (!Number.isFinite(audio.duration) || audio.duration <= 0 || !files.value.includes(file)) return
+    const total = Math.round(audio.duration)
+    const next = new Map(durations.value)
+    next.set(file, `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`)
+    durations.value = next
+  }
+  audio.onerror = done
+  audio.src = url
+}
+
+watch(files, (current) => {
+  const next = new Map()
+  for (const file of current) {
+    if (durations.value.has(file)) next.set(file, durations.value.get(file))
+    else if (isAudio(file)) readDuration(file)
+  }
+  durations.value = next
 }, { immediate: true })
 
 onBeforeUnmount(() => {
@@ -185,6 +235,7 @@ function onChange(e) {
 
 function onDrop(e) {
   dragging.value = false
+  if (props.disabled) return
   const dropped = Array.from(e.dataTransfer?.files || [])
   select(props.multiple ? dropped : dropped.slice(0, 1))
 }
